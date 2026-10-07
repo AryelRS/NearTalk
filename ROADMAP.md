@@ -129,13 +129,13 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Entregables:** ADR-0002 confirmado o reemplazado; tipos de FGS y permisos decididos; evidencia sobre API 26 solo si aporta valor (ADR-0010).
 - **Dependencias:** F0.3.
 - **Tareas:**
-  - [ ] Engine cacheado en `Application` + servicio que lo mantiene.
-  - [ ] Prueba de 30 min bloqueado y app fuera de recientes.
-  - [ ] Muerte de proceso y reinicio conservador.
+  - [x] Engine cacheado en `Application` + servicio que lo mantiene (`spikes/background/`, 2026-10-07).
+  - [x] Prueba de 30 min bloqueado y app fuera de recientes: 18/19 sesiones ≤ 1 s en HONOR y Redmi (ADR-0002).
+  - [x] Muerte de proceso y reinicio conservador (2–2,4 s; sin reanudar audio; 30 min de penalización tras dos caídas).
   - [ ] Medición de batería 8 h en `AVAILABLE`.
-  - [ ] Descubrimiento y visibilidad NSD con pantalla apagada; en API 29–32 sin servicios de Google, con y sin
-        `MulticastLock` (ADR-0007, "Seguimiento").
-  - [ ] Probar al menos un fabricante con ahorro agresivo.
+  - [x] Descubrimiento y visibilidad NSD con pantalla apagada: sí en API 33, no fiable en API 31 aun con
+        `MulticastLock` → unicast a la última IP conocida (ADR-0007). Falta un dispositivo sin servicios de Google.
+  - [x] Probar al menos un fabricante con ahorro agresivo: Redmi/MIUI, deslizado a mano, 7/7 sesiones.
 - **Criterios de aceptación:** los de ADR-0002 §Validación.
 - **Pruebas:** manuales documentadas con dispositivo/versión.
 - **Riesgos:** R-001, R-003, R-004, R-011.
