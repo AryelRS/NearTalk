@@ -34,5 +34,7 @@ que el repositorio.
 - Handshake KK completo (ambos lados): **0,73 ms**. Cifrar + descifrar un frame de 80 bytes: **0,0034 ms**.
 - Android: una app Flutter mínima con `sodium` 4.0.4 compila libsodium 1.0.21 desde fuente con el NDK
   (`arm64-v8a` 315 KB, `armeabi-v7a` 389 KB, `x86_64` 422 KB). Sin binarios precompilados descargados.
-- **Pendiente:** medir en el dispositivo de referencia (criterio de ADR-0006: handshake < 50 ms, frame < 0,5 ms) y
-  revisión del agente `security-reviewer`.
+- **Dispositivos (2026-10-07, `device/`):** 5/5 vectores en ARM64; handshake KK 1,94 ms (Redmi Note 9S) y 1,92 ms
+  (HONOR ELN-W09); frame 5–6 µs. Ejecutar: compilar `device/` con `TMPDIR` (R-018), instalar el APK de perfil y
+  leer la línea `NTCRYPTO` de logcat.
+- **Pendiente:** revisión del agente `security-reviewer`.

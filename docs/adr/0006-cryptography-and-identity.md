@@ -1,7 +1,7 @@
 # ADR-0006: Criptografía, identidad y emparejamiento
 
-- **Estado:** Proposed — recomendación validada en host con el spike `spikes/crypto/`; faltan medición en dispositivo
-  y revisión de seguridad. Debe aceptarse antes de enviar audio real (spec §11)
+- **Estado:** Proposed — recomendación validada en host y en dispositivos (`spikes/crypto/`); falta la revisión de
+  seguridad. Debe aceptarse antes de enviar audio real (spec §11)
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura + revisión de seguridad
 - **Relacionado:** spec §11, §14, INV-005, AS-005, DP-006 (aprobado), OQ-004, OQ-005, OQ-013, R-006, R-018
@@ -59,6 +59,14 @@ contenido. Prohibido implementar primitivas propias.
 - **Transporte UDP:** nonce explícito de 64 bits enviado en claro + ventana anti-replay (≥ 1024); un nonce solo se
   marca tras autenticar el paquete.
 - Resultados en host: 5/5 vectores oficiales (cacophony) byte a byte; handshake KK 0,73 ms; frame de 80 bytes 3,4 µs.
+- **Resultados en dispositivos (2026-10-07, `spikes/crypto/device`)**, libsodium compilada desde fuente con el NDK:
+
+  | Dispositivo | Vectores | Handshake KK (ambos lados) | Frame 80 B cifrar + descifrar |
+  |---|---|---|---|
+  | Xiaomi Redmi Note 9S (Snapdragon 720G, Android 12) | 5/5 | 1,94 ms | 0,0050 ms |
+  | HONOR ELN-W09 (Snapdragon 680, Android 13, referencia) | 5/5 | 1,92 ms | 0,0060 ms |
+
+  Criterios cumplidos con margen: handshake < 50 ms (×26) y frame < 0,5 ms (×83).
 
 ## Emparejamiento mutuo (DP-006, aprobado)
 
