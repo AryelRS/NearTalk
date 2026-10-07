@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-07 |
-| Fase activa | **F0.3** 🟡 (spike de audio medido; DP-014 aprobada; faltan escucha, hotspot y llamada) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.4** (recepción en segundo plano, siguiente en la ruta crítica) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · spike `spikes/audio` 3/3 tests, análisis limpio |
-| Siguiente tarea recomendada | 1) Cerrar F0.3 con la persona usuaria: prueba de escucha con 10 % de pérdida (`LOSS=10 SECONDS_PER_RUN=60 spikes/audio/run.sh latency`), repetición en hotspot y rechazo durante una llamada (ADR-0009) → aceptar ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
+| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · sin spikes en `main` (recuperables: LAN y cripto desde `e75395f`, audio desde `6e75893`) |
+| Siguiente tarea recomendada | 1) F0.4: servicio foreground con el motor de ámbito de aplicación, recepción con pantalla apagada, batería 8 h y los seguimientos de ADR-0007 (multicast en API 29–32) y ADR-0008 (pipeline dentro del servicio). Necesita los dispositivos. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -21,7 +21,7 @@
 | F0.0 Base del repositorio | ✅ Completada (2026-10-06) |
 | F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
 | F0.2 Spike LAN | ✅ Completada (2026-10-07): ADR-0007 Accepted con mediciones en 3 dispositivos |
-| F0.3 Spike audio | 🟡 Spike medido en 2 dispositivos (ADR-0008); faltan escucha, hotspot, llamada y DP-014 |
+| F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
 | F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
@@ -30,8 +30,8 @@
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001…0007, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06) y DP-014 (2026-10-07) aprobadas por el propietario.
-- **Pendientes:** ADR-0008/0009 (audio, F0.3); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
+- **Tomadas:** ADR-0001…0008, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06) y DP-014 (2026-10-07) aprobadas por el propietario.
+- **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
   verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
@@ -50,8 +50,8 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium` con espacios
 
 ## Riesgos activos principales
 
-R-001 (recepción en segundo plano), R-004 (ahorro de batería de fabricantes; visto en F0.2), R-002 (latencia
-Dart↔nativo), R-003 (servicios foreground Android 14+), R-017 (`ACCESS_LOCAL_NETWORK` en Android 17), R-006
+R-001 (recepción en segundo plano), R-004 (ahorro de batería de fabricantes; visto en F0.2), R-019 (acoplamiento
+acústico entre dispositivos cercanos), R-003 (servicios foreground Android 14+), R-017 (`ACCESS_LOCAL_NETWORK` en Android 17), R-006
 (protocolo propio sobre primitivas; mitigado con vectores oficiales y revisión interna, pendiente revisión externa). Registro completo en `docs/requirements.md` §8.
 
 ## Cambios recientes
@@ -61,6 +61,30 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-07 — F0.3 cerrada: hotspot, jitter buffer adaptativo, escucha y llamada
+
+- **Objetivo:** completar F0.3 con la persona usuaria (DP-014, hotspot, escucha, rechazo en llamada).
+- **Trabajo completado:** DP-014 aprobada (reproducción como media en altavoz); medidores de nivel y tono de prueba;
+  jitter buffer adaptativo (hotspot: p50 86–142 ms frente a 77–265 ms con búfer fijo); rechazo de la sesión durante
+  una llamada VoIP verificado (foco denegado, `MODE_IN_COMMUNICATION`); prueba de escucha segura con 10 % de pérdida:
+  se entiende bien con y sin FEC. ADR-0008 Accepted; spike de audio eliminado (recuperable desde `6e75893`), resultados
+  crudos en `~/.cache/neartalk-lab/audio-results/`.
+- **Archivos modificados:** `docs/adr/{0008,0009,README}.md`, `docs/{requirements,testing,performance-budget}.md`,
+  `ROADMAP.md`, `PROJECT_STATUS.md`, `spikes/audio/**` (eliminado).
+- **Decisiones tomadas:** DP-014 (propietario); FEC activado aunque no cambió la inteligibilidad con pérdidas
+  aisladas; techo del jitter buffer en 120 ms (presupuesto §2); OQ-012 pasa a F0.6.
+- **Problemas encontrados:** **incidente de seguridad acústica:** con +12 dB de ganancia y volumen máximo, el altavoz
+  del receptor junto al micrófono del emisor formó un bucle que pitó muy fuerte; se paró en el acto y se añadieron la
+  regla de `docs/testing.md` §7.3, el receptor silenciado por defecto y R-019. Antes, una prueba de escucha no se oyó
+  por nivel de voz bajo (−31…−47 dBFS) con volumen 5–6/15. El anfitrión del hotspot usa `wlan1`; la depuración
+  inalámbrica del Redmi se cortó una vez a mitad de prueba.
+- **Deuda técnica introducida:** ninguna en producto.
+- **Pruebas ejecutadas:** spike en dispositivos (hotspot con JB fijo 40/60/100 ms y adaptativo, rechazo en llamada,
+  dos tandas de escucha); `tool/check.sh` ✅ (49 tests).
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-07 — F0.3: spike de audio Opus medido en dos dispositivos
 
