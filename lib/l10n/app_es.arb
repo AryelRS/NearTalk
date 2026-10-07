@@ -7,5 +7,38 @@
   "bootstrapMessage": "Base técnica lista. Las funciones llegarán por fases.",
   "@bootstrapMessage": {
     "description": "Texto temporal de la pantalla inicial mientras no existan funciones (Fase 0)."
-  }
+  },
+  "stateLoading": "Cargando",
+  "@stateLoading": {
+    "description": "Etiqueta accesible del indicador de carga."
+  },
+  "stateEmptyTitle": "Nada por aquí todavía",
+  "stateEmptyMessage": "Cuando haya algo que mostrar, aparecerá aquí.",
+  "stateErrorTitle": "Algo salió mal",
+  "stateErrorMessage": "No se pudo completar la acción. Inténtalo de nuevo.",
+  "stateOfflineTitle": "Sin red local",
+  "stateOfflineMessage": "Conéctate a una Wi-Fi o a un hotspot para hablar con tus contactos.",
+  "statePartial": "Parte de la información no está disponible.",
+  "@statePartial": {
+    "description": "Aviso cuando solo hay datos parciales."
+  },
+  "retry": "Reintentar",
+  "permissionTitle": "Falta el permiso de {permission}",
+  "@permissionTitle": {
+    "description": "Título cuando un permiso del sistema fue denegado.",
+    "placeholders": {
+      "permission": {
+        "type": "String",
+        "example": "micrófono"
+      }
+    }
+  },
+  "permissionMessageAsk": "NearTalk solo lo usa para esta función. Puedes concederlo ahora.",
+  "permissionMessageSettings": "Lo denegaste antes. Puedes activarlo en los ajustes del sistema.",
+  "permissionActionAllow": "Permitir",
+  "permissionActionSettings": "Abrir ajustes",
+  "permissionMicrophone": "micrófono",
+  "permissionCamera": "cámara",
+  "permissionNotifications": "notificaciones",
+  "permissionNearbyDevices": "dispositivos cercanos"
 }

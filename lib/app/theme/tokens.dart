@@ -33,3 +33,6 @@ abstract final class Breakpoints {
 
 /// Minimum interactive size (Material / WCAG 2.5.8 target size).
 const double minTouchTarget = 48;
+
+/// Maximum width of reading content on medium and larger windows.
+const double maxContentWidth = 560;

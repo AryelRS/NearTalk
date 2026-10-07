@@ -105,6 +105,114 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Base técnica lista. Las funciones llegarán por fases.'**
   String get bootstrapMessage;
+
+  /// Etiqueta accesible del indicador de carga.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargando'**
+  String get stateLoading;
+
+  /// No description provided for @stateEmptyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nada por aquí todavía'**
+  String get stateEmptyTitle;
+
+  /// No description provided for @stateEmptyMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuando haya algo que mostrar, aparecerá aquí.'**
+  String get stateEmptyMessage;
+
+  /// No description provided for @stateErrorTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Algo salió mal'**
+  String get stateErrorTitle;
+
+  /// No description provided for @stateErrorMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo completar la acción. Inténtalo de nuevo.'**
+  String get stateErrorMessage;
+
+  /// No description provided for @stateOfflineTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin red local'**
+  String get stateOfflineTitle;
+
+  /// No description provided for @stateOfflineMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Conéctate a una Wi-Fi o a un hotspot para hablar con tus contactos.'**
+  String get stateOfflineMessage;
+
+  /// Aviso cuando solo hay datos parciales.
+  ///
+  /// In es, this message translates to:
+  /// **'Parte de la información no está disponible.'**
+  String get statePartial;
+
+  /// No description provided for @retry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar'**
+  String get retry;
+
+  /// Título cuando un permiso del sistema fue denegado.
+  ///
+  /// In es, this message translates to:
+  /// **'Falta el permiso de {permission}'**
+  String permissionTitle(String permission);
+
+  /// No description provided for @permissionMessageAsk.
+  ///
+  /// In es, this message translates to:
+  /// **'NearTalk solo lo usa para esta función. Puedes concederlo ahora.'**
+  String get permissionMessageAsk;
+
+  /// No description provided for @permissionMessageSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Lo denegaste antes. Puedes activarlo en los ajustes del sistema.'**
+  String get permissionMessageSettings;
+
+  /// No description provided for @permissionActionAllow.
+  ///
+  /// In es, this message translates to:
+  /// **'Permitir'**
+  String get permissionActionAllow;
+
+  /// No description provided for @permissionActionSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir ajustes'**
+  String get permissionActionSettings;
+
+  /// No description provided for @permissionMicrophone.
+  ///
+  /// In es, this message translates to:
+  /// **'micrófono'**
+  String get permissionMicrophone;
+
+  /// No description provided for @permissionCamera.
+  ///
+  /// In es, this message translates to:
+  /// **'cámara'**
+  String get permissionCamera;
+
+  /// No description provided for @permissionNotifications.
+  ///
+  /// In es, this message translates to:
+  /// **'notificaciones'**
+  String get permissionNotifications;
+
+  /// No description provided for @permissionNearbyDevices.
+  ///
+  /// In es, this message translates to:
+  /// **'dispositivos cercanos'**
+  String get permissionNearbyDevices;
 }
 
 class _AppLocalizationsDelegate
