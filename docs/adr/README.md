@@ -22,7 +22,7 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0003](0003-material3-minimal-design-gpu-rule.md) | Material 3 + diseño minimalista + prohibición de efectos GPU costosos | Accepted | — |
 | [0004](0004-mvvm-manual-di-navigator.md) | MVVM con `ChangeNotifier`, DI manual y `Navigator` | Accepted | — |
 | [0005](0005-zero-audio-persistence.md) | Persistencia cero de audio y política de datos locales | Accepted | — |
-| [0006](0006-cryptography-and-identity.md) | Criptografía, identidad y emparejamiento | Proposed | F0.5 |
+| [0006](0006-cryptography-and-identity.md) | Criptografía, identidad y emparejamiento (libsodium, Noise KK/IKpsk1) | Accepted (2026-10-07, con condiciones C1–C6) | — |
 | [0007](0007-lan-transport-discovery.md) | Transporte LAN y descubrimiento | Proposed | F0.2 |
 | [0008](0008-audio-codec-pipeline.md) | Codec y pipeline de audio | Proposed | F0.3 |
 | [0009](0009-audio-focus-routing.md) | Foco de audio, rutas de salida y DND del sistema | Proposed | F0.3 / F2.2 |

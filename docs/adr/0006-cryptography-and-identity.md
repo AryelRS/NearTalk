@@ -1,10 +1,11 @@
 # ADR-0006: Criptografía, identidad y emparejamiento
 
-- **Estado:** Proposed — recomendación validada en host y en dispositivos (`spikes/crypto/`); falta la revisión de
-  seguridad. Debe aceptarse antes de enviar audio real (spec §11)
-- **Fecha:** 2026-10-06
-- **Decisores:** arquitectura + revisión de seguridad
-- **Relacionado:** spec §11, §14, INV-005, AS-005, DP-006 (aprobado), OQ-004, OQ-005, OQ-013, R-006, R-018
+- **Estado:** Accepted (2026-10-07) — revisión de seguridad sin hallazgos críticos ni altos
+  ([informe](../reviews/2026-10-07-seguridad-adr-0006.md)); sus condiciones C1–C6 forman parte de la decisión. El
+  código del spike no se promueve tal cual (ver "Puertas antes de promover").
+- **Fecha:** 2026-10-06 (propuesta) · 2026-10-07 (aceptación)
+- **Decisores:** arquitectura + revisión de seguridad + propietario (pidió la revisión)
+- **Relacionado:** spec §11, §14, INV-005, INV-007, AS-005, DP-006 (aprobado), OQ-004, OQ-005, OQ-013, R-006, R-018
 
 ## Contexto
 
@@ -44,29 +45,84 @@ contenido. Prohibido implementar primitivas propias.
 | `noise_protocol_framework` 1.2.0 | MIT, ~77 descargas/mes, sobre pointycastle/elliptic, sin auditoría | Descartada |
 | Tink / JCA (Kotlin) | Llevaría la criptografía al lado nativo, contra ADR-0002 | Descartada |
 
-**Recomendación (a aceptar con los criterios pendientes):**
+## Decisión
 
-- Primitivas: libsodium vía `sodium` 4.0.4, bindings crudos encapsulados en un único archivo (`primitives.dart` en el
-  spike; `lib/core/crypto/` en producto). Ninguna primitiva propia.
-- Suite Noise: `25519_ChaChaPoly_SHA256`. Con SHA-256, todas las claves HKDF miden 32 bytes y el HMAC sale de
-  libsodium (`crypto_auth_hmacsha256`); BLAKE2b obligaría a escribir un HMAC a mano, así que se evita.
-- **Emparejamiento: `Noise_IKpsk2`.** El invitado (iniciador) conoce la clave estática del invitador por el QR; el
-  secreto de un solo uso del QR (`pairing_nonce`, 32 bytes) es la PSK. Sin el QR no se completa. El invitador aprende la
-  clave del invitado en el primer mensaje. La huella/SAS se deriva del hash del handshake (formato en F0.6).
-- **Sesiones entre emparejados: `Noise_IK` o `Noise_KK`** (ambas verificadas con vectores). IK: el respondedor sabe quién
-  llama tras el primer mensaje (patrón de WireGuard). KK: ninguna clave estática viaja, pero el respondedor debe
-  probar con cada contacto (coste despreciable a la escala de AS-016). Se decide en F0.6 junto con OQ-004.
-- **Transporte UDP:** nonce explícito de 64 bits enviado en claro + ventana anti-replay (≥ 1024); un nonce solo se
-  marca tras autenticar el paquete.
-- Resultados en host: 5/5 vectores oficiales (cacophony) byte a byte; handshake KK 0,73 ms; frame de 80 bytes 3,4 µs.
-- **Resultados en dispositivos (2026-10-07, `spikes/crypto/device`)**, libsodium compilada desde fuente con el NDK:
+- **Primitivas:** libsodium vía `sodium` 4.0.4 (versión exacta), con sus bindings crudos encapsulados en un único
+  archivo (`primitives.dart` en el spike; `lib/core/crypto/` en producto). Ninguna primitiva propia.
+- **Suite Noise:** `25519_ChaChaPoly_SHA256`. Con SHA-256 todas las claves HKDF miden 32 bytes y el HMAC sale de
+  libsodium (`crypto_auth_hmacsha256`); BLAKE2b obligaría a escribir un HMAC a mano.
+- **Emparejamiento: `Noise_IKpsk1`** (cambiado desde IKpsk2 por la revisión, M-03). El invitado (iniciador) conoce la
+  clave estática del invitador por el QR; el secreto de un solo uso del QR (`pairing_nonce`, 32 bytes) es la PSK y
+  entra en el **mensaje 1**, así que el invitador verifica la posesión del QR **antes de responder** y calla si falla.
+- **Sesiones entre emparejados: `Noise_KK`** (recomendación de la revisión y de OQ-004): ninguna clave estática viaja,
+  hay silencio criptográfico ante bloqueados, borrados y extraños (apoya el bloqueo silencioso de spec §5), y el
+  coste de probar contactos candidatos se limita con C2.
+- **Transporte UDP:** nonce explícito en claro + ventana anti-replay; reglas obligatorias en C1.
+
+### Reglas obligatorias (condiciones de la revisión de seguridad)
+
+**C1 — Invariantes de transporte (M-01, B-05).**
+1. El contador de nonce vive en el emisor (`seal(ad, pt) → (n, ct)`), sin parámetro de nonce público; se incrementa
+   antes de cifrar; cada retransmisión vuelve a llamar a `seal`.
+2. Un solo contador por clave de dirección para todo el tráfico, o claves distintas por tipo derivadas con HKDF y
+   etiqueta de dominio. El modo de contador implícito no existe en transporte.
+3. Tipos separados para handshake, emisor y receptor; el emisor no se copia entre isolates (se mueve).
+4. Tope de nonce 2^48: al alcanzarlo, nueva sesión. Clave y contador nunca se persisten; reiniciar implica handshake.
+5. El AD incluye la cabecera completa en claro (versión, tipo de mensaje, índice de sesión).
+6. `open(n, ct)` encapsula ventana, descifrado y marcado de forma atómica. Ventana de 64–256 paquetes para voz;
+   mensajes de control con contador estrictamente creciente.
+
+**C2 — Mensaje 1 no confiable y límites de tasa (M-02).** La carga del mensaje 1 va vacía o se trata como no
+confiable; ninguna acción visible (notificación, sonido, cuota de Zumbido, cambio de estado) ocurre hasta el primer
+paquete de transporte válido del iniciador. Un objeto `Handshake` nuevo por datagrama y por origen; límite de tasa
+por IP de origen y global **antes** de cualquier operación DH; medir el coste con 50 contactos en el dispositivo de
+referencia (F1.6).
+
+**C3 — Emparejamiento (M-03).** La PSK de 32 bytes vive solo en el QR: nunca en mDNS, nombres de servicio, logs ni
+almacenamiento (para descubrimiento se usa un valor derivado con HKDF y etiqueta de dominio). `expiration` es
+**obligatoria** (no opcional como en spec §11) y se mide con el reloj monótono del invitador. Un solo emparejamiento
+completado por QR; mensajes 1 concurrentes atendidos con límite. La PSK se borra al completar, expirar o cancelar.
+Longitudes validadas en el parser del QR. `FLAG_SECURE` en la pantalla del QR.
+
+**C4 — SAS (M-07).** SAS de **≥ 48 bits** derivado con HKDF del hash del handshake con etiqueta
+`"NearTalk SAS v1"` (nunca truncando `h` directamente). La UI exige comparar con la otra pantalla física; ambas
+fallan si el otro lado nunca completó. Formato visible en F0.6.
+
+**C5 — Prologue y contexto (B-03).** El prologue incluye una etiqueta de contexto (`pairing`/`session`), la versión
+del protocolo y, en emparejamiento, el hash del `pairing_payload`.
+
+**C6 — Precisiones de texto (B-01, B-06).** Recogidas en la sección de emparejamiento mutuo y en la nota de cadena
+de suministro de abajo.
+
+### Cadena de suministro (B-06)
+
+El build hook de `sodium` 4.0.4 compila el tarball incluido en el paquete pero **no** verifica su firma minisign (eso
+lo hace la herramienta de los mantenedores). La revisión comprobó que el tarball es idéntico al de
+`download.libsodium.org` y que la firma verifica con la clave publicada por libsodium; la confianza en cada build es
+pub.dev + `pubspec.lock`. Al integrar en F1.2: fijar `sodium` y `ffi` a versión exacta, verificar el SHA-256 del
+tarball en `tool/check.sh`, exigir `sodiumInit()` antes de usar primitivas y planificar la actualización a 4.1.x
+cuando el SDK lo permita.
+
+### Resultados
+
+- Host: 6/6 vectores oficiales (cacophony) byte a byte, incluido IKpsk1; handshake KK 0,73 ms; frame de 80 bytes
+  3,4 µs.
+- **Dispositivos (2026-10-07, `spikes/crypto/device`)**, libsodium compilada desde fuente con el NDK:
 
   | Dispositivo | Vectores | Handshake KK (ambos lados) | Frame 80 B cifrar + descifrar |
   |---|---|---|---|
-  | Xiaomi Redmi Note 9S (Snapdragon 720G, Android 12) | 5/5 | 1,94 ms | 0,0050 ms |
-  | HONOR ELN-W09 (Snapdragon 680, Android 13, referencia) | 5/5 | 1,92 ms | 0,0060 ms |
+  | Xiaomi Redmi Note 9S (Snapdragon 720G, Android 12) | 6/6 | 1,97 ms | 0,0046 ms |
+  | HONOR ELN-W09 (Snapdragon 680, Android 13, referencia) | 6/6 | 1,89 ms | 0,0060 ms |
 
   Criterios cumplidos con margen: handshake < 50 ms (×26) y frame < 0,5 ms (×83).
+
+### Puertas antes de promover código a `lib/core/crypto`
+
+M-04 (`acceptAndMark` atómico; el tope de nonce ya está corregido en el spike), M-05 (validar longitudes exactas en
+primitivas y parsers), M-06 (`Handshake.finish()` que borre efímera, `ck` y `h`; `CipherState.destroy()` que lance en
+uso posterior, nunca que degrade a texto en claro; `SecureKey`/`sodium_malloc` para claves de larga vida), B-02
+(estado `failed`, excepción única, descarte silencioso, tamaño máximo), B-04 (sin efímera fija ni NN fuera de tests),
+B-05 y los tests de B-07.
 
 ## Emparejamiento mutuo (DP-006, aprobado)
 
@@ -97,22 +153,30 @@ Cualquier estado ──cancelar · expiración · huella distinta · rechazo · 
 Reglas:
 
 - Solo `paired` aparece como contacto; `pending` se muestra como "Emparejamiento sin completar" con reintento.
-- Ningún estado permite voz ni Zumbidos salvo `paired`, y además cada sesión exige un handshake en el que **ambos**
-  demuestran conocer la clave estática del otro: un peer que borró al otro no puede completar sesiones.
-- `pending` se completa sola en el siguiente contacto autenticado (el par `paired` reenvía `Commit`) o expira.
+- Ningún estado permite voz ni Zumbidos salvo `paired`, y además cada sesión exige un handshake KK en el que
+  **ambos** demuestran conocer la clave estática del otro: un peer que borró al otro no puede completar sesiones.
+- `Confirm` y `Commit` van ligados al transcript (`h`) del emparejamiento, que se guarda en el registro `pending`.
+- El receptor acepta handshakes de contactos `pending` **solo** para la lista blanca {`Commit`, `CommitAck`}; nada
+  más se procesa para ellos.
+- `pending` tiene TTL: se completa en el siguiente contacto autenticado (el par `paired` reenvía `Commit`) o expira.
 
 **Límite técnico demostrable (documentado, no ocultado):** sobre una red que puede perder mensajes, dos partes
 no pueden alcanzar a la vez y con certeza un acuerdo final (problema de los dos generales). Si se pierde el último
-`Commit`, puede existir una ventana en la que A esté en `paired` y B en `pending`. La garantía alcanzable, que este
-diseño ofrece, es: (1) la asimetría es transitoria, visible como "sin completar" en el lado retrasado y se resuelve
-en el siguiente contacto; (2) **nunca** fluye voz ni otro evento mientras un lado no esté `paired`: la política
-del receptor solo acepta sesiones de contactos `paired`, y un `pending` solo se promueve al recibir un mensaje
-autenticado del par, que únicamente envía quien ya está `paired` (y por tanto recibió el `Commit` del otro).
-La simetría de la eliminación de contactos se trata en OQ-013.
+`Commit`, puede existir una ventana en la que A esté en `paired` y B en `pending`. Lo que este diseño garantiza
+(precisado por la revisión, B-01):
 
-## Criterios de salida de F0.5
+1. A en `paired` implica que B persistió `pending` **y** que su persona confirmó el SAS (B solo envía `Commit` tras
+   su propio `Confirm` y el del otro).
+2. Normalmente la asimetría es transitoria y se resuelve en el siguiente contacto. **No siempre:** si el `pending` de
+   B expira sin contacto, A queda `paired` y B sin registro; A lo detecta por fallos de sesión y muestra el contacto
+   como "requiere re-emparejar" (OQ-013, con aviso autenticado de abandono a definir en F1.4).
+3. La política del **receptor** nunca acepta voz ni eventos de un contacto que no esté `paired` en su lado. Un lado
+   `pending` con cliente modificado podría iniciar una sesión hacia A, que está `paired`; es aceptable porque esa
+   persona ya confirmó el emparejamiento.
 
-- Elección documentada con licencia, estado de auditoría, mantenimiento y tamaño añadido.
-- Prototipo de handshake + AEAD entre dos dispositivos con vectores de prueba pasando.
-- Coste medido: handshake < 50 ms y cifrado por frame < 0,5 ms en el dispositivo de referencia.
-- Revisión por el agente `security-reviewer` sin hallazgos altos abiertos.
+## Criterios de salida de F0.5 (cumplidos el 2026-10-07)
+
+- [x] Elección documentada con licencia, estado de auditoría, mantenimiento y tamaño añadido.
+- [x] Handshake + AEAD con vectores oficiales en host y en dos dispositivos ARM64 (6/6).
+- [x] Coste en el dispositivo de referencia: handshake 1,89 ms (< 50 ms), frame 0,006 ms (< 0,5 ms).
+- [x] Revisión `security-reviewer` sin hallazgos altos (condiciones C1–C6 incorporadas).
