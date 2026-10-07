@@ -1,9 +1,10 @@
 # ADR-0006: Criptografía, identidad y emparejamiento
 
-- **Estado:** Proposed — debe aceptarse antes de enviar audio real (spec §11)
+- **Estado:** Proposed — recomendación validada en host con el spike `spikes/crypto/`; faltan medición en dispositivo
+  y revisión de seguridad. Debe aceptarse antes de enviar audio real (spec §11)
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura + revisión de seguridad
-- **Relacionado:** spec §11, §14, INV-005, AS-005, DP-006 (aprobado), OQ-004, OQ-005, OQ-013, R-006
+- **Relacionado:** spec §11, §14, INV-005, AS-005, DP-006 (aprobado), OQ-004, OQ-005, OQ-013, R-006, R-018
 
 ## Contexto
 
@@ -32,6 +33,32 @@ contenido. Prohibido implementar primitivas propias.
 - Emparejamiento: QR con `pairing_payload` (spec §11) + canal de retorno autenticado con `pairing_nonce`
   + huella/SAS mostrada en ambos dispositivos + confirmación mutua obligatoria (DP-006, sección siguiente).
 - Canal público: sin confidencialidad; clave efímera por participante (OQ-005).
+
+## Evaluación del spike F0.5 (2026-10-06)
+
+| Opción | Hallazgo | Resultado |
+|---|---|---|
+| `sodium` 4.0.4 (bindings FFI de libsodium) | BSD-3/ISC; trae el **código fuente** de libsodium 1.0.21 con firma minisign y lo compila en un build hook (host y Android, todas las ABI, ~0,3 MB por ABI; sin binarios descargados: apto para F-Droid). La API de alto nivel solo ofrece ChaCha20-Poly1305 *original*, no la variante IETF que exige Noise → se usan los bindings crudos (`package:sodium/sodium.ffi.dart`), que exponen todas las funciones. 4.1.x exige Dart 3.13; `sodium_libs` está discontinuado | **Elegida** |
+| `cryptography` 2.9.0 | Apache-2.0, muy usada, sin auditoría formal; última versión 2025-11; X25519 en Dart puro sin garantía de tiempo constante verificada | Descartada |
+| `pinenacl` 0.6.0 | MIT, port de TweetNaCl; sin publicaciones desde 2024-05 | Descartada |
+| `noise_protocol_framework` 1.2.0 | MIT, ~77 descargas/mes, sobre pointycastle/elliptic, sin auditoría | Descartada |
+| Tink / JCA (Kotlin) | Llevaría la criptografía al lado nativo, contra ADR-0002 | Descartada |
+
+**Recomendación (a aceptar con los criterios pendientes):**
+
+- Primitivas: libsodium vía `sodium` 4.0.4, bindings crudos encapsulados en un único archivo (`primitives.dart` en el
+  spike; `lib/core/crypto/` en producto). Ninguna primitiva propia.
+- Suite Noise: `25519_ChaChaPoly_SHA256`. Con SHA-256, todas las claves HKDF miden 32 bytes y el HMAC sale de
+  libsodium (`crypto_auth_hmacsha256`); BLAKE2b obligaría a escribir un HMAC a mano, así que se evita.
+- **Emparejamiento: `Noise_IKpsk2`.** El invitado (iniciador) conoce la clave estática del invitador por el QR; el
+  secreto de un solo uso del QR (`pairing_nonce`, 32 bytes) es la PSK. Sin el QR no se completa. El invitador aprende la
+  clave del invitado en el primer mensaje. La huella/SAS se deriva del hash del handshake (formato en F0.6).
+- **Sesiones entre emparejados: `Noise_IK` o `Noise_KK`** (ambas verificadas con vectores). IK: el respondedor sabe quién
+  llama tras el primer mensaje (patrón de WireGuard). KK: ninguna clave estática viaja, pero el respondedor debe
+  probar con cada contacto (coste despreciable a la escala de AS-016). Se decide en F0.6 junto con OQ-004.
+- **Transporte UDP:** nonce explícito de 64 bits enviado en claro + ventana anti-replay (≥ 1024); un nonce solo se
+  marca tras autenticar el paquete.
+- Resultados en host: 5/5 vectores oficiales (cacophony) byte a byte; handshake KK 0,73 ms; frame de 80 bytes 3,4 µs.
 
 ## Emparejamiento mutuo (DP-006, aprobado)
 

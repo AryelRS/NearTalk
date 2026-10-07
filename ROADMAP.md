@@ -86,11 +86,11 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Dependencias:** F0.0; laboratorio de dispositivos emparejado con `adb` (`docs/testing.md` §7).
 - **Tareas:**
   - [ ] Elegir dispositivo de referencia (AS-014).
-  - [ ] Prototipo NSD anunciar/descubrir con nombre aleatorio.
-  - [ ] Intercambio de mensajes de control TCP y datagramas UDP.
+  - [x] Prototipo NSD anunciar/descubrir con nombre aleatorio (`spikes/lan/`), comparado con baliza UDP.
+  - [x] Intercambio de mensajes de control TCP y datagramas UDP (verificado en host por loopback).
   - [ ] Pruebas en router sin Internet, hotspot y router con aislamiento.
-  - [ ] Investigación de OQ-004 (presencia privada).
-  - [ ] Añadir `flutter build apk --debug` a CI.
+  - [x] Investigación de OQ-004 (presencia privada) — análisis en ADR-0007; cierre en F0.6.
+  - [x] Añadir `flutter build apk --debug` a CI.
 - **Criterios de aceptación:** los de ADR-0007.
 - **Pruebas:** 20 intentos de descubrimiento; batería 1 h.
 - **Riesgos:** R-005, R-016.
@@ -141,10 +141,10 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Entregables:** ADR-0006 Accepted; dependencia cripto añadida con su evaluación (`RULES.md` §6).
 - **Dependencias:** F0.0.
 - **Tareas:**
-  - [ ] Matriz de evaluación (licencia, auditoría, mantenimiento, tamaño, F-Droid).
-  - [ ] Handshake + AEAD + anti-replay con vectores oficiales.
+  - [x] Matriz de evaluación (licencia, auditoría, mantenimiento, tamaño, F-Droid) — ADR-0006.
+  - [x] Handshake + AEAD + anti-replay con vectores oficiales — `spikes/crypto/` (5/5 vectores, host).
   - [ ] Medir costes en dispositivo de referencia.
-  - [ ] Diseñar flujo de emparejamiento (DP-006) y huella/SAS.
+  - [x] Diseñar flujo de emparejamiento (DP-006): máquina de estados en ADR-0006; IKpsk2 con el secreto del QR. Formato de SAS → F0.6.
   - [ ] Revisión `security-reviewer`.
 - **Criterios de aceptación:** los de ADR-0006.
 - **Pruebas:** vectores de prueba; entradas manipuladas rechazadas.
