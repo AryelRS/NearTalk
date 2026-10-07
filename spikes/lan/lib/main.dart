@@ -13,6 +13,12 @@ import 'package:flutter/services.dart';
 import 'package:lan_spike/stats.dart';
 
 const _rounds = int.fromEnvironment('ROUNDS', defaultValue: 20);
+// MULTICAST_LOCK=false checks that NsdManager discovery works without the app
+// holding a MulticastLock (it costs Wi-Fi energy while held).
+const _multicastLock = bool.fromEnvironment(
+  'MULTICAST_LOCK',
+  defaultValue: true,
+);
 const _roundTimeout = Duration(seconds: 10);
 const _beaconPort = 45454;
 const _pings = 20;
@@ -76,7 +82,7 @@ class Bench {
   /// Starts sockets, announcements and, after [startDelay], one benchmark run.
   Future<Map<String, Object?>?> start() async {
     _device = (await nsd.invokeMapMethod<String, Object?>('deviceInfo'))!;
-    await nsd.invokeMethod<void>('acquireMulticastLock');
+    if (_multicastLock) await nsd.invokeMethod<void>('acquireMulticastLock');
 
     _tcp = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
     _tcp.listen(_serveControl);
@@ -127,6 +133,7 @@ class Bench {
         'instance': instance,
         'device': _device,
         'rounds': rounds,
+        'multicast_lock': _multicastLock,
         'discovery': discovery,
         'links': links,
       };

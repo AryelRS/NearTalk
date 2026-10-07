@@ -4,6 +4,7 @@
 # all of them at once and collects one JSON summary per device.
 #   spikes/lan/run.sh            # 20 discovery rounds
 #   ROUNDS=5 spikes/lan/run.sh   # quicker smoke run
+#   MULTICAST_LOCK=false spikes/lan/run.sh  # NSD without the app's MulticastLock
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,7 +16,7 @@ if ((${#devices[@]} < 2)); then
   exit 1
 fi
 
-flutter build apk --profile --dart-define=ROUNDS="$rounds"
+flutter build apk --profile --dart-define=ROUNDS="$rounds" --dart-define=MULTICAST_LOCK="${MULTICAST_LOCK:-true}"
 apk=build/app/outputs/flutter-apk/app-profile.apk
 out=results/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$out"
