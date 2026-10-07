@@ -45,11 +45,15 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/), en es
    - [ ] Revisión del agente `security-reviewer` sin hallazgos altos abiertos.
    - [ ] Manifest fusionado revisado (permisos, componentes exportados).
    - [ ] `CHANGELOG.md` y `PROJECT_STATUS.md` actualizados; versión incrementada en `pubspec.yaml`.
+   - [ ] `applicationId` definitivo y `neartalk.applicationIdProvisional=false` (DP-002; obligatorio para publicar).
 3. Build: `flutter build apk --release --split-per-abi` (y AAB si DP-013 incluye Play).
-4. Firma con clave de release **fuera del repo** (`android/key.properties` + keystore, ambos ignorados por git;
-   copia de seguridad cifrada fuera de la máquina). Hoy el build release usa la clave debug (TD-001).
+4. Firma con clave de release **fuera del repo** (ADR-0012): `android/key.properties` (`storeFile`,
+   `storePassword`, `keyAlias`, `keyPassword`; ignorado por git) o variables `NEARTALK_KEYSTORE_PATH`,
+   `NEARTALK_KEYSTORE_PASSWORD`, `NEARTALK_KEY_ALIAS`, `NEARTALK_KEY_PASSWORD`. Copia de seguridad cifrada del
+   keystore fuera de la máquina. Sin clave, `release` se firma con la clave debug y **no es publicable**.
+   Gradle rechaza un release con clave mientras `neartalk.applicationIdProvisional=true` (DP-002).
 5. Tag anotado `vX.Y.Z` (firmado con GPG/SSH si está configurado) sobre el commit de release.
-6. Publicar artefactos según DP-013 con sumas SHA-256.
+6. Publicar artefactos por canal (ADR-0012: GitHub Releases → F-Droid → Google Play) con sumas SHA-256.
 7. Push de rama/tag **solo con autorización explícita del propietario**.
 
 ## 5. Compatibilidad y cambios incompatibles
