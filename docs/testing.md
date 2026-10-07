@@ -18,7 +18,7 @@
 | Widget | Pantallas y componentes, estados de UI, accesibilidad, layouts | `test/` | Cada cambio, CI |
 | Golden | Componentes estáticos del Design System | `test/**/goldens/` | CI (Linux fijo) |
 | Integración (1 dispositivo) | Arranque, permisos, servicio, navegación, rendimiento | `integration_test/` | Antes de cerrar fase y de release |
-| Dos+ dispositivos | Descubrimiento, sesiones, audio, DND/bloqueo reales | Procedimiento manual §7 | Spikes, cierre de fase, release |
+| Varios dispositivos | Descubrimiento, sesiones, audio, DND/bloqueo reales | Laboratorio y procedimiento §7 | Spikes, cierre de fase, release |
 
 ## 3. Pruebas obligatorias de invariantes (NFR-007)
 
@@ -54,19 +54,58 @@
 - No para pantallas completas ni contenido dinámico (cronómetros, listas, animaciones).
 - Se generan y comparan en Linux/CI con fuente de prueba fija; actualizar goldens exige revisión visual en el PR.
 
-## 7. Integración y pruebas con dos dispositivos
+## 7. Integración y pruebas con dispositivos reales
 
-Requisitos: ≥ 2 Android físicos (R-016), router sin salida a Internet, opcionalmente un router con aislamiento de clientes.
+### 7.1 Laboratorio de dispositivos
 
-Procedimiento base (se detalla en F0.2 y se guarda en `docs/protocol/` o en el ADR correspondiente):
+El proyecto cuenta con **3 teléfonos Android y 1 tablet**, todos accesibles por **depuración inalámbrica** (R-016
+mitigado). Las funciones que dependen de Android real (red, audio, servicio foreground, cámara) se validan en ellos.
 
-1. Instalar build `profile` en ambos; activar modo avión + Wi-Fi.
+| Rol | Modelo | Android (API) | RAM | Notas |
+|---|---|---|---|---|
+| Referencia (menores prestaciones, AS-014) | por registrar | | | Presupuesto de rendimiento |
+| Teléfono 2 | por registrar | | | |
+| Teléfono 3 | por registrar | | | Fabricante distinto si es posible (ahorro de batería, R-004) |
+| Tablet | por registrar | | | Layouts medio/expandido (`design.md` §10) |
+
+Se registran al conectarlos por primera vez con:
+`adb -s <serial> shell getprop ro.product.model` / `ro.build.version.release` / `ro.build.version.sdk`.
+
+### 7.2 Conexión por depuración inalámbrica
+
+Una vez por dispositivo **y por máquina de desarrollo**:
+
+1. En el dispositivo: *Opciones de desarrollador → Depuración inalámbrica → Vincular dispositivo con código de
+   vinculación*. Anota `IP:puerto` de vinculación y el código de 6 dígitos.
+2. En la máquina: `adb pair <IP>:<puerto_vinculación> <código>`.
+
+En cada sesión:
+
+```bash
+adb mdns services                      # dispositivos anunciados (_adb-tls-connect)
+adb connect <IP>:<puerto>              # puerto de la pantalla principal de Depuración inalámbrica
+adb devices -l && flutter devices      # confirmar
+flutter run -d <id>                    # o: flutter install -d <id>
+```
+
+Si `adb connect` responde `failed to connect` aunque el dispositivo se anuncie por mDNS, falta el paso de
+vinculación con esa máquina. Notas:
+
+- Máquina y dispositivos deben estar en la misma red; esa red es también la LAN de prueba. Para pruebas "sin
+  Internet", conectar todo a un router sin salida a Internet.
+- La depuración inalámbrica mantiene la radio Wi-Fi activa y consume batería: en mediciones de batería, desconectar
+  `adb` durante la medición y leer `dumpsys batterystats` al reconectar.
+- Android 16: probar la protección de red local con `adb shell am compat enable RESTRICT_LOCAL_NETWORK <paquete>` (R-017).
+
+### 7.3 Procedimiento base con varios dispositivos
+
+1. Instalar build `profile` en todos; activar modo avión + Wi-Fi cuando la prueba sea "sin Internet".
 2. Emparejar, descubrir, PTT en ambas direcciones, DND, bloqueo, Zumbidos (F2), canal público (F2).
 3. Latencia: reproducir un clic junto al micrófono del emisor y grabar con un tercer dispositivo ambos sonidos;
    medir diferencia en un editor de audio. 20 repeticiones → p50/p95.
 4. Inspección de persistencia: `adb shell run-as <package> find . -type f -newer <marca>` tras las sesiones;
    revisar `adb logcat` filtrado por el proceso.
-5. Anotar dispositivos, versión de Android, red y resultados en `PROJECT_STATUS.md`.
+5. Anotar dispositivos, versión de Android, red y resultados en `PROJECT_STATUS.md` (y en el ADR si fijan una decisión).
 
 ## 8. Pruebas de rendimiento
 
