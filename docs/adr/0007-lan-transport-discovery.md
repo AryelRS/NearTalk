@@ -152,8 +152,11 @@ mediciones (con USB conectado la descarga real es 0), y la HONOR no asigna energ
 
 ## Seguimiento
 
-- **F0.4:** descubrimiento y visibilidad con pantalla apagada y servicio foreground; en API 29–32 sin servicios de
-  Google, con y sin `MulticastLock` (y su coste); batería de 8 h en `AVAILABLE`.
+- **F0.4 (2026-10-07, ADR-0002):** con la pantalla apagada y el servicio en primer plano, la HONOR (API 33) siguió
+  siendo descubrible por NSD, también en Doze profundo; el Redmi (API 31, MIUI) no: 0/1 sin lock y 1/3 con el
+  `MulticastLock` del receptor. El unicast a su IP sí lo despierta (7/7). **Consecuencia:** guardar la última
+  dirección de cada contacto, intentar primero el unicast y usar NSD para refrescarla (F1.5). Pendiente: un
+  dispositivo sin servicios de Google y la batería de 8 h en `AVAILABLE`.
 - **Antes de subir `targetSdk` a 37:** experimento 7 del spike (Android 16, `RESTRICT_LOCAL_NETWORK`) en un
   dispositivo con Android 16 (R-017).
 - **F1.5:** implementación de producto (puente Pigeon, `Transport`, aviso de aislamiento).
