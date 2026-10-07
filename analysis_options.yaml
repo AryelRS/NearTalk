@@ -15,6 +15,8 @@ analyzer:
   exclude:
     - lib/l10n/gen/**
     - "**/*.g.dart"
+    # Throwaway spikes are standalone projects with their own checks (RULES.md §10).
+    - spikes/**
 
 linter:
   rules:
