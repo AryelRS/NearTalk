@@ -13,7 +13,7 @@
 |---|---|---|---|
 | F0.0 | Base del repositorio | — | 0.0.1 |
 | F0.1 | Cierre de decisiones de producto ✅ | F0.0 | — |
-| F0.2 | Spike: descubrimiento LAN y canal de control | F0.0 | — |
+| F0.2 | Spike: descubrimiento LAN y canal de control ✅ | F0.0 | — |
 | F0.3 | Spike: audio Opus en vivo y latencia | F0.2 | — |
 | F0.4 | Spike: recepción en segundo plano | F0.3 | — |
 | F0.5 | Spike: criptografía y emparejamiento ✅ | F0.0 | — |
@@ -82,14 +82,17 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 
 - **Objetivo:** validar ADR-0007 (descubrimiento privado y planos de transporte).
 - **Alcance:** prototipo desechable en `spikes/lan/` (`RULES.md` §10); NSD nativo (canal de plataforma simple, sin Pigeon en un spike) comparado con baliza UDP broadcast; TCP+UDP; todos los dispositivos del laboratorio.
-- **Entregables:** ADR-0007 Accepted (o reemplazado) con mediciones; procedimiento de dos dispositivos detallado; permisos de red añadidos al manifest con sus filas en `docs/threat-model.md` §5.
+- **Entregables:** ADR-0007 Accepted (o reemplazado) con mediciones; procedimiento de dos dispositivos detallado; filas de permisos de red en `docs/threat-model.md` §5 (se añaden al manifest en F1.5, cuando el producto abra sockets: mínimo privilegio).
 - **Dependencias:** F0.0; laboratorio de dispositivos emparejado con `adb` (`docs/testing.md` §7).
 - **Tareas:**
   - [x] Elegir dispositivo de referencia (AS-014): HONOR ELN-W09, provisional.
   - [x] Prototipo NSD anunciar/descubrir con nombre aleatorio (`spikes/lan/`), comparado con baliza UDP.
   - [x] Intercambio de mensajes de control TCP y datagramas UDP (verificado en host por loopback).
   - [x] Pruebas en router doméstico y en hotspot sin Internet (2026-10-07, ADR-0007).
-  - [ ] Red con aislamiento de clientes, tercer dispositivo (privacidad), Android 16 (R-017), batería 1 h.
+  - [x] Tercer dispositivo no emparejado: solo ve nombres aleatorios sin TXT (privacidad, OQ-004).
+  - [x] Aislamiento de clientes: sin red de prueba; comportamiento documentado y riesgo residual aceptado (R-005).
+  - [x] Batería 1 h con solo NSD y sin `MulticastLock` de la app (2026-10-07, ADR-0007).
+  - Android 16 (R-017): aplazado a la subida de `targetSdk` 37 (ningún dispositivo del laboratorio lo tiene).
   - [x] Investigación de OQ-004 (presencia privada) — análisis en ADR-0007; cierre en F0.6.
   - [x] Añadir `flutter build apk --debug` a CI.
 - **Criterios de aceptación:** los de ADR-0007.
@@ -128,6 +131,8 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [ ] Prueba de 30 min bloqueado y app fuera de recientes.
   - [ ] Muerte de proceso y reinicio conservador.
   - [ ] Medición de batería 8 h en `AVAILABLE`.
+  - [ ] Descubrimiento y visibilidad NSD con pantalla apagada; en API 29–32 sin servicios de Google, con y sin
+        `MulticastLock` (ADR-0007, "Seguimiento").
   - [ ] Probar al menos un fabricante con ahorro agresivo.
 - **Criterios de aceptación:** los de ADR-0002 §Validación.
 - **Pruebas:** manuales documentadas con dispositivo/versión.
@@ -230,7 +235,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 
 ### F1.5 — Descubrimiento LAN de pares emparejados (FR-002)
 
-- **Alcance:** implementación productiva de ADR-0007 en `core/transport` + nativo; presencia privada (OQ-004); detección de red sin peer-to-peer.
+- **Alcance:** implementación productiva de ADR-0007 en `core/transport` + nativo; presencia privada (OQ-004); detección de red sin peer-to-peer; permisos de red en el manifest (`docs/threat-model.md` §5).
 - **Dependencias:** F1.3, F0.6.
 - **Criterios de aceptación:** pares emparejados se ven en < 3 s; un tercero no identifica a nadie; estado `Offline` mostrado sin Wi-Fi.
 - **Pruebas:** unit con transporte en memoria; dos/tres dispositivos.

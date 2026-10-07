@@ -51,6 +51,7 @@
 | CPU durante transmisión o recepción | < 15 % de un núcleo |
 | Batería en `AVAILABLE` 8 h nocturnas | ≤ 4 % (a calibrar en F0.4) |
 | Batería en `OFFLINE` | Indistinguible de la app cerrada (sin servicio, sin sockets) |
+| Tráfico periódico propio en `AVAILABLE` (balizas, keepalives) | Ninguno: la presencia la mantiene el mDNS del sistema (ADR-0007; una baliza de 1 Hz costó ~13 mAh/h en F0.2) |
 
 ## 6. GPU
 

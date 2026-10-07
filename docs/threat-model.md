@@ -38,7 +38,7 @@ STRIDE aplicado + tabla de spec §14.
 | T-02 | Repetición de paquetes de control/voz capturados | T | Contadores + ventana anti-replay; claves por sesión | Diseño |
 | T-03 | Cliente modificado ignora DND o cuotas | E | Política y cuotas evaluadas solo en el receptor (INV-007) | Diseño |
 | T-04 | Contacto abusivo (spam de voz o Zumbidos) | DoS, acoso | Bloquear/silenciar desde pantalla y notificación; cuotas; DND sin bypass | Diseño |
-| T-05 | Rastreo de presencia por terceros en LAN | I | Anuncios sin identificadores estables ni datos en TXT (OQ-004) | Abierto |
+| T-05 | Rastreo de presencia por terceros en LAN | I | Nombre de servicio aleatorio por arranque, sin TXT; reconocimiento por handshake autenticado (OQ-004, ADR-0007). Siguen visibles la IP y la MAC aleatorizada por red: riesgo residual | Diseño (verificado en F0.2) |
 | T-06 | Dispositivo extraviado | I | Clave envuelta por Keystore; sin backups; revocación y re-emparejamiento | Diseño |
 | T-07 | Suplantación en emparejamiento (QR fotografiado, MITM) | S | `pairing_nonce` de un solo uso como PSK de IKpsk1, expiración obligatoria, SAS ≥ 48 bits comparado entre pantallas (ADR-0006 C3–C4). Quien fotografía el QR tiene lo mismo que el invitado legítimo: la comparación humana del SAS es la última defensa (T-21) | Diseño |
 | T-08 | Fuga de audio o claves por logs, crash dumps, cachés, backups | I | ADR-0005, logging sanitizado, `allowBackup=false`, sin SDKs de crash | Parcial (F0.0) |
@@ -79,9 +79,9 @@ contexto, explicando el beneficio (spec §12).
 
 | Permiso | Para qué | Fase | Cuándo se pide |
 |---|---|---|---|
-| `INTERNET` | Sockets locales (Android lo exige también para LAN) | F0.2 | Instalación (normal) |
-| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Detectar red local y transporte | F0.2 | Instalación (normal) |
-| `CHANGE_WIFI_MULTICAST_STATE` | `MulticastLock` para mDNS/NSD | F0.2 | Instalación (normal) |
+| `INTERNET` | Sockets locales (Android lo exige también para LAN) | F1.5 | Instalación (normal) |
+| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Detectar red local y transporte | F1.5 | Instalación (normal) |
+| `CHANGE_WIFI_MULTICAST_STATE` | `MulticastLock` para mDNS/NSD, solo si F0.4 demuestra que hace falta en API 29–32 (en API ≥ 33 lo toma `NsdService`; ADR-0007) | F1.5, condicional | Instalación (normal) |
 | `RECORD_AUDIO` | Hablar | F1.7 | Primer PTT |
 | `CAMERA` | Escanear QR con `flutter_zxing` (ADR-0011) | F1.3 | Al abrir el escáner |
 | `POST_NOTIFICATIONS` (API 33+) | Notificación persistente y acciones | F1.8 | Al activar `AVAILABLE` en segundo plano |
@@ -120,5 +120,5 @@ Categorías MASVS v2 cubiertas: STORAGE, CRYPTO, AUTH, NETWORK, PLATFORM, CODE, 
 
 ## 8. Pendientes de seguridad
 
-OQ-004 (presencia privada), OQ-005/006 (canal público), OQ-009 (notificaciones), OQ-010 (nombres), ADR-0006
-(cripto), revisión externa del protocolo antes de v1.0.
+OQ-005/006 (canal público), OQ-009 (notificaciones), OQ-010 (nombres), puertas de ADR-0006 antes de promover la
+cripto a `lib/core/crypto` (F1.2), revisión externa del protocolo antes de v1.0.
