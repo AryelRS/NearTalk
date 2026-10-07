@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-07 |
-| Fase activa | **F0.3** (spike de audio, siguiente en la ruta crítica) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.3** 🟡 (spike de audio medido; faltan escucha, hotspot y DP-014) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · sin spikes en `main` (recuperables desde `e75395f`) |
-| Siguiente tarea recomendada | 1) F0.3: spike de audio Opus entre dos dispositivos (Redmi y HONOR conectados por USB) → ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos (teléfono pequeño, tablet, TalkBack). |
-| Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
+| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · spike `spikes/audio` 3/3 tests, análisis limpio |
+| Siguiente tarea recomendada | 1) Cerrar F0.3 con la persona usuaria: DP-014, prueba de escucha con 10 % de pérdida (`LOSS=10 SECONDS_PER_RUN=60 spikes/audio/run.sh latency`), repetición en hotspot y rechazo durante una llamada (ADR-0009) → aceptar ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
+| Bloqueos | DP-014 (ruta de reproducción) espera al propietario. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
 
@@ -21,7 +21,7 @@
 | F0.0 Base del repositorio | ✅ Completada (2026-10-06) |
 | F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
 | F0.2 Spike LAN | ✅ Completada (2026-10-07): ADR-0007 Accepted con mediciones en 3 dispositivos |
-| F0.3 Spike audio | ⬜ Pendiente; desbloqueada |
+| F0.3 Spike audio | 🟡 Spike medido en 2 dispositivos (ADR-0008); faltan escucha, hotspot, llamada y DP-014 |
 | F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
@@ -31,7 +31,7 @@
 ## Decisiones
 
 - **Tomadas:** ADR-0001…0007, ADR-0010…0015 (Accepted); DP-001…DP-013 aprobadas por el propietario (2026-10-06).
-- **Pendientes:** ADR-0008/0009 (audio, F0.3); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
+- **Pendientes:** ADR-0008/0009 (audio, F0.3); DP-014 (ruta de reproducción, propietario); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
   verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
@@ -61,6 +61,29 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-07 — F0.3: spike de audio Opus medido en dos dispositivos
+
+- **Objetivo:** empezar F0.3 (ADR-0008/0009) tras cerrar F0.2.
+- **Trabajo completado:** `spikes/audio/` con libopus 1.6.1 desde fuente (CMake `FetchContent` con SHA-256), AAudio
+  en C, jitter buffer fijo con FEC/PLC, ruta caliente en un isolate con `dart:ffi` y `run.sh` con modos `latency`,
+  `loopback` y `bench`. Mediciones Redmi ↔ HONOR en el router doméstico registradas en ADR-0008.
+- **Archivos modificados:** `spikes/audio/**`, `docs/adr/0008-audio-codec-pipeline.md`,
+  `docs/adr/0009-audio-focus-routing.md`, `docs/requirements.md` (DP-014, R-002), `ROADMAP.md`, `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** `dart:ffi` en isolate para la ruta caliente (el canal de plataforma llega a p99 ~30 ms con la
+  UI bloqueada); complejidad 3 del codificador (CPU de emisión 3,6–10,5 % frente a 15–17 %). Propuesta DP-014 al
+  propietario: la ruta de reproducción de voz no obtiene baja latencia (128–184 ms y variable entre sesiones), la de
+  media sí (~60 ms).
+- **Problemas encontrados:** MIUI rechaza `pm grant` e `install -g` (la app pide el micrófono en pantalla); Google Play
+  Protect retuvo una instalación por USB hasta que se confirmó en el Redmi; `adb shell` descarta argumentos vacíos;
+  el embedding de Flutter envía `position()` bytes de un `ByteBuffer`.
+- **Deuda técnica introducida:** ninguna en producto. El spike vive en `main` mientras ADR-0008 esté *Proposed*.
+- **Pruebas ejecutadas:** spike: `flutter analyze`, `flutter test` (3/3), compilación `profile` arm64; en
+  dispositivos, latencia con JB de 20/40/60 ms, ruta de media, 10 % de pérdida con y sin FEC, complejidad 3, 50
+  sesiones de loopback con comprobación de archivos y benchmark de frontera. `tool/check.sh guardrails` ✅.
+- **Estado de las pruebas:** ✅ (resultados en ADR-0008).
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** DP-014.
 
 ### 2026-10-07 — F0.2 y F0.5 en dispositivos reales; cierre de ambas fases
 
