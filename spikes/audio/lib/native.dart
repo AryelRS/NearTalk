@@ -13,8 +13,8 @@ class Native {
       ),
       txStart = lib
           .lookupFunction<
-            Int32 Function(Int32, Int32, Int32, Int32),
-            int Function(int, int, int, int)
+            Int32 Function(Int32, Int32, Int32, Int32, Int32),
+            int Function(int, int, int, int, int)
           >('nt_tx_start'),
       // Blocks: must not be a leaf call, or it would hold up GC in the other
       // isolates of the group (the UI included).
@@ -23,8 +23,8 @@ class Native {
       ),
       rxStart = lib
           .lookupFunction<
-            Int32 Function(Int32, Int32, Int32, Int32),
-            int Function(int, int, int, int)
+            Int32 Function(Int32, Int32, Int32, Int32, Int32),
+            int Function(int, int, int, int, int)
           >('nt_rx_start'),
       rxPush = lib
           .lookupFunction<
@@ -48,9 +48,17 @@ class Native {
   factory Native.open() => Native._(DynamicLibrary.open('libntaudio.so'));
 
   final int Function() nowNs;
-  final int Function(int bitrate, int fec, int lossPct, int complexity) txStart;
+  final int Function(
+    int bitrate,
+    int fec,
+    int lossPct,
+    int complexity,
+    int tone,
+  )
+  txStart;
   final int Function(int timeoutMs) txPop;
-  final int Function(int targetFrames, int fec, int mute, int media) rxStart;
+  final int Function(int targetFrames, int fec, int mute, int media, int gainQ8)
+  rxStart;
   final void Function(int seq, int captureNs, int len) rxPush;
   final void Function(int lastSeq) rxEnd;
 
@@ -69,10 +77,10 @@ class Native {
   Int64List txMeta() => _txMeta().asTypedList(3);
 
   /// See `nt_tx_stop` in ntaudio.c for the meaning of each value.
-  List<int> txStop() => List.of(_txStop().asTypedList(11));
+  List<int> txStop() => List.of(_txStop().asTypedList(14));
 
   /// See `nt_rx_stop` in ntaudio.c for the meaning of each value.
-  List<int> rxStop() => List.of(_rxStop().asTypedList(17));
+  List<int> rxStop() => List.of(_rxStop().asTypedList(19));
 
   /// `[capture_ns, arrival_ns, play_ns]` triples of the last receive session.
   Int64List rxLatency(int count) =>

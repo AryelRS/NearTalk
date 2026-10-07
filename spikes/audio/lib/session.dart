@@ -31,11 +31,16 @@ class Config {
       jb = _int(a, 'jb', 3),
       complexity = _int(a, 'complexity', 5),
       sessions = _int(a, 'sessions', 1),
-      media = _int(a, 'media', 0) == 1;
+      media = _int(a, 'media', 0) == 1,
+      tone = _int(a, 'tone', 0) == 1,
+      gainDb = _int(a, 'gain', 0);
 
   final String role, peer;
-  final int seconds, bitrate, loss, jb, complexity, sessions;
-  final bool fec, media;
+  final int seconds, bitrate, loss, jb, complexity, sessions, gainDb;
+
+  /// Playback gain for nt_rx_start, 256 = 0 dB.
+  int get gainQ8 => (256 * pow(10, gainDb / 20)).round();
+  final bool fec, media, tone;
 
   Map<String, Object?> toJson() => {
     'role': role,
@@ -47,6 +52,8 @@ class Config {
     'complexity': complexity,
     'sessions': sessions,
     'playback_usage': media ? 'media' : 'voice_communication',
+    'source': tone ? 'tone_440hz' : 'microphone',
+    'playback_gain_db': gainDb,
   };
 
   static int _int(Map<String, Object?> a, String k, int d) =>
@@ -81,7 +88,13 @@ Future<Map<String, Object?>> runSender(Config c) async {
     return {'error': 'no go from ${c.peer}'};
   }
 
-  final err = n.txStart(c.bitrate, c.fec ? 1 : 0, c.loss, c.complexity);
+  final err = n.txStart(
+    c.bitrate,
+    c.fec ? 1 : 0,
+    c.loss,
+    c.complexity,
+    c.tone ? 1 : 0,
+  );
   if (err != 0) {
     n.txStop();
     await sub.cancel();
@@ -144,6 +157,7 @@ Future<Map<String, Object?>> runSender(Config c) async {
     'no_timestamp': st[2],
     'encode_ms_avg': st[0] == 0 ? 0 : st[3] / st[0] / 1e6,
     'capture_xruns': st[4],
+    'mic_level': level(st[11], st[12]),
     'capture_stream': {
       'rate': st[5],
       'burst': st[6],
@@ -212,7 +226,7 @@ Future<Map<String, Object?>> runReceiver(Config c) async {
 
   await sync(syncStart, 50);
   if (syncStart.length < 50) return fail('no pongs from ${c.peer}');
-  final err = n.rxStart(c.jb, c.fec ? 1 : 0, 0, c.media ? 1 : 0);
+  final err = n.rxStart(c.jb, c.fec ? 1 : 0, 0, c.media ? 1 : 0, c.gainQ8);
   if (err != 0) {
     n.rxStop();
     return fail('nt_rx_start $err');
@@ -266,6 +280,7 @@ Future<Map<String, Object?>> runReceiver(Config c) async {
     'too_far_ahead': st[6],
     'decode_ms_avg': st[8] == 0 ? 0 : st[7] / st[8] / 1e6,
     'playback_xruns': st[9],
+    'decoded_level': level(st[17], st[18]),
     'playback_stream': {
       'rate': st[10],
       'burst': st[11],
@@ -289,8 +304,15 @@ Future<Map<String, Object?>> runLoopback(Config c) async {
   final cpu0 = cpuTicks();
   final t0 = n.nowNs();
   for (var s = 0; s < c.sessions; s++) {
-    if (n.rxStart(c.jb, c.fec ? 1 : 0, 1, c.media ? 1 : 0) != 0 ||
-        n.txStart(c.bitrate, c.fec ? 1 : 0, c.loss, c.complexity) != 0) {
+    if (n.rxStart(c.jb, c.fec ? 1 : 0, 1, c.media ? 1 : 0, c.gainQ8) != 0 ||
+        n.txStart(
+              c.bitrate,
+              c.fec ? 1 : 0,
+              c.loss,
+              c.complexity,
+              c.tone ? 1 : 0,
+            ) !=
+            0) {
       errors++;
       n.txStop();
       n.rxStop();
@@ -365,4 +387,11 @@ Map<String, Object?> latencyBreakdown(Int64List t, int offset) {
     'capture_to_arrival_ms': summarize(toArrival),
     'arrival_to_play_ms': summarize(toPlay),
   };
+}
+
+/// Peak and RMS in dBFS from a peak sample and a mean square.
+Map<String, Object?> level(int peak, int meanSquare) {
+  double db(double v) =>
+      v <= 0 ? -120 : (200 * log(v / 32768) / ln10).round() / 10;
+  return {'peak_dbfs': db(peak.toDouble()), 'rms_dbfs': db(sqrt(meanSquare))};
 }

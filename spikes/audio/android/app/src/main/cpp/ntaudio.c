@@ -68,12 +68,22 @@ static struct {
   pthread_cond_t c;
   Packet out; // last packet popped by Dart
   int64_t encoded, dropped, no_ts, encode_ns;
+  int tone;             // replace the microphone with a 440 Hz tone
+  uint32_t tone_pos;
+  int64_t mic_peak, mic_sq, mic_n; // level of the raw microphone input
 } tx = {.m = PTHREAD_MUTEX_INITIALIZER, .c = PTHREAD_COND_INITIALIZER};
 
 static aaudio_data_callback_result_t on_capture(AAudioStream *s, void *user,
                                                 void *data, int32_t n) {
   (void)user;
   const int16_t *in = data;
+  for (int i = 0; i < n; i++) {
+    int64_t v = in[i];
+    if (v < 0) v = -v;
+    if (v > tx.mic_peak) tx.mic_peak = v;
+    tx.mic_sq += v * v;
+  }
+  tx.mic_n += n;
   for (int i = 0; i < n;) {
     if (tx.acc_len == 0) tx.acc_pos = tx.pos + i;
     int k = FRAME - tx.acc_len;
@@ -83,6 +93,15 @@ static aaudio_data_callback_result_t on_capture(AAudioStream *s, void *user,
     i += k;
     if (tx.acc_len < FRAME) break;
     tx.acc_len = 0;
+    if (tx.tone) {
+      // 440 Hz triangle at -12 dBFS: 44 cycles every 4800 samples (0.1 s).
+      for (int j = 0; j < FRAME; j++, tx.tone_pos++) {
+        float x = (float)(tx.tone_pos % 4800) / 4800.0f * 44.0f;
+        x -= (float)(int)x; // phase 0..1
+        float tri = x < 0.5f ? 4 * x - 1 : 3 - 4 * x;
+        tx.acc[j] = (int16_t)(tri * 8192);
+      }
+    }
     Packet p;
     int64_t t0 = now_ns();
     p.len = opus_encode(tx.enc, tx.acc, FRAME, p.data, MAX_PACKET);
@@ -122,7 +141,7 @@ static AAudioStreamBuilder *builder(aaudio_direction_t dir) {
 
 // Returns 0 or a negative AAudio/Opus error.
 int32_t nt_tx_start(int32_t bitrate, int32_t fec, int32_t loss_pct,
-                    int32_t complexity) {
+                    int32_t complexity, int32_t tone) {
   int err;
   tx.enc = opus_encoder_create(RATE, 1, OPUS_APPLICATION_VOIP, &err);
   if (err != OPUS_OK) return -1000 + err;
@@ -135,6 +154,9 @@ int32_t nt_tx_start(int32_t bitrate, int32_t fec, int32_t loss_pct,
   tx.pos = tx.acc_pos = 0;
   tx.seq = tx.head = tx.tail = 0;
   tx.encoded = tx.dropped = tx.no_ts = tx.encode_ns = 0;
+  tx.tone = tone;
+  tx.tone_pos = 0;
+  tx.mic_peak = tx.mic_sq = tx.mic_n = 0;
 
   AAudioStreamBuilder *b = builder(AAUDIO_DIRECTION_INPUT);
   if (!b) return -999;
@@ -192,8 +214,8 @@ const int64_t *nt_tx_meta(void) {
 
 // [encoded, dropped, no_timestamp, encode_ns_total, xruns, sample_rate,
 //  frames_per_burst, buffer_frames, input_preset, sharing_mode,
-//  performance_mode]
-static int64_t tx_stats[11];
+//  performance_mode, mic_peak, mic_mean_square, tone]
+static int64_t tx_stats[14];
 const int64_t *nt_tx_stop(void) {
   memset(tx_stats, 0, sizeof tx_stats);
   if (tx.stream) {
@@ -216,6 +238,9 @@ const int64_t *nt_tx_stop(void) {
   tx_stats[1] = tx.dropped;
   tx_stats[2] = tx.no_ts;
   tx_stats[3] = tx.encode_ns;
+  tx_stats[11] = tx.mic_peak;
+  tx_stats[12] = tx.mic_n ? tx.mic_sq / tx.mic_n : 0;
+  tx_stats[13] = tx.tone;
   // Leave no audio behind in memory either.
   memset(tx.acc, 0, sizeof tx.acc);
   memset(tx.q, 0, sizeof tx.q);
@@ -240,6 +265,7 @@ static struct {
   pthread_mutex_t m;
   Slot jb[JB];
   int have_any, started, ended, fec, mute, target;
+  int gain_q8; // fixed playback gain, 256 = 0 dB (the product needs AGC)
   uint32_t next, highest, end_seq;
   int16_t pcm[FRAME];
   int pcm_off, pcm_len;
@@ -247,6 +273,7 @@ static struct {
   uint8_t in[MAX_PACKET]; // Dart writes the next packet here
   int64_t received, played, fec_frames, plc_frames, late, dup, too_far;
   int64_t underruns; // concealed because nothing newer had arrived yet
+  int64_t out_peak, out_sq, out_n; // level of the decoded audio
   int64_t decode_ns, decoded, nlat;
   // Triples: capture_ns (sender clock), arrival_ns and play_ns (this clock).
   int64_t lat[3 * MAX_SAMPLES];
@@ -333,6 +360,15 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
   rx.decode_ns += now_ns() - t0;
   rx.decoded++;
   if (r != FRAME) memset(rx.pcm, 0, sizeof rx.pcm);
+  for (int j = 0; j < FRAME; j++) {
+    int32_t g = (int32_t)rx.pcm[j] * rx.gain_q8 / 256;
+    rx.pcm[j] = (int16_t)(g > 32767 ? 32767 : g < -32768 ? -32768 : g);
+    int64_t v = rx.pcm[j];
+    if (v < 0) v = -v;
+    if (v > rx.out_peak) rx.out_peak = v;
+    rx.out_sq += v * v;
+  }
+  rx.out_n += FRAME;
   if (mode == 0) rx.played++;
   if (mode == 1) rx.fec_frames++;
   if (mode == 2) {
@@ -377,7 +413,7 @@ static aaudio_data_callback_result_t on_play(AAudioStream *s, void *user,
 // media: 1 plays as AAUDIO_USAGE_MEDIA instead of VOICE_COMMUNICATION, to
 // measure what the voice route costs in latency.
 int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
-                    int32_t media) {
+                    int32_t media, int32_t gain_q8) {
   int err;
   rx.dec = opus_decoder_create(RATE, 1, &err);
   if (err != OPUS_OK) return -1000 + err;
@@ -385,12 +421,14 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
   rx.have_any = rx.started = rx.ended = 0;
   rx.fec = fec;
   rx.mute = mute;
+  rx.gain_q8 = gain_q8;
   rx.target = target_frames < 1 ? 1 : target_frames;
   rx.pcm_off = rx.pcm_len = 0;
   rx.pos = 0;
   rx.received = rx.played = rx.fec_frames = rx.plc_frames = 0;
   rx.late = rx.dup = rx.too_far = rx.decode_ns = rx.decoded = rx.nlat = 0;
   rx.underruns = 0;
+  rx.out_peak = rx.out_sq = rx.out_n = 0;
 
   AAudioStreamBuilder *b = builder(AAUDIO_DIRECTION_OUTPUT);
   if (!b) return -999;
@@ -414,8 +452,8 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
 
 // [received, played, fec, plc, late, dup, too_far, decode_ns_total, decoded,
 //  xruns, sample_rate, frames_per_burst, buffer_frames, latency_triples,
-//  sharing_mode, underruns, performance_mode]
-static int64_t rx_stats[17];
+//  sharing_mode, underruns, performance_mode, out_peak, out_mean_square]
+static int64_t rx_stats[19];
 const int64_t *nt_rx_stop(void) {
   memset(rx_stats, 0, sizeof rx_stats);
   if (rx.stream) {
@@ -444,6 +482,8 @@ const int64_t *nt_rx_stop(void) {
   rx_stats[8] = rx.decoded;
   rx_stats[13] = rx.nlat;
   rx_stats[15] = rx.underruns;
+  rx_stats[17] = rx.out_peak;
+  rx_stats[18] = rx.out_n ? rx.out_sq / rx.out_n : 0;
   memset(rx.jb, 0, sizeof rx.jb);
   memset(rx.pcm, 0, sizeof rx.pcm);
   memset(rx.in, 0, sizeof rx.in);
