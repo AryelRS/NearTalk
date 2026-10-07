@@ -65,11 +65,24 @@ mitigado). Las funciones que dependen de Android real (red, audio, servicio fore
 |---|---|---|---|---|
 | Tablet · referencia provisional (menores prestaciones hasta ahora, AS-014) | HONOR ELN-W09 (Snapdragon 680, arm64, 1200×2000, sin SIM) | 13 (33) | 3,7 GB | MagicOS/Honor: `cmd wifi start-softap` bloqueado por el sistema |
 | Teléfono 1 | Xiaomi Redmi Note 9S (Snapdragon 720G, arm64, 1080×2400, sin SIM) | 12 (31) | 5,4 GB | MIUI: prohíbe eventos de teclado inyectados; ahorro de batería agresivo (R-004) |
-| Teléfono 2 | por registrar | | | |
+| Teléfono 2 | HUAWEI LMR-LX9 | 12 (31) | — | HarmonyOS/EMUI: pide confirmar en pantalla cada `adb install` (desactivar la verificación de instalaciones por USB) |
 | Teléfono 3 | por registrar | | | Idealmente Android 16+ para probar R-017 |
 
 Registrados el 2026-10-07 (conectados por USB). Ninguno tiene Android 16, así que el experimento de protección de
-red local (R-017) espera a un tercer dispositivo.
+red local (R-017) espera a un dispositivo con esa versión.
+
+Particularidades para pruebas desatendidas (F0.2):
+
+- Con `adb shell dumpsys battery unplug` (simula batería sin desconectar `adb`), `svc power stayon` deja de aplicar y
+  la pantalla se apaga. MIUI rechaza además `settings put system|global` e `input keyevent` desde el shell. Una app
+  de prueba que deba seguir visible usa `setShowWhenLocked`, `setTurnScreenOn` y `FLAG_KEEP_SCREEN_ON` (así lo hacía
+  el spike LAN).
+- Ningún teléfono crea una zona Wi-Fi portátil por `adb` (MagicOS bloquea `cmd wifi start-softap`; MIUI no lo
+  ofrece): se activa a mano.
+- En el Redmi, `svc power stayon false` no restablece "Mantener pantalla activa": se desactiva en *Opciones de
+  desarrollador*.
+- Google Play Services mantiene un `MulticastLock` permanente en el Redmi (`dumpsys wifi`): las pruebas de multicast
+  sin lock necesitan un dispositivo sin servicios de Google o comprobar antes quién lo mantiene.
 
 Se registran al conectarlos por primera vez con:
 `adb -s <serial> shell getprop ro.product.model` / `ro.build.version.release` / `ro.build.version.sdk`.
@@ -97,7 +110,8 @@ vinculación con esa máquina. Notas:
 - Máquina y dispositivos deben estar en la misma red; esa red es también la LAN de prueba. Para pruebas "sin
   Internet", conectar todo a un router sin salida a Internet.
 - La depuración inalámbrica mantiene la radio Wi-Fi activa y consume batería: en mediciones de batería, desconectar
-  `adb` durante la medición y leer `dumpsys batterystats` al reconectar.
+  `adb` durante la medición y leer `dumpsys batterystats` al reconectar. Por USB, `dumpsys battery unplug` simula
+  batería; los mAh de `batterystats` son entonces estimaciones del perfil de energía, no mediciones (ADR-0007).
 - Android 16: probar la protección de red local con `adb shell am compat enable RESTRICT_LOCAL_NETWORK <paquete>` (R-017).
 
 ### 7.3 Procedimiento base con varios dispositivos
