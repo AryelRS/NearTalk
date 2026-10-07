@@ -206,8 +206,9 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 
 ## 7. Registro: Decision Pending (propietario del producto)
 
-Todas las decisiones de esta tabla fueron **aprobadas por el propietario el 2026-10-06** y son vinculantes salvo
-evidencia técnica concreta en contra (en ese caso se documenta el problema; no se cambia la decisión en silencio).
+DP-001…DP-013 fueron **aprobadas por el propietario el 2026-10-06** y son vinculantes salvo evidencia técnica
+concreta en contra (en ese caso se documenta el problema; no se cambia la decisión en silencio). Las marcadas como
+**Pendiente** esperan su decisión.
 
 | ID | Decisión | Resolución | Formalizada en |
 |---|---|---|---|
@@ -224,6 +225,7 @@ evidencia técnica concreta en contra (en ese caso se documenta el problema; no 
 | DP-011 | Datos móviles | Ajuste independiente `allow_mobile_data = false` por defecto; al activarlo, aviso de consumo, posibles cargos del operador y dependencia del uso. No se mezcla con Wi-Fi. | `architecture.md` §8 (F2.7) |
 | DP-012 | Identificador humano | **Aplazado a F3.** Solo identificadores técnicos internos, que no se exponen como contrato público. | — |
 | DP-013 | Distribución | **GitHub Releases → F-Droid → Google Play**; F-Droid es objetivo de primera clase; firma siempre fuera del repositorio; builds reproducibles cuando sea razonable. | ADR-0012 |
+| DP-014 | Ruta de reproducción de la voz recibida | **Pendiente (2026-10-07).** (a) `USAGE_MEDIA` con baja latencia para altavoz y auriculares con cable: ~60 ms boca-oído medidos; los botones de volumen controlan el volumen multimedia. El auricular del teléfono y Bluetooth (HFP) seguirían con `USAGE_VOICE_COMMUNICATION` (F2.2), porque `USAGE_MEDIA` iría por A2DP, con más latencia. (b) Siempre `USAGE_VOICE_COMMUNICATION`: rutas y volumen de llamada; 128–184 ms medidos, incumple p50 ≤ 150 ms en la mitad de las sesiones. Recomendación técnica: (a). En ambas, la captura usa el preset de voz con AEC; con (a), el eco solo importaría si ambos hablan a la vez (OQ-012). | ADR-0008, ADR-0009 |
 
 ---
 
@@ -234,7 +236,7 @@ Escala: Probabilidad (B/M/A) × Impacto (B/M/A).
 | ID | Riesgo | P | I | Mitigación | Fase de control |
 |---|---|:-:|:-:|---|---|
 | R-001 | Recepción en segundo plano con el motor Dart vivo dentro de un servicio foreground no es fiable (ciclo de vida del engine, muerte del proceso). | M | A | Spike F0.4 con criterios de salida; alternativa documentada en ADR-0002 (motor nativo). | F0.4 |
-| R-002 | Latencia/jitter por el cruce Dart↔nativo por frame o pausas de GC. | M | A | Medir en F0.3; elegir mecanismo (FFI vs canales); mover ruta caliente a isolate o a nativo si no cumple presupuesto. | F0.3 |
+| R-002 | Latencia/jitter por el cruce Dart↔nativo por frame o pausas de GC. | M | A | Medir en F0.3; elegir mecanismo (FFI vs canales); mover ruta caliente a isolate o a nativo si no cumple presupuesto. F0.3: con `dart:ffi` en un isolate de trabajo la entrega por trama es p99 ≤ 1,4 ms incluso con la UI bloqueada; el canal de plataforma llega a p99 29–31 ms (ADR-0008). | F0.3 |
 | R-003 | Restricciones de servicios foreground en Android 14+ (tipos, inicio desde segundo plano, políticas de tiendas). | A | A | Diseñar tipos `mediaPlayback`/`microphone` correctamente; degradación segura (spec §12). | F0.4, F1.8 |
 | R-004 | Fabricantes con ahorro de batería agresivo matan el servicio. | A | M | Detectar y comunicar; guía al usuario; nunca afirmar soporte no sostenido. Visto en F0.2 sin servicio foreground: el Redmi (MIUI) bloqueó la red de la app (`EPERM`) ~40 s después de apagarse la pantalla y MagicOS congeló el proceso (ADR-0007). | F0.4, F1.8 |
 | R-005 | Redes con aislamiento de clientes o mDNS bloqueado impiden el descubrimiento. | A | M | Detectar y explicar; hotspot como alternativa (F2.5). F0.2: sin red de prueba; aviso tras ~10 s sin pares en una red con Internet y riesgo residual aceptado (ADR-0007). | F0.2 ✅, F1.5 |

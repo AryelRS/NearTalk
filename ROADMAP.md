@@ -108,11 +108,12 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Entregables:** ADR-0008 Accepted, ADR-0009 parcial; presupuesto §2 calibrado.
 - **Dependencias:** F0.2.
 - **Tareas:**
-  - [ ] Integrar libopus (NDK) o MediaCodec y comparar.
-  - [ ] Medir latencia boca-oído p50/p95 con dos mecanismos de frontera.
-  - [ ] Pérdida simulada 10 %; FEC.
+  - [x] Integrar libopus (NDK, desde fuente) — `spikes/audio/`. MediaCodec descartado sin medir: no expone el FEC en banda ni la ocultación por trama que necesita el jitter buffer.
+  - [x] Medir latencia boca-oído p50/p95 y comparar los dos mecanismos de frontera (2026-10-07, ADR-0008).
+  - [ ] DP-014 (ruta de reproducción) y repetición en hotspot.
+  - [ ] Pérdida simulada 10 %; FEC — medido (FEC recupera 46–92 % según el margen); falta la prueba de escucha.
   - [ ] Foco de audio y rechazo durante llamada.
-  - [ ] Inspección de archivos tras 50 sesiones.
+  - [x] Inspección de archivos tras 50 sesiones (ningún archivo de audio, 2026-10-07).
   - [ ] Validar OQ-012 (dos direcciones simultáneas / eco).
 - **Criterios de aceptación:** los de ADR-0008.
 - **Pruebas:** procedimiento de latencia (`docs/testing.md` §7).
