@@ -37,6 +37,10 @@ contenido. Prohibido implementar primitivas propias.
 
 ## Evaluación del spike F0.5 (2026-10-06)
 
+El spike `spikes/crypto/` (Noise sobre libsodium, vectores oficiales, propiedades de NearTalk, runner en dispositivo)
+se eliminó tras aceptar este ADR (`RULES.md` §10); se recupera con `git checkout e75395f -- spikes/crypto` como punto
+de partida de F1.2, que debe superar las puertas de "Puertas antes de promover".
+
 | Opción | Hallazgo | Resultado |
 |---|---|---|
 | `sodium` 4.0.4 (bindings FFI de libsodium) | BSD-3/ISC; trae el **código fuente** de libsodium 1.0.21 con firma minisign y lo compila en un build hook (host y Android, todas las ABI, ~0,3 MB por ABI; sin binarios descargados: apto para F-Droid). La API de alto nivel solo ofrece ChaCha20-Poly1305 *original*, no la variante IETF que exige Noise → se usan los bindings crudos (`package:sodium/sodium.ffi.dart`), que exponen todas las funciones. 4.1.x exige Dart 3.13; `sodium_libs` está discontinuado | **Elegida** |

@@ -26,7 +26,8 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Decisiones de producto aprobadas (DP-001…DP-013) y ADR-0010…0015.
 - `applicationId` centralizado con guardia que impide releases publicables mientras sea provisional; firma de release
   desde fuera del repositorio.
-- Spikes de Fase 0: descubrimiento LAN (`spikes/lan/`) y Noise sobre libsodium (`spikes/crypto/`).
+- Resultados de los spikes de Fase 0 (descubrimiento LAN y Noise sobre libsodium) en ADR-0006 y ADR-0007; el código
+  de los spikes se eliminó al aceptar esos ADR y se recupera desde el historial de git.
 - CI: compilación del APK debug y verificación DCO en pull requests.
 
 - Pantalla de bienvenida que explica el modelo de privacidad y pantalla principal vacía (F1.1).
