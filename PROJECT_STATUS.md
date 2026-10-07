@@ -8,49 +8,52 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-06 |
-| Fase activa | **F0.1 — Cierre de decisiones de producto** (F0.0 completada) |
-| Versión | 0.0.1+1 (no distribuible) |
-| Salud | `tool/check.sh` ✅ · `flutter build apk --debug` ✅ |
-| Siguiente tarea recomendada | Revisar con el propietario DP-002 (package ID), DP-003 (licencia), DP-006, DP-007, DP-009, DP-013 (`docs/requirements.md` §7). En paralelo, si hay 2 dispositivos: F0.2 (spike LAN) y F0.5 (spike cripto). |
-| Bloqueos | Decisiones del propietario (DP-xxx). Se necesitan ≥ 2 dispositivos Android físicos para F0.2–F0.4 (R-016). |
+| Fase activa | **F0.2 / F0.5** (implementadas; faltan mediciones en dispositivos) · en paralelo **F1.1** (desbloqueada) |
+| Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
+| Salud | `tool/check.sh` ✅ · `flutter build apk --debug` ✅ · spikes: `spikes/lan` 3/3 tests, `spikes/crypto` 13/13 tests |
+| Siguiente tarea recomendada | 1) Emparejar los dispositivos con esta máquina (`adb pair`, `docs/testing.md` §7.2) y ejecutar `spikes/lan/run.sh` → resultados en ADR-0007. 2) Medir `spikes/crypto` en el dispositivo de referencia y pasar revisión `security-reviewer` → aceptar ADR-0006. 3) Mientras tanto, F1.1 (shell y Design System base). |
+| Bloqueos | Los dispositivos se anuncian por mDNS pero `adb connect` falla: falta `adb pair` con esta máquina (acción de la persona usuaria). |
 
 ## Resumen por fase
 
 | Fase | Estado |
 |---|---|
 | F0.0 Base del repositorio | ✅ Completada (2026-10-06) |
-| F0.1 Decisiones de producto | ⏳ Activa — esperando al propietario |
-| F0.2–F0.6 Spikes y protocolo | ⬜ Pendiente |
-| F1.x MVP P0 | ⬜ Pendiente |
-| F2.x P1 | ⬜ Pendiente |
-| F3.x P2/P3 | ⬜ Pendiente |
+| F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
+| F0.2 Spike LAN | 🟡 Spike listo y verificado en host; faltan ejecuciones en el laboratorio |
+| F0.3 Spike audio | ⬜ Pendiente (necesita dispositivos) |
+| F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
+| F0.5 Spike cripto | 🟡 Evaluación y prototipo verificados en host (5/5 vectores Noise); faltan medición en dispositivo y revisión de seguridad |
+| F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
+| F1.x MVP P0 | ⬜ F1.1 desbloqueada |
+| F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001 (Flutter), ADR-0002 (núcleo Dart + bordes nativos; validación en F0.4), ADR-0003 (M3 +
-  minimalismo + regla GPU), ADR-0004 (MVVM, DI manual, Navigator), ADR-0005 (persistencia cero). Supuestos AS-001…AS-016.
-- **Pendientes:** ADR-0006…0009 (*Proposed*, se cierran con spikes); DP-001…DP-013; OQ-001…OQ-012.
-  Detalle en `docs/requirements.md`.
+- **Tomadas:** ADR-0001…0005, ADR-0010…0015 (Accepted); actualizaciones aprobadas de ADR-0002 (DP-008) y ADR-0006
+  (DP-006); DP-001…DP-013 aprobadas por el propietario (2026-10-06).
+- **Pendientes:** ADR-0006 (cripto; recomendación lista), ADR-0007 (LAN; spike listo), ADR-0008/0009 (audio, F0.3);
+  OQ-001…OQ-013 salvo OQ-007 (resuelta). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
 
-Ninguno.
+Ninguno en el producto. Herramientas: R-018 (build hook de `sodium` con espacios en la ruta; solución con `TMPDIR`).
 
 ## Deuda técnica
 
 | ID | Descripción | Introducida | Resolver en |
 |---|---|---|---|
-| TD-001 | El build release se firma con la clave debug (valor por defecto de Flutter en `android/app/build.gradle.kts`). | F0.0 | F1.9 |
-| TD-002 | `applicationId`/namespace `org.neartalk.neartalk` es un placeholder (DP-002). | F0.0 | F0.1 |
+| TD-001 | Release sin clave propia se firma con la clave debug. Mecanismo de firma externa ya implementado (ADR-0012); falta crear y custodiar la clave. | F0.0 | F1.9 |
+| TD-002 | `applicationId` `org.neartalk.neartalk` provisional (DP-002); Gradle bloquea releases publicables. | F0.0 | F1.9 (bloqueo) |
 | TD-003 | Acciones de GitHub en CI/Dependabot sin fijar por SHA ni verificadas contra un remoto real. | F0.0 | Al crear remoto |
-| TD-004 | Falta archivo `LICENSE` (DP-003). | F0.0 | F0.1 |
+| TD-004 | ~~Falta archivo `LICENSE`~~ — **resuelta** el 2026-10-06 (GPL-3.0-or-later). | F0.0 | ✅ |
 | TD-005 | Icono de la app y splash son los de Flutter por defecto. | F0.0 | F1.9 |
 
 ## Riesgos activos principales
 
 R-001 (recepción en segundo plano), R-002 (latencia Dart↔nativo), R-003 (servicios foreground Android 14+),
-R-006 (cripto sin implementación Dart auditada), R-016 (dispositivos de prueba). Registro completo en
-`docs/requirements.md` §8.
+R-017 (`ACCESS_LOCAL_NETWORK` en Android 17), R-006 (protocolo propio sobre primitivas; mitigado con vectores
+oficiales, pendiente revisión). Registro completo en `docs/requirements.md` §8.
 
 ## Cambios recientes
 
@@ -59,6 +62,49 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-06 — F0.1 decisiones, F0.2 y F0.5 (spikes)
+
+- **Objetivo:** integrar las decisiones aprobadas por el propietario (DP-001…DP-013, `flutter_zxing`, licencia, DCO,
+  idioma), añadir el agente de commits y avanzar las siguientes fases del roadmap.
+- **Trabajo completado:**
+  - Agente `commit-manager` (`.claude/agents/`); DCO obligatorio (`CONTRIBUTING.md` §6, CI verifica `Signed-off-by`).
+  - `LICENSE` GPL-3.0-or-later (texto canónico verificado por SHA-256); cabeceras SPDX + guardrail.
+  - Android: `minSdk` 29; `applicationId` centralizado en `android/gradle.properties` con guardia que impide releases
+    publicables mientras sea provisional; firma de release desde `key.properties`/variables `NEARTALK_*`;
+    `dependenciesInfo` desactivado para F-Droid. Verificados los 3 casos (sin clave / provisional+clave bloquea /
+    definitivo+clave firma).
+  - ADR-0010…0015 (API 29, `flutter_zxing`, distribución y firma, licencias y DCO, `notify_only`, sesión 1:1 y 60 s);
+    ADR-0002 (abstracción `Transport`) y ADR-0006 (máquina de estados de emparejamiento mutuo, límite de los dos
+    generales documentado). Registros, arquitectura, diseño, roadmap y modelo de amenazas sincronizados.
+  - Laboratorio de dispositivos documentado (`docs/testing.md` §7); CI compila el APK debug.
+  - F0.2: `spikes/lan/` (NSD vs baliza UDP, TCP control, UDP media) + `run.sh` multi-dispositivo; verificado en host.
+  - F0.5: `spikes/crypto/` (Noise sobre libsodium vía `sodium` 4.0.4): 5/5 vectores oficiales, propiedades de
+    NearTalk, coste en host; compilación de libsodium para Android verificada en una app mínima.
+- **Archivos modificados:** `.claude/agents/commit-manager.md`, `.claude/skills/handoff/SKILL.md`, `AGENTS.md`,
+  `CLAUDE.md`, `RULES.md`, `CONTRIBUTING.md`, `README.md`, `LICENSE`, `CHANGELOG.md`, `PROJECT_STATUS.md`,
+  `ROADMAP.md`, `architecture.md`, `design.md`, `docs/adr/0002,0006,0007,0010–0015`, `docs/adr/README.md`,
+  `docs/requirements.md`, `docs/threat-model.md`, `docs/testing.md`, `docs/release.md`, `.github/**`,
+  `analysis_options.yaml`, `android/app/build.gradle.kts`, `android/gradle.properties`, `lib/**`, `test/**`
+  (SPDX), `tool/check.sh`, `spikes/lan/**`, `spikes/crypto/**`.
+- **Decisiones tomadas:** DP-001…DP-013 (propietario); OQ-007 resuelta; recomendaciones de ADR-0006 (cripto) y
+  ADR-0007 (OQ-004) pendientes de aceptación; spikes viven en `spikes/` en `main` mientras su ADR esté *Proposed*.
+- **Problemas encontrados:** (1) `adb connect` falla: los dispositivos no están vinculados a esta máquina.
+  (2) La API de alto nivel de `sodium` no ofrece ChaCha20-Poly1305 IETF → se usan sus bindings crudos.
+  (3) R-018: el build hook de `sodium` falla con espacios en la ruta (solución: `TMPDIR`). (4) R-017: Android 17
+  exigirá `ACCESS_LOCAL_NETWORK`. (5) El emparejamiento perfectamente simétrico es imposible con pérdida de mensajes
+  (dos generales): documentado en ADR-0006 con la garantía alcanzable.
+- **Deuda técnica introducida:** ninguna nueva; TD-004 resuelta; TD-001 parcialmente (mecanismo listo).
+- **Pruebas ejecutadas:** `tool/check.sh` (completo); `flutter build apk --debug` y `--release` (3 escenarios de
+  firma); `aapt2 dump badging`; guardrail SPDX con violación plantada; detección DCO sobre el historial;
+  `spikes/lan`: `flutter analyze`, `flutter test`, `flutter build apk --profile`, `run.sh` sin dispositivos y
+  parser de resultados; `spikes/crypto`: `dart analyze`, `dart test`, `dart run bin/bench.dart`; app mínima
+  Android con `sodium` 4.0.4.
+- **Estado de las pruebas:** ✅ producto 8/8, análisis 0 issues; ✅ `spikes/lan` 3/3; ✅ `spikes/crypto` 13/13.
+  Sin ejecuciones en dispositivos reales.
+- **Siguiente tarea recomendada:** vincular los dispositivos (`adb pair`) y ejecutar `spikes/lan/run.sh`; después
+  medir `spikes/crypto` en el dispositivo de referencia. En paralelo, F1.1.
+- **Bloqueos:** vinculación `adb` de los dispositivos con esta máquina.
 
 ### 2026-10-06 — F0.0 Base del repositorio
 

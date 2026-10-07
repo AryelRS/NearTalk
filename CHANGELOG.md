@@ -22,7 +22,20 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - `tool/check.sh`: validación única con guardrails de efectos GPU, límites de módulos, persistencia de audio y secretos.
 - CI, plantilla de PR y Dependabot preparados para cuando exista un remoto.
 
+- `LICENSE` GPL-3.0-or-later, cabeceras SPDX verificadas por `tool/check.sh` y proceso de contribución con DCO.
+- Decisiones de producto aprobadas (DP-001…DP-013) y ADR-0010…0015.
+- `applicationId` centralizado con guardia que impide releases publicables mientras sea provisional; firma de release
+  desde fuera del repositorio.
+- Spikes de Fase 0: descubrimiento LAN (`spikes/lan/`) y Noise sobre libsodium (`spikes/crypto/`).
+- CI: compilación del APK debug y verificación DCO en pull requests.
+
+### Changed
+
+- Versión mínima de Android: API 29 (Android 10).
+
 ### Security
+
+- Releases publicables bloqueadas mientras el `applicationId` sea provisional (DP-002).
 
 - Copias de seguridad y transferencia entre dispositivos desactivadas en Android (`allowBackup=false`,
   `data_extraction_rules.xml`).
