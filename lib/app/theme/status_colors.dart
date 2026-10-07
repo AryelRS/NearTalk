@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import 'package:flutter/material.dart';
 
 /// A background/foreground pair. The foreground must keep >= 4.5:1 contrast

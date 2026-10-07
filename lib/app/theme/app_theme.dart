@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/status_colors.dart';
 import 'package:neartalk/app/theme/tokens.dart';

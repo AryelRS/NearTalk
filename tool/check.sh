@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Single validation entry point for humans, agents and CI (CONTRIBUTING.md).
 #   tool/check.sh             all checks: guardrails, format, analyze, tests
 #   tool/check.sh guardrails  only the fast grep-based project rules
@@ -55,6 +56,13 @@ while IFS= read -r hit; do
   fail "possible secret in source: ${hit%%:*}:$(cut -d: -f2 <<<"$hit")"
 done < <(grep -rnEi -e '-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|(api[_-]?key|secret|password|passwd|token)[[:space:]]*[:=][[:space:]]*["'\''][^"'\'']{8,}' \
   lib android/app/src 2>/dev/null || true)
+
+# 5. Every source file declares its license (RULES.md §9, ADR-0013).
+while IFS= read -r file; do
+  head -n 3 "$file" | grep -qE 'SPDX-License-Identifier: (GPL-3\.0-or-later|MPL-2\.0)' ||
+    fail "missing SPDX-License-Identifier header: $file"
+done < <(find lib test android/app/src tool packages -type f \( -name '*.dart' -o -name '*.kt' -o -name '*.sh' \) \
+  -not -path '*/gen/*' 2>/dev/null)
 
 if [[ ${1:-all} != guardrails ]]; then
   echo '== format'

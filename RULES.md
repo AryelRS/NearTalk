@@ -103,6 +103,8 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
 - NO DEBE haber en el código ni en el historial de git: tokens, claves, contraseñas, keystores, certificados,
   `key.properties`, `.env`. `.gitignore` los excluye; `tool/check.sh` busca patrones obvios.
 - Si un secreto llega a un commit: se considera comprometido, se rota y se limpia el historial antes de cualquier push.
+- Todo archivo fuente (`.dart`, `.kt`, `.sh`) empieza con `SPDX-License-Identifier: GPL-3.0-or-later`
+  (o `MPL-2.0` dentro de un módulo de biblioteca independiente, ADR-0013); `tool/check.sh` lo verifica.
 - Ninguna primitiva criptográfica propia; solo la biblioteca y patrón de ADR-0006.
 - Validación estricta de toda entrada externa (`design.md` §14).
 - Logs sin audio, claves, nonces, payloads, QR, nombres ni IPs en release.

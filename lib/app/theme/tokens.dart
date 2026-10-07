@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /// Primitive layout tokens (design.md §3). Widgets use these instead of
 /// hardcoded numbers. Colors live in `AppTheme` and `StatusColors`; motion
 /// uses Flutter's Material 3 `Durations` and `Easing` directly.
