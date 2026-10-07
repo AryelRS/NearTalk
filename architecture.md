@@ -83,12 +83,12 @@ los bordes por reescribir.
 - **Un `FlutterEngine` de ámbito de aplicación** (cacheado en la `Application` de Android). La `Activity` se
   adjunta a él para dibujar; el **servicio foreground** lo mantiene vivo para recibir con la app en segundo
   plano o la pantalla bloqueada. El núcleo Dart sigue ejecutándose sin superficie de dibujo.
-- **Isolate principal** al inicio para núcleo + UI (lo más simple). Si F0.3 demuestra jitter por trabajo de UI,
-  la ruta de paquetes se mueve a un isolate dedicado (los canales de plataforma funcionan desde isolates de
-  fondo). No se crea antes de medir.
-- **Ruta caliente de audio:** captura → Opus → (Dart: cifrar, enviar) / (Dart: recibir, anti-replay,
-  descifrar) → Opus → reproducción. Cruza la frontera Dart↔nativo una vez por frame y dirección; el mecanismo
-  (FFI síncrono vs. mensajes binarios) se decide por medición en F0.3 (ADR-0008).
+- **Isolate principal** para núcleo + UI; la **ruta caliente de audio** va en un isolate de trabajo con
+  `dart:ffi` (ADR-0008: con la UI bloqueada, el canal de plataforma llegó a p99 ~30 ms por frame y el isolate con
+  FFI se quedó en ≤ 1,4 ms).
+- **Ruta caliente de audio:** captura → Opus (C, callback de AAudio) → (Dart: cifrar, enviar) / (Dart: recibir,
+  anti-replay, descifrar) → jitter buffer adaptativo, Opus y reproducción (C). Cruza la frontera Dart↔nativo una
+  vez por frame y dirección.
 - **Muerte del proceso:** el servicio se reinicia (`START_STICKY`) en estado conservador; nunca reanuda audio.
 - **Validación obligatoria:** spike F0.4 (R-001). Si falla, alternativa documentada en ADR-0002: motor completo en
   Kotlin con Flutter solo como UI.
