@@ -85,10 +85,11 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Entregables:** ADR-0007 Accepted (o reemplazado) con mediciones; procedimiento de dos dispositivos detallado; permisos de red añadidos al manifest con sus filas en `docs/threat-model.md` §5.
 - **Dependencias:** F0.0; laboratorio de dispositivos emparejado con `adb` (`docs/testing.md` §7).
 - **Tareas:**
-  - [ ] Elegir dispositivo de referencia (AS-014).
+  - [x] Elegir dispositivo de referencia (AS-014): HONOR ELN-W09, provisional.
   - [x] Prototipo NSD anunciar/descubrir con nombre aleatorio (`spikes/lan/`), comparado con baliza UDP.
   - [x] Intercambio de mensajes de control TCP y datagramas UDP (verificado en host por loopback).
-  - [ ] Pruebas en router sin Internet, hotspot y router con aislamiento.
+  - [x] Pruebas en router doméstico y en hotspot sin Internet (2026-10-07, ADR-0007).
+  - [ ] Red con aislamiento de clientes, tercer dispositivo (privacidad), Android 16 (R-017), batería 1 h.
   - [x] Investigación de OQ-004 (presencia privada) — análisis en ADR-0007; cierre en F0.6.
   - [x] Añadir `flutter build apk --debug` a CI.
 - **Criterios de aceptación:** los de ADR-0007.
@@ -143,7 +144,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Tareas:**
   - [x] Matriz de evaluación (licencia, auditoría, mantenimiento, tamaño, F-Droid) — ADR-0006.
   - [x] Handshake + AEAD + anti-replay con vectores oficiales — `spikes/crypto/` (5/5 vectores, host).
-  - [ ] Medir costes en dispositivo de referencia.
+  - [x] Medir costes en dispositivo de referencia (handshake 1,9 ms, frame 6 µs; 5/5 vectores en ARM64).
   - [x] Diseñar flujo de emparejamiento (DP-006): máquina de estados en ADR-0006; IKpsk2 con el secreto del QR. Formato de SAS → F0.6.
   - [ ] Revisión `security-reviewer`.
 - **Criterios de aceptación:** los de ADR-0006.
