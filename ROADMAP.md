@@ -18,7 +18,7 @@
 | F0.4 | Spike: recepción en segundo plano | F0.3 | — |
 | F0.5 | Spike: criptografía y emparejamiento | F0.0 | — |
 | F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
-| F1.1 | Shell de app y Design System base | F0.1 | — |
+| F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
 | F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
 | F1.3 | Emparejamiento QR mutuo | F1.2, F0.6 | — |
 | F1.4 | Motor de política, estados de recepción, bloqueo | F1.1 | — |
@@ -175,7 +175,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 Plantilla común para F1.x: cada tarea con tests; `tool/check.sh` verde; widget tests con guías de accesibilidad
 para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 
-### F1.1 — Shell de app y Design System base
+### F1.1 — Shell de app y Design System base 🟡
 
 - **Objetivo:** estructura navegable y piezas de UI comunes antes de las features.
 - **Alcance:** `routes.dart`, `AppDependencies`, `UiState`, `Result`/`Failure`, `Log`, `StateView`, helper de movimiento reducido, layout adaptativo base, onboarding mínimo (explicación de privacidad).
@@ -185,6 +185,13 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 - **Pruebas:** widget + accesibilidad.
 - **Riesgos:** sobreconstruir el shell → solo lo que F1.2–F1.4 usarán.
 - **Documentación requerida:** `design.md` §5–6 si cambian contratos.
+- **Tareas:**
+  - [x] `Result`/`Failure` (`lib/core/result.dart`) y `Log` con ganchos de errores globales.
+  - [x] `UiState` + `StateView`/`StateMessage`, `motionDuration`, `WindowSize`, `maxContentWidth`.
+  - [x] Onboarding (modelo de privacidad) → Home vacía; rutas tipadas en `lib/app/routes.dart`.
+  - [x] Tests: todos los `UiState`, movimiento reducido, navegación, 4 tamaños × texto 1x/2x, guías de accesibilidad claro/oscuro.
+  - [ ] Revisión visual en el laboratorio (teléfono pequeño, tablet, TalkBack) y revisión `design-system`.
+  - `AppDependencies` se pospone a F1.2 (primera dependencia real); recordar que el onboarding se muestra en cada arranque hasta que F1.2 persista ajustes.
 - **Completada cuando:** criterios cumplidos y revisión `design-system`.
 
 ### F1.2 — Identidad local y almacenamiento seguro (FR-001 parcial)

@@ -131,7 +131,7 @@ Viven en `lib/shared/widgets/` y se crean **en la fase que los necesita** (no an
 | `ReceiveStateSelector` | Cambiar estado de recepción con un toque | F1.4 | Grande y tocable (spec §13); segmentos con icono + texto; `StatusColors`; confirma visualmente el cambio |
 | `ContactTile` | Contacto con disponibilidad privada | F1.4 | `ListTile` M3; nombre + estado mínimo; acciones bloquear/silenciar accesibles; sin "último visto" |
 | `StatusChip` | Estado compacto (propio o de par) | F1.4 | Icono + etiqueta; nunca solo color |
-| `StateView` | Vistas de carga/vacío/error/offline/permiso | F1.1 | Implementa §6; mensaje + acción de recuperación |
+| `StateView` / `StateMessage` | Vistas de carga/vacío/error/offline/permiso/parcial | F1.1 ✅ | Implementa §6; mensaje + acción de recuperación; probado en 4 tamaños, texto 200 % y guías de accesibilidad |
 | `PermissionRationale` | Explicar un permiso antes de pedirlo | F1.7 | Beneficio concreto; botón "Continuar" y "Ahora no" (spec §12) |
 | `BuzzButton` | Zumbido secundario | F2.3 | Menos dominante que PTT; deshabilitado con cuenta atrás tras ráfaga (spec §8) |
 | `OutputRouteIndicator` | Salida activa (altavoz/auricular/BT) | F2.2 | Siempre visible durante recepción (spec §12) |
@@ -163,19 +163,23 @@ class ContactsViewModel extends ChangeNotifier {
 
 La vista escucha con `ListenableBuilder(listenable: vm, builder: …)` lo más abajo posible en el árbol.
 
-### 6.2 Representación de estados (`lib/shared/ui_state.dart`, F1.1)
+### 6.2 Representación de estados (`lib/shared/ui_state.dart`)
 
 ```dart
-sealed class UiState<T> { const UiState(); }
-final class Loading<T> extends UiState<T> { const Loading(); }
-final class Success<T> extends UiState<T> { const Success(this.data); final T data; }
-final class Empty<T> extends UiState<T> { const Empty(); }
-final class Failure<T> extends UiState<T> { const Failure(this.error, {this.retry}); final UiError error; final VoidCallback? retry; }
-final class Offline<T> extends UiState<T> { const Offline({this.data}); final T? data; }
-final class PermissionDenied<T> extends UiState<T> { const PermissionDenied(this.permission, {required this.permanently}); final AppPermission permission; final bool permanently; }
-final class Partial<T> extends UiState<T> { const Partial(this.data, this.issues); final T data; final List<UiIssue> issues; }
+sealed class UiState<T> {
+  factory UiState.fromFailure(Failure f); // NetworkFailure→Offline, PermissionFailure→PermissionDenied, resto→Failed
+}
+final class Loading<T>, Empty<T>;
+final class Success<T>(T data);
+final class Failed<T>(Failure failure);                       // Failure de lib/core/result.dart
+final class Offline<T>({T? data});                            // con datos previos si los hay
+final class PermissionDenied<T>(AppPermission permission, {bool permanently});
+final class Partial<T>(T data, List<Failure> issues);
 ```
 
+Los estados solo contienen datos; las acciones (`onRetry`, `onPermissionAction`) y el estado vacío propio de cada
+pantalla se pasan a `StateView` (`lib/shared/widgets/state_view.dart`), que renderiza todos los casos con
+`StateMessage` y anima los cambios con `motionDuration` (movimiento reducido → sin animación).
 `switch` exhaustivo en la vista: el compilador obliga a tratar todos los casos.
 
 | Estado | Cuándo | Presentación | Acción |
@@ -197,8 +201,8 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
   (`AnimatedContainer`, `AnimatedSwitcher`, `AnimatedOpacity`, `FadeTransition`).
 - Ninguna animación decorativa continua. Indicador de "Hablando": color/icono estáticos + cronómetro que se
   actualiza 1 vez/s.
-- **Reducción de movimiento:** si `MediaQuery.disableAnimationsOf(context)` es `true`, duración `Duration.zero`
-  (helper en `lib/app/theme/` cuando exista la primera animación).
+- **Reducción de movimiento:** toda duración pasa por `motionDuration(context, d)` (`lib/app/theme/motion.dart`),
+  que devuelve `Duration.zero` si `MediaQuery.disableAnimationsOf(context)` es `true`.
 - Transiciones de página: las de M3 por defecto; no se crean transiciones propias.
 - Candidatos a excepción documentada (§8): medidor de nivel de micrófono durante `Hablando` (feedback de que el
   micrófono capta; ≤ 15 Hz, `RepaintBoundary`, desactivado con reducción de movimiento); animación de Zumbido en

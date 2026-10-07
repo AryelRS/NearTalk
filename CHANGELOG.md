@@ -29,6 +29,9 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Spikes de Fase 0: descubrimiento LAN (`spikes/lan/`) y Noise sobre libsodium (`spikes/crypto/`).
 - CI: compilación del APK debug y verificación DCO en pull requests.
 
+- Pantalla de bienvenida que explica el modelo de privacidad y pantalla principal vacía (F1.1).
+- Sistema de estados de UI (`UiState`, `StateView`) accesible y con movimiento reducido; registro sanitizado de errores.
+
 ### Changed
 
 - Versión mínima de Android: API 29 (Android 10).

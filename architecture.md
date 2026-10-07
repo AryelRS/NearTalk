@@ -160,6 +160,7 @@ Patrón MVVM de la guía oficial de arquitectura de Flutter (ADR-0004):
 - **Estado efímero de widget** (foco, animación, campo de texto) vive en `StatefulWidget`.
 - **DI manual:** `main.dart` crea un objeto `AppDependencies` inmutable con servicios y repositorios y lo pasa
   a `NearTalkApp`; las rutas construyen ViewModels a partir de él. Sin service locator global ni paquete de estado.
+  `AppDependencies` se crea con la primera dependencia real (F1.2); antes sería una clase vacía.
 - Estado de una sola fuente: cada dato tiene un dueño (p. ej., `ReceiveState` → `core/policy`). Las vistas no
   duplican estado que pueden derivar.
 
@@ -225,17 +226,18 @@ En modo público no hay contactos: se aplican estado de recepción, silencio loc
 ## 11. Manejo de errores
 
 - **Errores esperados** (red, permisos, política, protocolo) se devuelven como valores: `Result<T>` sellado
-  (`Ok`/`Err`) con una jerarquía sellada `Failure` (p. ej. `NetworkUnavailable`, `PeerUnreachable`,
-  `PermissionDenied`, `PolicyRejected`, `ProtocolIncompatible`, `CryptoFailure`, `Timeout`).
+  (`Ok`/`Err`, `lib/core/result.dart`) con una jerarquía sellada `Failure`. Existen `NetworkFailure`,
+  `PermissionFailure` y `UnexpectedFailure`; las demás (p. ej. par inalcanzable, rechazo de política, protocolo
+  incompatible, cripto, timeout) se añaden con el primer código que las produzca.
 - **Errores de programación** (`StateError`, `ArgumentError`) se lanzan y no se capturan para ocultarlos.
 - El ViewModel traduce `Failure` → `UiState` (`design.md` §6); la vista nunca ve excepciones.
 - Fallar cerrado: ante cualquier duda de seguridad o política, rechazar y destruir la sesión.
-- `runZonedGuarded` + `FlutterError.onError` + `PlatformDispatcher.instance.onError` registran errores no
-  controlados con el logger sanitizado; nunca envían nada fuera del dispositivo.
+- `FlutterError.onError` + `PlatformDispatcher.instance.onError` (`lib/main.dart`) registran errores no
+  controlados con el logger sanitizado (solo el tipo de excepción); nunca envían nada fuera del dispositivo.
 
 ## 12. Logging
 
-- Un único `Log` en `core/logging` sobre `dart:developer`. Prohibido `print`.
+- Un único `Log` en `lib/core/logging/log.dart`. Prohibido `print`.
 - Niveles: `debug` (solo builds debug/profile), `info`, `warning`, `error`.
 - **Nunca** se registran: audio, claves, nonces, payloads, contenido de QR, claves públicas completas,
   nombres de contacto, IPs en release. Se usan IDs truncados/hasheados por proceso cuando haga falta correlacionar.
