@@ -94,12 +94,13 @@ static aaudio_data_callback_result_t on_capture(AAudioStream *s, void *user,
     if (tx.acc_len < FRAME) break;
     tx.acc_len = 0;
     if (tx.tone) {
-      // 440 Hz triangle at -12 dBFS: 44 cycles every 4800 samples (0.1 s).
+      // 440 Hz triangle at -30 dBFS: 44 cycles every 4800 samples (0.1 s).
+      // Kept quiet on purpose: at -12 dBFS and high volume it was painful.
       for (int j = 0; j < FRAME; j++, tx.tone_pos++) {
         float x = (float)(tx.tone_pos % 4800) / 4800.0f * 44.0f;
         x -= (float)(int)x; // phase 0..1
         float tri = x < 0.5f ? 4 * x - 1 : 3 - 4 * x;
-        tx.acc[j] = (int16_t)(tri * 8192);
+        tx.acc[j] = (int16_t)(tri * 1036);
       }
     }
     Packet p;
@@ -265,7 +266,6 @@ static struct {
   pthread_mutex_t m;
   Slot jb[JB];
   int have_any, started, ended, fec, mute, target;
-  int gain_q8; // fixed playback gain, 256 = 0 dB (the product needs AGC)
   uint32_t next, highest, end_seq;
   int16_t pcm[FRAME];
   int pcm_off, pcm_len;
@@ -361,8 +361,6 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
   rx.decoded++;
   if (r != FRAME) memset(rx.pcm, 0, sizeof rx.pcm);
   for (int j = 0; j < FRAME; j++) {
-    int32_t g = (int32_t)rx.pcm[j] * rx.gain_q8 / 256;
-    rx.pcm[j] = (int16_t)(g > 32767 ? 32767 : g < -32768 ? -32768 : g);
     int64_t v = rx.pcm[j];
     if (v < 0) v = -v;
     if (v > rx.out_peak) rx.out_peak = v;
@@ -413,7 +411,7 @@ static aaudio_data_callback_result_t on_play(AAudioStream *s, void *user,
 // media: 1 plays as AAUDIO_USAGE_MEDIA instead of VOICE_COMMUNICATION, to
 // measure what the voice route costs in latency.
 int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
-                    int32_t media, int32_t gain_q8) {
+                    int32_t media) {
   int err;
   rx.dec = opus_decoder_create(RATE, 1, &err);
   if (err != OPUS_OK) return -1000 + err;
@@ -421,7 +419,6 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
   rx.have_any = rx.started = rx.ended = 0;
   rx.fec = fec;
   rx.mute = mute;
-  rx.gain_q8 = gain_q8;
   rx.target = target_frames < 1 ? 1 : target_frames;
   rx.pcm_off = rx.pcm_len = 0;
   rx.pos = 0;

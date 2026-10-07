@@ -32,14 +32,10 @@ class Config {
       complexity = _int(a, 'complexity', 5),
       sessions = _int(a, 'sessions', 1),
       media = _int(a, 'media', 0) == 1,
-      tone = _int(a, 'tone', 0) == 1,
-      gainDb = _int(a, 'gain', 0);
+      tone = _int(a, 'tone', 0) == 1;
 
   final String role, peer;
-  final int seconds, bitrate, loss, jb, complexity, sessions, gainDb;
-
-  /// Playback gain for nt_rx_start, 256 = 0 dB.
-  int get gainQ8 => (256 * pow(10, gainDb / 20)).round();
+  final int seconds, bitrate, loss, jb, complexity, sessions;
   final bool fec, media, tone;
 
   Map<String, Object?> toJson() => {
@@ -53,7 +49,6 @@ class Config {
     'sessions': sessions,
     'playback_usage': media ? 'media' : 'voice_communication',
     'source': tone ? 'tone_440hz' : 'microphone',
-    'playback_gain_db': gainDb,
   };
 
   static int _int(Map<String, Object?> a, String k, int d) =>
@@ -226,7 +221,7 @@ Future<Map<String, Object?>> runReceiver(Config c) async {
 
   await sync(syncStart, 50);
   if (syncStart.length < 50) return fail('no pongs from ${c.peer}');
-  final err = n.rxStart(c.jb, c.fec ? 1 : 0, 0, c.media ? 1 : 0, c.gainQ8);
+  final err = n.rxStart(c.jb, c.fec ? 1 : 0, 0, c.media ? 1 : 0);
   if (err != 0) {
     n.rxStop();
     return fail('nt_rx_start $err');
@@ -304,7 +299,7 @@ Future<Map<String, Object?>> runLoopback(Config c) async {
   final cpu0 = cpuTicks();
   final t0 = n.nowNs();
   for (var s = 0; s < c.sessions; s++) {
-    if (n.rxStart(c.jb, c.fec ? 1 : 0, 1, c.media ? 1 : 0, c.gainQ8) != 0 ||
+    if (n.rxStart(c.jb, c.fec ? 1 : 0, 1, c.media ? 1 : 0) != 0 ||
         n.txStart(
               c.bitrate,
               c.fec ? 1 : 0,

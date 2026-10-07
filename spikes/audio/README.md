@@ -31,10 +31,15 @@ MEDIA=1 spikes/audio/run.sh latency              # reproducir como media en vez 
 ```
 
 Variables: `SECONDS_PER_RUN` (20), `BITRATE` (24000), `FEC` (1), `LOSS` (0, % descartado en el receptor), `JB` (3
-tramas de 20 ms), `COMPLEXITY` (5), `SESSIONS` (50), `MEDIA` (0). Los JSON quedan en `spikes/audio/results/`
+tramas de 20 ms), `COMPLEXITY` (5), `SESSIONS` (50), `MEDIA` (0), `TONE` (0). Los JSON quedan en `spikes/audio/results/`
 (ignorado por git).
 
 La primera compilación descarga libopus (~1 MB) y la compila para cada ABI (~1 min).
+
+## Seguridad
+
+Antes de escuchar, seguir `docs/testing.md` §7.3: el altavoz del receptor no debe llegar al micrófono del emisor, o el
+bucle acústico pita muy fuerte (R-019). El tono de prueba (`TONE=1`) sale a −30 dBFS.
 
 ## Limitaciones conocidas
 

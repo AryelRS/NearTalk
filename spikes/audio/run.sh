@@ -8,7 +8,10 @@
 # Settings (environment): SECONDS_PER_RUN=20 BITRATE=24000 FEC=1 LOSS=0 JB=3
 #   (JB = jitter buffer in 20 ms frames) COMPLEXITY=5 SESSIONS=50
 #   MEDIA=1 (play as media instead of voice communication)
-#   TONE=1 (send a 440 Hz tone instead of the microphone) GAIN=12 (playback dB)
+#   TONE=1 (send a quiet 440 Hz tone instead of the microphone)
+# Safety: the receiver's speaker must not reach the sender's microphone
+# (separate rooms, or headphones at low volume): otherwise sender and receiver
+# form an acoustic feedback loop that howls loudly (docs/testing.md §7.3).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -41,8 +44,7 @@ start() {
     --es role "$2" --es peer "${3:-none}" --es seconds "${4:-$seconds}" \
     --es bitrate "${BITRATE:-24000}" --es fec "${FEC:-1}" --es loss "${LOSS:-0}" \
     --es jb "${JB:-3}" --es complexity "${COMPLEXITY:-5}" \
-    --es sessions "${SESSIONS:-50}" --es media "${MEDIA:-0}" --es tone "${TONE:-0}" \
-    --es gain "${GAIN:-0}" >/dev/null
+    --es sessions "${SESSIONS:-50}" --es media "${MEDIA:-0}" --es tone "${TONE:-0}" >/dev/null
 }
 
 wifi_ip() {
