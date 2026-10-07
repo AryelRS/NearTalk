@@ -40,7 +40,7 @@ STRIDE aplicado + tabla de spec §14.
 | T-04 | Contacto abusivo (spam de voz o Zumbidos) | DoS, acoso | Bloquear/silenciar desde pantalla y notificación; cuotas; DND sin bypass | Diseño |
 | T-05 | Rastreo de presencia por terceros en LAN | I | Anuncios sin identificadores estables ni datos en TXT (OQ-004) | Abierto |
 | T-06 | Dispositivo extraviado | I | Clave envuelta por Keystore; sin backups; revocación y re-emparejamiento | Diseño |
-| T-07 | Suplantación en emparejamiento (QR fotografiado, MITM) | S | `pairing_nonce` de un solo uso, expiración corta, huella/SAS confirmada en ambos (DP-006) | Diseño |
+| T-07 | Suplantación en emparejamiento (QR fotografiado, MITM) | S | `pairing_nonce` de un solo uso como PSK de IKpsk1, expiración obligatoria, SAS ≥ 48 bits comparado entre pantallas (ADR-0006 C3–C4). Quien fotografía el QR tiene lo mismo que el invitado legítimo: la comparación humana del SAS es la última defensa (T-21) | Diseño |
 | T-08 | Fuga de audio o claves por logs, crash dumps, cachés, backups | I | ADR-0005, logging sanitizado, `allowBackup=false`, sin SDKs de crash | Parcial (F0.0) |
 | T-09 | Otra app invoca componentes de NearTalk (intents, servicio, acciones de notificación) | E | Componentes `exported=false` salvo launcher; `PendingIntent.FLAG_IMMUTABLE`; acciones de notificación sin parámetros controlables desde fuera | Diseño |
 | T-10 | Parser de red o QR explotado con entradas malformadas | T, DoS | Parsers estrictos con límites; tests con entradas aleatorias; código nativo mínimo | Diseño |
@@ -52,6 +52,9 @@ STRIDE aplicado + tabla de spec §14.
 | T-16 | Dependencia comprometida (supply chain) | T | Política de dependencias, `pubspec.lock` versionado, revisión de cambios, Dependabot | Parcial (F0.0) |
 | T-17 | Interrupción en situación sensible (sonar en mal momento) | — | DND sin bypass, respeto a DND del sistema y llamadas, control de pantalla bloqueada | Diseño |
 | T-18 | Notificación en pantalla bloqueada revela con quién hablas | I | `VISIBILITY_PRIVATE` + versión pública genérica (OQ-009) | Abierto |
+| T-19 | Inundación o repetición del mensaje 1 del handshake (CPU, batería, acciones repetibles) | DoS, T | Límite de tasa por origen y global antes de cualquier DH; carga del mensaje 1 no confiable; ninguna acción visible hasta el primer paquete de transporte válido (ADR-0006 C2) | Diseño |
+| T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); mitigación parcial con destrucción explícita y memoria nativa `sodium_malloc` para claves de larga vida (puertas de ADR-0006) | Aceptado |
+| T-21 | Atacante con la foto del QR que intenta igualar el SAS en un ataque de intermediario | S | SAS ≥ 48 bits derivado con HKDF, QR de un solo uso con expiración corta, comparación obligatoria entre pantallas físicas (ADR-0006 C4) | Diseño |
 
 ## 4. Controles por área
 
