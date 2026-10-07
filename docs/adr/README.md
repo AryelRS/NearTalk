@@ -27,3 +27,4 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0008](0008-audio-codec-pipeline.md) | Codec y pipeline de audio | Proposed | F0.3 |
 | [0009](0009-audio-focus-routing.md) | Foco de audio, rutas de salida y DND del sistema | Proposed | F0.3 / F2.2 |
 | [0010](0010-android-api-29-baseline.md) | Android 10 (API 29) como versión mínima | Accepted | — |
+| [0011](0011-qr-scanning-flutter-zxing.md) | Escaneo y generación de QR con `flutter_zxing` | Accepted | — |
