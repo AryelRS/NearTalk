@@ -16,7 +16,8 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Diseño técnico y visual con Material 3 + Design System minimalista (`design.md`).
 - Reglas del proyecto, seguridad, modelo de amenazas, estrategia de pruebas, presupuesto de rendimiento, versionado.
 - Roadmap por fases y protocolo de continuidad entre sesiones (`ROADMAP.md`, `PROJECT_STATUS.md`, `AGENTS.md`).
-- Agentes especializados y skill `handoff` para Claude Code (`.claude/`).
+- Agentes especializados y skill `handoff` para Claude Code (`.claude/`), incluido `commit-manager` para
+  mantener un historial de commits pequeño, coherente y en Conventional Commits.
 - Proyecto Flutter (Android) con tema M3 (`lib/app/theme/`), localización en español y pantalla inicial temporal.
 - `tool/check.sh`: validación única con guardrails de efectos GPU, límites de módulos, persistencia de audio y secretos.
 - CI, plantilla de PR y Dependabot preparados para cuando exista un remoto.

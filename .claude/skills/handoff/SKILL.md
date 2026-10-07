@@ -27,7 +27,8 @@ Objetivo: que otra sesión, agente o persona continúe sin el historial de este 
    - `docs/adr/`: ADR nuevo o actualizado + índice.
 
 4. **Commit**
-   - Conventional Commits en inglés (`RULES.md` §10). Puede ser el mismo commit del trabajo o `docs(status): session handoff`.
+   - Delegar en el agente `commit-manager` o seguir sus reglas: commits pequeños y coherentes, Conventional
+     Commits en inglés (`RULES.md` §10). Puede ser el mismo commit del trabajo o `docs(status): session handoff`.
    - **Nunca** push ni remotos sin autorización explícita.
 
 5. **Resumen final a la persona**: 3–6 líneas con lo hecho, estado de pruebas y siguiente tarea.

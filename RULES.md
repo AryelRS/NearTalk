@@ -123,7 +123,9 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
   Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
   Ámbitos: `policy`, `session`, `protocol`, `crypto`, `transport`, `audio`, `ui`, `theme`, `l10n`, `android`, `adr`, `deps`, `tooling`.
   Cambio incompatible: `!` tras el ámbito y pie `BREAKING CHANGE: …`.
-- Commits pequeños y coherentes; cada commit compila y pasa `tool/check.sh guardrails`.
+- Commits pequeños y coherentes; cada commit compila y pasa `tool/check.sh guardrails`. Un commit = un objetivo:
+  no mezclar cambios no relacionados; solo se registra un conjunto lógico y funcional terminado.
+- El agente `commit-manager` (`.claude/agents/commit-manager.md`) gestiona los commits y aplica estas reglas.
 - Si DP-003 adopta DCO: `git commit -s`.
 
 ## 11. Pull Requests

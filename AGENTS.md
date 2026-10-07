@@ -46,7 +46,8 @@ Antes de terminar una sesión significativa (con cambios de código, decisiones 
 5. Añadir líneas a `CHANGELOG.md` `[Unreleased]` si hubo cambios visibles.
 6. Registrar en `docs/requirements.md` cualquier supuesto/pregunta/decisión/riesgo nuevo o resuelto, y crear ADRs
    para decisiones arquitectónicas.
-7. Commit con Conventional Commits (los documentos de handoff pueden ir en el mismo commit que el trabajo).
+7. Registrar los cambios con el agente `commit-manager` (o siguiendo sus reglas): commits pequeños y coherentes,
+   Conventional Commits en inglés. Los documentos de handoff pueden ir en el commit del trabajo que describen.
 
 En Claude Code, la skill de proyecto `/handoff` ejecuta este protocolo. Los subagentes no hacen handoff: devuelven
 su informe al agente principal, que lo integra.
@@ -63,6 +64,7 @@ Definidos en `.claude/agents/`. Pocos y con límites claros; el agente principal
 | `qa` | Estrategia y suites de prueba, validación | `test/**`, `integration_test/**`, `docs/testing.md`, `tool/**` | Código de producción (informa en vez de cambiarlo) | Escribir/ampliar pruebas, preparar validación de fase o release |
 | `security-reviewer` | Seguridad, privacidad, invariantes | `docs/threat-model.md`, `SECURITY.md` | Todo lo demás (informa hallazgos) | Cambios en crypto/protocol/policy/manifest/permisos/dependencias |
 | `code-reviewer` | Calidad, reglas, rendimiento, accesibilidad, sobreingeniería | Nada (solo informe) | Todo | Antes de cerrar cualquier tarea o PR |
+| `commit-manager` | Historial de Git: commits pequeños y coherentes, Conventional Commits en inglés | Índice y commits de Git (no edita archivos) | Remotos, push, historia publicada | Cuando hay cambios listos para registrar y al cerrar sesión |
 
 Futuro (no creado aún, YAGNI): `release-engineer` (CI, firma, publicación) al llegar a F1.9.
 
