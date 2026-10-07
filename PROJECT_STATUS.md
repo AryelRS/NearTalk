@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-06 |
-| Fase activa | **F0.2 / F0.5** (implementadas; faltan mediciones en dispositivos) · en paralelo **F1.1** (desbloqueada) |
+| Última actualización | 2026-10-07 |
+| Fase activa | **F0.2 / F0.5** (implementadas; faltan mediciones en dispositivos y revisión de seguridad) · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ · `flutter build apk --debug` ✅ · spikes: `spikes/lan` 3/3 tests, `spikes/crypto` 13/13 tests |
-| Siguiente tarea recomendada | 1) Emparejar los dispositivos con esta máquina (`adb pair`, `docs/testing.md` §7.2) y ejecutar `spikes/lan/run.sh` → resultados en ADR-0007. 2) Medir `spikes/crypto` en el dispositivo de referencia y pasar revisión `security-reviewer` → aceptar ADR-0006. 3) Mientras tanto, F1.1 (shell y Design System base). |
+| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · spikes: `spikes/lan` 3/3, `spikes/crypto` 13/13 |
+| Siguiente tarea recomendada | 1) Vincular los dispositivos con esta máquina (`adb pair`, `docs/testing.md` §7.2), registrar modelos y ejecutar `spikes/lan/run.sh` → resultados en ADR-0007. 2) Revisión `security-reviewer` de `spikes/crypto` + medición en el dispositivo de referencia → aceptar ADR-0006 y desbloquear F1.2. 3) Revisión visual de F1.1 en teléfono pequeño, tablet y TalkBack. 4) F0.3 (audio) tras F0.2. |
 | Bloqueos | Los dispositivos se anuncian por mDNS pero `adb connect` falla: falta `adb pair` con esta máquina (acción de la persona usuaria). |
 
 ## Resumen por fase
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
 | F0.5 Spike cripto | 🟡 Evaluación y prototipo verificados en host (5/5 vectores Noise); faltan medición en dispositivo y revisión de seguridad |
 | F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
-| F1.x MVP P0 | ⬜ F1.1 desbloqueada |
+| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2/F1.3 esperan ADR-0006 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -62,6 +62,34 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-07 — F1.1 (shell) y núcleo de F1.4 (política)
+
+- **Objetivo:** avanzar las fases no bloqueadas por dispositivos mientras se vinculan con `adb`.
+- **Trabajo completado:**
+  - F1.1: `Result`/`Failure`, `Log` sanitizado con ganchos globales de errores, `UiState` + `StateView`/`StateMessage`,
+    `motionDuration`, `WindowSize`, onboarding (modelo de privacidad) → home vacía con rutas tipadas.
+  - F1.4 (núcleo): `decideVoice` puro con valores por defecto de la spec; `notify_only` por defecto en pantalla
+    bloqueada; motivos de rechazo solo en el receptor.
+  - Documentación sincronizada (design §6–7, architecture §7, §10–12, roadmap, registros OQ-003/OQ-011, changelog).
+- **Archivos modificados:** `lib/core/result.dart`, `lib/core/logging/log.dart`, `lib/core/policy/policy.dart`,
+  `lib/main.dart`, `lib/app/{app,routes}.dart`, `lib/app/theme/{motion,tokens}.dart`, `lib/shared/**`,
+  `lib/features/{onboarding,home}/**`, `lib/l10n/**`, `test/**`, `design.md`, `architecture.md`, `ROADMAP.md`,
+  `docs/requirements.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** `UiState` usa `Failed` (no `Failure`) para no chocar con `core/result.dart`;
+  `AppDependencies` se crea con la primera dependencia real (F1.2); el selector de estado de recepción no se muestra
+  hasta que algo pueda recibir (honestidad, design §2); OQ-003 y OQ-011 con recomendación adoptada provisionalmente.
+- **Problemas encontrados:** ninguno bloqueante. El historial se dividió en commits que compilan y pasan por sí
+  solos (F1.1 en dos commits, preparados apartando temporalmente archivos).
+- **Deuda técnica introducida:** ninguna nueva (el onboarding en cada arranque está marcado con `ponytail:` hasta F1.2).
+- **Pruebas ejecutadas:** `tool/check.sh`; `flutter build apk --debug`; tests de `StateView` (todos los estados,
+  acciones, movimiento reducido), shell (navegación, 4 tamaños × texto 1x/2x, guías de accesibilidad claro/oscuro),
+  política (1152 combinaciones) y 4 mutantes de política; spikes `lan` y `crypto`.
+- **Estado de las pruebas:** ✅ producto 49/49, análisis 0 issues; ✅ spikes 3/3 y 13/13; 4/4 mutantes detectados.
+  Sin ejecuciones en dispositivos reales.
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** vinculación `adb`; revisión de seguridad de ADR-0006 (el agente `security-reviewer` estará disponible
+  al abrir una sesión nueva de Claude Code, igual que `commit-manager`).
 
 ### 2026-10-06 — F0.1 decisiones, F0.2 y F0.5 (spikes)
 
