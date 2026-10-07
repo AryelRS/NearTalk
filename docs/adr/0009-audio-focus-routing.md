@@ -23,6 +23,15 @@ del sistema sin intentar evadirlos (spec §12).
   muestra siempre la salida activa (spec §12).
 - Bluetooth (permiso `BLUETOOTH_CONNECT` en API 31+) en F2.2.
 
+## Resultado de F0.3 (2026-10-07)
+
+Con una llamada de voz por una app VoIP en curso en el Redmi Note 9S (Android 12), el receptor del spike de audio pidió
+`AUDIOFOCUS_GAIN_TRANSIENT` con atributos de comunicación de voz: Android **denegó el foco** y el modo de audio era
+`MODE_IN_COMMUNICATION` (3), así que la sesión se rechazó sin reproducir nada. Sin llamada, el foco se concedió en
+todas las sesiones (modo `MODE_NORMAL`). Falta repetirlo en el dispositivo de referencia (HONOR) y con una llamada
+telefónica (los dispositivos del laboratorio no tienen SIM). Pendiente para producto: los atributos del foco con la
+ruta de media (DP-014).
+
 ## Criterios de salida
 
 F0.3: foco y rechazo en llamada verificados en el dispositivo de referencia. F2.2: matriz de rutas

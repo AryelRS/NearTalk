@@ -113,7 +113,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] DP-014: reproducción como media en altavoz (aprobada el 2026-10-07).
   - [x] Repetición en hotspot: con jitter buffer adaptativo, p50 86–142 ms y ≤ 0,4 % de tardíos (2026-10-07).
   - [ ] Pérdida simulada 10 %; FEC — medido (FEC recupera 46–92 % según el margen); falta la prueba de escucha.
-  - [ ] Foco de audio y rechazo durante llamada.
+  - [x] Foco de audio y rechazo durante llamada VoIP (Redmi, 2026-10-07, ADR-0009); falta en la HONOR.
   - [x] Inspección de archivos tras 50 sesiones (ningún archivo de audio, 2026-10-07).
   - [ ] Validar OQ-012 (dos direcciones simultáneas / eco).
 - **Criterios de aceptación:** los de ADR-0008.
