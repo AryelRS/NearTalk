@@ -1,0 +1,11 @@
+{
+  "@@locale": "es",
+  "appTitle": "NearTalk",
+  "@appTitle": {
+    "description": "Nombre de la aplicación."
+  },
+  "bootstrapMessage": "Base técnica lista. Las funciones llegarán por fases.",
+  "@bootstrapMessage": {
+    "description": "Texto temporal de la pantalla inicial mientras no existan funciones (Fase 0)."
+  }
+}

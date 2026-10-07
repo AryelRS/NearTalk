@@ -1,0 +1,4 @@
+# Files allowed to use costly GPU APIs (design.md §8). One entry per line:
+#   <path relative to repo root> <ADR-NNNN> <short UX justification>
+# An entry requires an accepted ADR with profiling evidence from a real device.
+# Keep this list empty unless there is no cheaper way to meet the UX need.

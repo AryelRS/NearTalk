@@ -1,0 +1,277 @@
+# Roadmap de NearTalk
+
+> Fases pequeñas, cada una cerrable y retomable de forma independiente. Estado vivo en `PROJECT_STATUS.md`.
+> Mapeo con la spec §18: F0 = "Fase 0", F1 = "Fase 1 / MVP P0", F2 = "Fase 2 / P1", F3 = "Fase 3 / P2–P3".
+>
+> Una fase está **completada** cuando: sus criterios de aceptación se cumplen, `tool/check.sh` pasa, la
+> documentación requerida está actualizada y `PROJECT_STATUS.md` registra el cierre. Las tareas usan
+> casillas `[ ]`/`[x]` que se marcan al completarse.
+
+## Vista general
+
+| Fase | Nombre | Depende de | Versión al cerrar |
+|---|---|---|---|
+| F0.0 | Base del repositorio | — | 0.0.1 |
+| F0.1 | Cierre de decisiones de producto | F0.0 | — |
+| F0.2 | Spike: descubrimiento LAN y canal de control | F0.0 | — |
+| F0.3 | Spike: audio Opus en vivo y latencia | F0.2 | — |
+| F0.4 | Spike: recepción en segundo plano | F0.3 | — |
+| F0.5 | Spike: criptografía y emparejamiento | F0.0 | — |
+| F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
+| F1.1 | Shell de app y Design System base | F0.1 (DP-009) | — |
+| F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
+| F1.3 | Emparejamiento QR mutuo | F1.2, F0.6 | — |
+| F1.4 | Motor de política, estados de recepción, bloqueo | F1.1 | — |
+| F1.5 | Descubrimiento LAN de pares emparejados | F1.3, F0.6 | — |
+| F1.6 | Canal seguro y sesión PTT (plano de control) | F1.4, F1.5 | — |
+| F1.7 | Audio y PTT 1:1 de extremo a extremo | F1.6 | — |
+| F1.8 | Servicio foreground y notificación persistente | F1.7 | — |
+| F1.9 | Endurecimiento, verificación y demo P0 | F1.1–F1.8 | **0.1.0** |
+| F2.1 | Favoritos y permisos de pantalla bloqueada | F1.9 | — |
+| F2.2 | Rutas de salida y foco de audio | F1.9 | — |
+| F2.3 | Zumbido con cuotas | F2.1 | — |
+| F2.4 | Bloqueo y silencio desde la notificación | F1.9 | — |
+| F2.5 | Hotspot local | F1.9 | — |
+| F2.6 | Modo público de emergencia | F1.9 | — |
+| F2.7 | Perfil de audio y transporte de emergencia | F2.6 | **0.2.0** |
+| F3.x | Extensiones P2/P3 (se detallan al iniciar) | F2.7 | 0.3+ |
+
+F0.2/F0.5 pueden avanzar en paralelo; F0.1 no bloquea los spikes salvo DP-002/DP-009 para builds distribuibles.
+
+---
+
+## Fase 0 — Decisiones y spikes
+
+### F0.0 — Base del repositorio ✅
+
+- **Objetivo:** dejar el repositorio listo para desarrollo ordenado entre sesiones y agentes.
+- **Alcance:** documentación, reglas, arquitectura, diseño, scaffold Flutter, tema base, validación, Git local.
+- **Entregables:** `README.md`, `AGENTS.md`, `CLAUDE.md`, `PROJECT_STATUS.md`, `ROADMAP.md`, `RULES.md`, `architecture.md`, `design.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/**`, `.claude/**`, `.github/**`, `tool/check.sh`, `lib/app/theme/**`, tests base, commit inicial.
+- **Dependencias:** ninguna.
+- **Tareas:**
+  - [x] Analizar spec y crear registros (`docs/requirements.md`).
+  - [x] Arquitectura, ADR-0001…0009, diseño y Design System base.
+  - [x] Reglas, seguridad, pruebas, rendimiento, releases.
+  - [x] Agentes y skill de handoff.
+  - [x] Scaffold Flutter (Android), l10n, tema M3, guardrails, CI preparado.
+  - [x] Git local con commit inicial.
+- **Criterios de aceptación:** `tool/check.sh` verde; `flutter build apk --debug` compila; documentos consistentes entre sí.
+- **Pruebas:** arranque de app (claro/oscuro, texto 200 %), contraste de colores de estado, guardrails verificados con violaciones de prueba.
+- **Riesgos:** R-014.
+- **Documentación requerida:** toda la listada en entregables.
+- **Completada cuando:** commit inicial creado y `PROJECT_STATUS.md` registra la sesión.
+
+### F0.1 — Cierre de decisiones de producto
+
+- **Objetivo:** que el propietario resuelva las decisiones que bloquean builds distribuibles y el protocolo.
+- **Alcance:** DP-001…DP-013 de `docs/requirements.md` §7 (prioridad: DP-002, DP-003, DP-006, DP-007, DP-009, DP-013); validar AS-001…AS-016.
+- **Entregables:** registros actualizados; `LICENSE` si DP-003 se decide; `applicationId` final si DP-002 se decide.
+- **Dependencias:** F0.0.
+- **Tareas:**
+  - [ ] Revisar con el propietario cada DP con su recomendación.
+  - [ ] Registrar decisiones (ADR si son arquitectónicas).
+  - [ ] Aplicar cambios mecánicos (package ID, licencia).
+- **Criterios de aceptación:** ninguna DP marcada "necesaria antes de F0.x/F1.1" queda abierta.
+- **Pruebas:** `tool/check.sh` y `flutter build apk --debug` tras cambiar package ID.
+- **Riesgos:** decisiones tardías bloquean F1.9.
+- **Documentación requerida:** `docs/requirements.md`, `PROJECT_STATUS.md`, ADRs.
+- **Completada cuando:** registro actualizado y cambios aplicados.
+
+### F0.2 — Spike: descubrimiento LAN y canal de control
+
+- **Objetivo:** validar ADR-0007 (descubrimiento privado y planos de transporte).
+- **Alcance:** prototipo desechable en `spikes/lan/` o rama `spike/f0.2-lan`; NSD nativo vía Pigeon; TCP+UDP; dos dispositivos.
+- **Entregables:** ADR-0007 Accepted (o reemplazado) con mediciones; procedimiento de dos dispositivos detallado; permisos de red añadidos al manifest con sus filas en `docs/threat-model.md` §5.
+- **Dependencias:** F0.0; ≥ 2 dispositivos Android (R-016).
+- **Tareas:**
+  - [ ] Elegir dispositivo de referencia (AS-014).
+  - [ ] Prototipo NSD anunciar/descubrir con nombre aleatorio.
+  - [ ] Intercambio de mensajes de control TCP y datagramas UDP.
+  - [ ] Pruebas en router sin Internet, hotspot y router con aislamiento.
+  - [ ] Investigación de OQ-004 (presencia privada).
+  - [ ] Añadir `flutter build apk --debug` a CI.
+- **Criterios de aceptación:** los de ADR-0007.
+- **Pruebas:** 20 intentos de descubrimiento; batería 1 h.
+- **Riesgos:** R-005, R-016.
+- **Documentación requerida:** ADR-0007, `docs/testing.md` §7, `PROJECT_STATUS.md`.
+- **Completada cuando:** ADR-0007 deja de estar *Proposed*.
+
+### F0.3 — Spike: audio Opus en vivo y latencia
+
+- **Objetivo:** validar ADR-0008 y ADR-0009 (codec, E/S, frontera Dart↔nativo, foco).
+- **Alcance:** captura → Opus → UDP (sin cifrar aún, red de prueba aislada) → reproducción entre dos dispositivos.
+- **Entregables:** ADR-0008 Accepted, ADR-0009 parcial; presupuesto §2 calibrado.
+- **Dependencias:** F0.2.
+- **Tareas:**
+  - [ ] Integrar libopus (NDK) o MediaCodec y comparar.
+  - [ ] Medir latencia boca-oído p50/p95 con dos mecanismos de frontera.
+  - [ ] Pérdida simulada 10 %; FEC.
+  - [ ] Foco de audio y rechazo durante llamada.
+  - [ ] Inspección de archivos tras 50 sesiones.
+  - [ ] Validar OQ-012 (dos direcciones simultáneas / eco).
+- **Criterios de aceptación:** los de ADR-0008.
+- **Pruebas:** procedimiento de latencia (`docs/testing.md` §7).
+- **Riesgos:** R-002.
+- **Documentación requerida:** ADR-0008/0009, `docs/performance-budget.md`.
+- **Completada cuando:** ADR-0008 Accepted.
+
+### F0.4 — Spike: recepción en segundo plano
+
+- **Objetivo:** validar ADR-0002 (engine de ámbito de aplicación + servicio foreground).
+- **Alcance:** servicio foreground con tipos adecuados, engine cacheado, pantalla bloqueada, app deslizada, muerte de proceso, fabricantes.
+- **Entregables:** ADR-0002 confirmado o reemplazado; tipos de FGS y permisos decididos; DP-009 con datos.
+- **Dependencias:** F0.3.
+- **Tareas:**
+  - [ ] Engine cacheado en `Application` + servicio que lo mantiene.
+  - [ ] Prueba de 30 min bloqueado y app fuera de recientes.
+  - [ ] Muerte de proceso y reinicio conservador.
+  - [ ] Medición de batería 8 h en `AVAILABLE`.
+  - [ ] Probar al menos un fabricante con ahorro agresivo.
+- **Criterios de aceptación:** los de ADR-0002 §Validación.
+- **Pruebas:** manuales documentadas con dispositivo/versión.
+- **Riesgos:** R-001, R-003, R-004, R-011.
+- **Documentación requerida:** ADR-0002, `docs/performance-budget.md` §5, `docs/threat-model.md` §5.
+- **Completada cuando:** ADR-0002 deja de tener validación pendiente.
+
+### F0.5 — Spike: criptografía y emparejamiento
+
+- **Objetivo:** cerrar ADR-0006.
+- **Alcance:** evaluar bibliotecas; prototipo de handshake y AEAD con vectores; boceto del emparejamiento mutuo; envoltura de clave con Keystore.
+- **Entregables:** ADR-0006 Accepted; dependencia cripto añadida con su evaluación (`RULES.md` §6).
+- **Dependencias:** F0.0.
+- **Tareas:**
+  - [ ] Matriz de evaluación (licencia, auditoría, mantenimiento, tamaño, F-Droid).
+  - [ ] Handshake + AEAD + anti-replay con vectores oficiales.
+  - [ ] Medir costes en dispositivo de referencia.
+  - [ ] Diseñar flujo de emparejamiento (DP-006) y huella/SAS.
+  - [ ] Revisión `security-reviewer`.
+- **Criterios de aceptación:** los de ADR-0006.
+- **Pruebas:** vectores de prueba; entradas manipuladas rechazadas.
+- **Riesgos:** R-006.
+- **Documentación requerida:** ADR-0006, `docs/threat-model.md`.
+- **Completada cuando:** ADR-0006 Accepted.
+
+### F0.6 — Especificación del protocolo v1
+
+- **Objetivo:** wire format versionado y máquinas de estado escritas antes del código de producción (spec §18 F0.3).
+- **Alcance:** sobre común, mensajes de control (handshake, solicitud/aceptación/rechazo/cierre de sesión, Zumbido, presencia), frames de voz, códigos de error, timeouts, versionado, límites.
+- **Entregables:** `docs/protocol/v1.md`; vectores de prueba en `test/fixtures/protocol/`; DP-004 y OQ-012 resueltos.
+- **Dependencias:** F0.2–F0.5.
+- **Tareas:**
+  - [ ] Redactar especificación y diagramas de estado.
+  - [ ] Definir vectores (válidos e inválidos).
+  - [ ] Revisión `architect` + `security-reviewer`.
+- **Criterios de aceptación:** un implementador puede escribir el codec sin preguntar; cubre NFR-004/006.
+- **Pruebas:** revisión cruzada; vectores consistentes.
+- **Riesgos:** R-006.
+- **Documentación requerida:** `docs/protocol/v1.md`, `architecture.md` §9.
+- **Completada cuando:** especificación aprobada y versión `0.0.2`.
+
+---
+
+## Fase 1 — MVP local P0 (→ v0.1.0)
+
+Plantilla común para F1.x: cada tarea con tests; `tool/check.sh` verde; widget tests con guías de accesibilidad
+para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
+
+### F1.1 — Shell de app y Design System base
+
+- **Objetivo:** estructura navegable y piezas de UI comunes antes de las features.
+- **Alcance:** `routes.dart`, `AppDependencies`, `UiState`, `Result`/`Failure`, `Log`, `StateView`, helper de movimiento reducido, layout adaptativo base, onboarding mínimo (explicación de privacidad).
+- **Entregables:** código en `lib/app`, `lib/shared`, `lib/core/logging`; tests.
+- **Dependencias:** F0.1 (DP-009).
+- **Criterios de aceptación:** navegación entre pantallas placeholder; `StateView` cubre todos los `UiState`; layouts verificados en 4 tamaños y texto 200 %.
+- **Pruebas:** widget + accesibilidad.
+- **Riesgos:** sobreconstruir el shell → solo lo que F1.2–F1.4 usarán.
+- **Documentación requerida:** `design.md` §5–6 si cambian contratos.
+- **Completada cuando:** criterios cumplidos y revisión `design-system`.
+
+### F1.2 — Identidad local y almacenamiento seguro (FR-001 parcial)
+
+- **Objetivo:** cada instalación tiene identidad persistente protegida.
+- **Alcance:** generación de claves (ADR-0006), envoltura con Keystore (AS-005), almacén local de contactos/ajustes con `schemaVersion` y escritura atómica (decisión de tecnología aquí, ADR si es estructural).
+- **Dependencias:** F0.5, F1.1.
+- **Criterios de aceptación:** la identidad sobrevive a reinicios; no aparece en backups; la privada nunca sale sin cifrar.
+- **Pruebas:** unit (repositorio con `KeyStore` en memoria); dispositivo (reinicio, `adb backup` vacío).
+- **Riesgos:** R-006.
+- **Documentación requerida:** `architecture.md` §8, ADR si aplica.
+- **Completada cuando:** revisión `security-reviewer`.
+
+### F1.3 — Emparejamiento QR mutuo (FR-001)
+
+- **Alcance:** mostrar QR (`FLAG_SECURE`), escanear (OQ-007), validar payload, canal de retorno, huella/SAS en ambos, confirmación mutua, política inicial conservadora (spec §5), alias saneado (OQ-010).
+- **Dependencias:** F1.2, F0.6.
+- **Criterios de aceptación:** dos dispositivos se emparejan sin Internet; QR caducado/reutilizado/malformado rechazado; sin confirmación mutua no hay voz.
+- **Pruebas:** unit del parser; widget del flujo; dos dispositivos.
+- **Riesgos:** R-010.
+- **Documentación requerida:** `docs/threat-model.md` (T-07, T-11), permiso `CAMERA`.
+
+### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007)
+
+- **Alcance:** `PolicyEngine.decide` (`architecture.md` §10), `ReceiveState` (`AVAILABLE`/`DND`/`OFFLINE`), `ReceiveStateSelector`, lista de contactos, bloquear/revocar; resolver OQ-001, OQ-003.
+- **Dependencias:** F1.1 (puede avanzar en paralelo con F1.2/F1.3 usando contactos de prueba).
+- **Criterios de aceptación:** tabla exhaustiva de política verde; bloqueo inmediato; DND sin bypass.
+- **Pruebas:** pruebas obligatorias de `docs/testing.md` §3 (DND, bloqueo).
+- **Riesgos:** R-008.
+- **Documentación requerida:** `docs/requirements.md` (OQ resueltas).
+
+### F1.5 — Descubrimiento LAN de pares emparejados (FR-002)
+
+- **Alcance:** implementación productiva de ADR-0007 en `core/transport` + nativo; presencia privada (OQ-004); detección de red sin peer-to-peer.
+- **Dependencias:** F1.3, F0.6.
+- **Criterios de aceptación:** pares emparejados se ven en < 3 s; un tercero no identifica a nadie; estado `Offline` mostrado sin Wi-Fi.
+- **Pruebas:** unit con transporte en memoria; dos/tres dispositivos.
+- **Riesgos:** R-005.
+
+### F1.6 — Canal seguro y sesión PTT, plano de control (FR-003 parcial)
+
+- **Alcance:** `SecureChannel`, codec de protocolo v1, `SessionManager` (solicitud, aceptación, rechazo, cierre, timeouts), integración con `PolicyEngine`, estados de UI `Conectando`/`No disponible`.
+- **Dependencias:** F1.4, F1.5.
+- **Criterios de aceptación:** sesiones aceptadas/rechazadas según política; anti-replay; versión incompatible rechazada explícitamente.
+- **Pruebas:** obligatorias de anti-replay y versión; vectores del protocolo.
+- **Riesgos:** R-006.
+
+### F1.7 — Audio y PTT 1:1 de extremo a extremo (FR-003, FR-005)
+
+- **Alcance:** `AudioService` nativo productivo (ADR-0008), `PttButton`, permiso de micrófono contextual, límite de duración en ambos extremos (DP-007, AS-006), alternativa accesible (OQ-008), destrucción de estado al terminar.
+- **Dependencias:** F1.6.
+- **Criterios de aceptación:** voz en vivo dentro del presupuesto de latencia; al terminar no hay archivo ni control para reproducir.
+- **Pruebas:** dos dispositivos; inspección de persistencia; widget del PTT.
+- **Riesgos:** R-002, R-007, R-013.
+
+### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004)
+
+- **Alcance:** servicio según F0.4, notificación con `No molestar` y `Desconectar` (`PendingIntent` inmutables), visibilidad en pantalla bloqueada (OQ-009), DND del sistema (OQ-011), degradación segura comunicada (spec §12).
+- **Dependencias:** F1.7.
+- **Criterios de aceptación:** desconectar en un toque desde la notificación; recepción con pantalla bloqueada donde el dispositivo lo sostiene; mensaje claro donde no.
+- **Pruebas:** dispositivos de ≥ 2 fabricantes.
+- **Riesgos:** R-001, R-003, R-004.
+
+### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0
+
+- **Alcance:** criterios P0 de spec §17 (AS-003), test de inspección de persistencia, perfilado contra presupuesto, revisión de seguridad completa, DP-001/002/003/013 cerrados, firma de release (TD-001), release `v0.1.0`.
+- **Criterios de aceptación:** todos los criterios P0 de spec §17 demostrados en dos dispositivos sin Internet.
+- **Pruebas:** checklist de `docs/release.md` §4.
+- **Documentación requerida:** `CHANGELOG.md` `[0.1.0]`, `PROJECT_STATUS.md`, `README.md` (estado).
+
+---
+
+## Fase 2 — Control social seguro P1 (→ v0.2.0)
+
+Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se detalla en este archivo al iniciarla.
+
+| Fase | Objetivo | FR | Criterios clave (resumen) | Riesgos |
+|---|---|---|---|---|
+| F2.1 | `FAVORITES_ONLY`, favoritos, `locked_screen_output` por contacto (OQ-002, DP-005) | FR-009 | Tabla de política ampliada verde; explicación antes de habilitar salida bloqueada (spec §13) | R-008 |
+| F2.2 | Rutas altavoz/auricular/BT y foco afinado (ADR-0009) | FR-008 | Salida activa siempre visible; matriz en 2 fabricantes | R-003 |
+| F2.3 | Zumbido con cuotas en ambos extremos | FR-010 | 4º Zumbido descartado en receptor; botón con cuenta atrás; silenciable por contacto | R-008 |
+| F2.4 | Bloquear/silenciar desde la notificación durante recepción | — | Una acción, efecto inmediato | T-09 |
+| F2.5 | Hotspot local | FR-011 | Funciona con un teléfono como AP | R-005 |
+| F2.6 | Modo público de emergencia: advertencia, banda, canales (DP-010), turno (OQ-006), identidad efímera (OQ-005), Zumbidos desactivados | FR-012 | Criterios de emergencia de spec §17 | R-009 |
+| F2.7 | Perfil de audio de emergencia, selección de transporte, consentimiento de datos (DP-011, AS-011), métricas locales (AS-007) → v0.2.0 | FR-013 | Sin datos móviles sin permiso; perfil verificable con telemetría local | R-002 |
+
+## Fase 3 — Extensiones P2/P3
+
+Se detallan al terminar F2: Wi-Fi Direct/Aware (FR-014), identificadores humanos y canales con membresía
+(FR-015, DP-012), grupos pequeños y arbitraje, relay autoalojable con E2E (FR-016), investigación de malla
+(FR-017), iOS (bordes nativos en Swift, ADR-0002), revisión externa de seguridad y protocolo estable → v1.0.0.

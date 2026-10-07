@@ -1,0 +1,96 @@
+# Presupuesto de rendimiento
+
+> Valores iniciales (AS-013) para el dispositivo de referencia de gama baja-media (AS-014). Se calibran tras
+> los spikes F0.3/F0.4 y se congelan para la demo P0 (F1.9). Toda medición se hace en modo **profile** (UI) o
+> **release** (tamaño, arranque), nunca en debug.
+>
+> Regla: no se acepta una solución visualmente atractiva que degrade estos números sin justificación funcional
+> documentada (ADR-0003).
+
+## 1. Principios
+
+- Medir antes de optimizar; citar la medición en el PR.
+- El audio en tiempo real tiene prioridad sobre la UI; la UI nunca debe hacer perder frames de audio.
+- Un presupuesto excedido es un bug de prioridad igual a uno funcional.
+
+## 2. Latencia de voz (NFR-001)
+
+| Métrica | Objetivo | Límite |
+|---|---|---|
+| Boca-oído en LAN, p50 | ≤ 150 ms (ITU-T G.114 para conversación fluida) | — |
+| Boca-oído en LAN, p95 | ≤ 250 ms | 300 ms |
+| Pulsar PTT → feedback visual + háptico local | ≤ 50 ms | 100 ms |
+| Pulsar PTT → `Hablando` (par disponible en LAN) | ≤ 500 ms | 1 s |
+| Solicitud → audio audible con receptor en segundo plano | ≤ 1 s | 2 s |
+| Jitter buffer objetivo | 40–60 ms (adaptativo) | 120 ms |
+| Inteligibilidad con 10 % de pérdida | Comprensible (prueba subjetiva) | — |
+
+## 3. UI: arranque y fluidez
+
+| Métrica | Objetivo |
+|---|---|
+| Arranque en frío hasta primer frame útil (release) | ≤ 1,5 s en referencia; ≤ 0,8 s en gama media-alta |
+| Frames de UI y raster (60 Hz) | ≤ 16 ms; p90 ≤ 12 ms |
+| Frames con jank en flujos clave (inicio, PTT, lista de contactos, emparejamiento) | < 1 % de frames > 16 ms; 0 frames > 32 ms al pulsar/soltar PTT |
+| Pantallas a 90/120 Hz | Mismo porcentaje con su presupuesto (11/8 ms) |
+
+## 4. Memoria
+
+| Métrica | Objetivo |
+|---|---|
+| PSS total en primer plano, reposo | ≤ 180 MB |
+| PSS con la app en segundo plano y servicio activo | ≤ 120 MB |
+| Crecimiento tras 50 sesiones PTT | 0 tendencia (sin fugas; heap Dart estable ± 5 %) |
+| Buffers de audio vivos fuera de sesión | 0 (verificado, ADR-0005) |
+
+## 5. CPU y batería
+
+| Métrica | Objetivo |
+|---|---|
+| CPU media en `AVAILABLE`, pantalla apagada, sin sesiones | < 2 % |
+| CPU durante transmisión o recepción | < 15 % de un núcleo |
+| Batería en `AVAILABLE` 8 h nocturnas | ≤ 4 % (a calibrar en F0.4) |
+| Batería en `OFFLINE` | Indistinguible de la app cerrada (sin servicio, sin sockets) |
+
+## 6. GPU
+
+| Métrica | Objetivo |
+|---|---|
+| Hilo raster p90 en pantallas clave | ≤ 8 ms |
+| Capas `saveLayer` en estado estable | 0 (salvo excepción con ADR) |
+| Efectos prohibidos (`design.md` §8) | 0 fuera de `tool/gpu_allowlist.txt` |
+| Repintado al hablar | Solo el área del PTT/cronómetro (verificar con "Highlight repaints") |
+
+## 7. Tamaño de la aplicación
+
+| Métrica | Objetivo |
+|---|---|
+| APK release por ABI (arm64-v8a) | ≤ 20 MB |
+| Crecimiento por dependencia nueva | Medido y anotado en el PR (`flutter build apk --analyze-size`) |
+
+## 8. Imágenes
+
+- La UI no usa imágenes ráster salvo el icono de la app.
+- QR generado una vez al tamaño mostrado y cacheado mientras la pantalla está abierta.
+- Prohibido decodificar imágenes a resolución mayor que la mostrada (`cacheWidth`/`cacheHeight`).
+
+## 9. Rebuilds y hilo principal
+
+- Pulsar/soltar PTT reconstruye solo el botón y el indicador de estado (verificar con DevTools "Rebuild stats").
+- Ninguna tarea síncrona > 8 ms en el isolate de UI; si existe, `Isolate.run` (`design.md` §9).
+- Ninguna E/S síncrona (`*Sync`) en el isolate de UI fuera del arranque.
+- Callbacks de audio y red no hacen trabajo de UI: publican estado y vuelven.
+
+## 10. Cómo medir
+
+| Qué | Herramienta |
+|---|---|
+| Frames, raster, rebuilds, capas | Flutter DevTools (Performance, "Track widget rebuilds", "Highlight repaints") en `flutter run --profile` |
+| Jank automatizado | `integration_test` con `binding.traceAction` / `watchPerformance` en dispositivo, modo profile (F1.9) |
+| Arranque | `flutter run --release --trace-startup` y `adb shell am start -W` |
+| Memoria | DevTools Memory + `adb shell dumpsys meminfo <package>` |
+| CPU/batería | Android Studio Profiler, `adb shell dumpsys batterystats` |
+| Latencia de voz | Prueba de dos dispositivos con señal impulsiva grabada externamente (procedimiento en `docs/testing.md` §7) |
+| Tamaño | `flutter build apk --release --split-per-abi --analyze-size` |
+
+Resultados de cada medición formal se anotan en `PROJECT_STATUS.md` (sesión) y, si fijan un valor, aquí.
