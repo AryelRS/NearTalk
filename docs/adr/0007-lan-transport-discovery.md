@@ -1,8 +1,9 @@
 # ADR-0007: Transporte LAN y descubrimiento
 
-- **Estado:** Proposed — resultados en dispositivos reales a favor de la propuesta; faltan batería, aislamiento de
-  clientes, tercer dispositivo y Android 16 (ver "Pendiente para aceptar")
-- **Fecha:** 2026-10-06
+- **Estado:** Accepted (2026-10-07) — criterios de F0.2 cumplidos en tres dispositivos reales; aislamiento de
+  clientes aceptado como riesgo residual y prueba de Android 16 aplazada a la subida de `targetSdk` 37 (ver
+  "Seguimiento")
+- **Fecha:** 2026-10-06 (propuesta) · 2026-10-07 (aceptación)
 - **Decisores:** arquitectura
 - **Relacionado:** spec §9, FR-002, FR-011, INV-004, OQ-004, R-005, R-017, DP-008, ADR-0002, ADR-0006
 
@@ -20,28 +21,36 @@ a terceros (spec §9). El protocolo de sesión debe ser independiente del transp
 - **Privacidad de presencia (OQ-004):** nombre de servicio aleatorio por arranque/rotativo; reconocimiento por
   handshake autenticado o etiqueta derivada de secreto por par con rotación temporal.
 
-## Propuesta inicial
+## Decisión
 
-- `NsdManager` nativo, tipo de servicio genérico, nombre aleatorio rotativo, sin datos identificables en TXT.
-- TCP (control) + UDP (voz), ambos con el canal seguro de ADR-0006 encima.
+- **Descubrimiento:** `NsdManager` nativo, tipo de servicio genérico, nombre aleatorio por arranque, sin registros
+  TXT. Reconocimiento del contacto por handshake autenticado (ver "Análisis de OQ-004"). La baliza UDP broadcast se
+  descarta.
+- **Sin tráfico periódico propio en `AVAILABLE`** (balizas, keepalives): un paquete por segundo costó ~7 veces más
+  energía que NSD en la HONOR (ver "Batería"). La presencia la mantiene el mDNS del sistema.
+- **`MulticastLock`:** la app no lo toma en API ≥ 33, donde `NsdService` lo mantiene mientras hay un descubrimiento
+  activo. En API 29–32 queda por verificar en F0.4 (ver "Descubrimiento sin `MulticastLock`").
+- **Planos:** TCP para control + UDP para voz, ambos con el canal seguro de ADR-0006 encima. El plano de control se
+  abre al entrar en la conversación con un contacto (la primera conexión TCP tarda ~210 ms).
 - Interfaz Dart `Transport` con implementación LAN y doble en memoria para tests; hotspot = misma implementación.
-- Detección y explicación de aislamiento de clientes / mDNS bloqueado (R-005).
+- Ciclo de vida del anuncio: desregistrar al pasar a `OFFLINE` o cerrar, ignorar direcciones propias y tratar
+  `ECONNREFUSED` como par ausente (hallazgo 6).
+- Aislamiento de clientes / mDNS bloqueado (R-005): aviso tras ~10 s sin pares (ver "Aislamiento de clientes").
 
 ## Criterios de salida de F0.2
 
-- Dos dispositivos en router sin Internet se descubren en < 3 s en el 95 % de 20 intentos.
-- Un tercer dispositivo no emparejado no puede asociar el anuncio a una identidad.
-- Medición de batería del descubrimiento continuo durante 1 h.
-- Comportamiento documentado en un router con aislamiento de clientes.
+- ✅ Dos dispositivos en router sin Internet se descubren en < 3 s en el 95 % de 20 intentos (hotspot sin Internet:
+  40/40, peor caso 1,8 s).
+- ✅ Un tercer dispositivo no emparejado no puede asociar el anuncio a una identidad (hallazgo 7).
+- ✅ Medición de batería del descubrimiento continuo durante 1 h (ver "Batería").
+- ✅ Comportamiento documentado en un router con aislamiento de clientes (sin red de prueba; riesgo residual aceptado).
 
-## Estado del spike (2026-10-06)
+## Spike
 
-- `spikes/lan/` compara `NsdManager` con una baliza UDP broadcast y mide TCP (control) y UDP (media) entre todos
-  los dispositivos que lo ejecutan. `spikes/lan/run.sh` lo instala y recoge resultados en todos los dispositivos
-  `adb` a la vez; los experimentos están en `spikes/lan/README.md`.
-- Verificado en host: dos instancias en un proceso, NSD simulado, sockets reales por loopback → TCP y UDP
-  correctos (RTT < 1 ms, 0 % pérdida). La baliza no se puede verificar en el host (no devuelve broadcasts).
-- Ejecutado en el laboratorio el 2026-10-07 (resultados abajo).
+`spikes/lan/` comparaba `NsdManager` con una baliza UDP broadcast y medía TCP (control) y UDP (media) entre todos los
+dispositivos que lo ejecutaban, con `run.sh` para instalar y recoger resultados en todos los dispositivos `adb` a la
+vez. Se eliminó al aceptar este ADR (`RULES.md` §10); se recupera con `git checkout e75395f -- spikes/lan`. Su
+`README.md` describe los experimentos, incluido el de Android 16 (experimento 7) y el de batería (experimento 6).
 
 ## Resultados en dispositivos (2026-10-07)
 
@@ -96,9 +105,6 @@ Hallazgos:
    nombre cambia en cada arranque (la HONOR usó cinco nombres distintos en cinco arranques). Siguen visibles la IP
    y la MAC (aleatorizada por red desde Android 10) mientras dura la sesión de red: riesgo residual inherente.
 
-**Decisión recomendada:** `NsdManager` nativo con nombre aleatorio sin TXT; TCP para control y UDP para media; el
-hotspot usa la misma implementación (FR-011 viable sin código específico).
-
 **Aislamiento de clientes (R-005):** el laboratorio no tiene una red con aislamiento. Comportamiento esperado e
 inevitable: el punto de acceso descarta el tráfico entre clientes, así que no hay descubrimiento ni conexión. No se
 puede distinguir con certeza de "no hay pares", por lo que la app (F1.5) mostrará tras ~10 s sin pares en una red
@@ -108,7 +114,50 @@ entre dispositivos; prueba con una zona Wi-Fi portátil". Riesgo residual acepta
 **Android 16+ (R-017):** ningún dispositivo del laboratorio tiene Android 16; la prueba de `RESTRICT_LOCAL_NETWORK`
 se hace antes de subir `targetSdk` a 37 (requisito para ese cambio, no para este ADR).
 
-**Pendiente para aceptar:** batería de 1 h con descubrimiento continuo en los 3 dispositivos (en curso).
+## Descubrimiento sin `MulticastLock` (2026-10-07)
+
+Spike con `MULTICAST_LOCK=false BEACON=false`, router doméstico, 20 rondas, pantallas encendidas:
+
+| Dirección | NSD p50 / p95 / máx | TCP RTT p50 / p95 | UDP pérdida · RTT p50 / p95 |
+|---|---|---|---|
+| Redmi → HONOR | 22 / 27 / 7708 (20/20) | 7,3 / 8,2 | 0 % · 8,2 / 10,6 |
+| HONOR → Redmi | 24 / 29 / 450 (20/20) | 7,7 / 9,7 | 0 % · 7,8 / 10,7 |
+
+- El criterio se cumple (al menos 19 de 20 rondas < 3 s en cada sentido); una ronda tardó 7,7 s.
+- `dumpsys wifi` muestra quién desactiva el filtro multicast: en la HONOR (Android 13), `NsdService` (UID 1000) toma
+  un `MulticastLock` mientras la app descubre y lo suelta al parar. En el Redmi (Android 12), Google Play Services
+  (`mdns-android`) mantiene uno permanente, así que la prueba **no demuestra** que API 29–32 funcione sin lock en un
+  dispositivo sin servicios de Google (relevante para quien instale desde F-Droid). Se verifica en F0.4.
+
+## Batería (2026-10-07)
+
+Método (experimento 6 del spike): `dumpsys battery unplug` simula batería sin desconectar `adb`, y se leen los
+valores de "Estimated power use" de `batterystats`. Son estimaciones del perfil de energía de cada fabricante, no
+mediciones (con USB conectado la descarga real es 0), y la HONOR no asigna energía a la CPU: sirven para comparar
+órdenes de magnitud.
+
+| Escenario | Redmi Note 9S (5077 mAh) | HONOR ELN-W09 (6506 mAh) |
+|---|---|---|
+| **Solo NSD**, sin `MulticastLock` de la app, app visible con pantalla encendida, 1 h | app 0,13 mAh (pantalla 178 mAh) | app 1,8 mAh (pantalla 107 mAh) |
+| NSD + baliza 1 Hz + `MulticastLock`, pantalla apagada desde el minuto ~1,5, 1 h | app 0,52 mAh; el sistema bloqueó la red de la app (`EPERM`) ~40 s después de apagarse la pantalla | app 13,2 mAh, casi todo Wi-Fi (~4150 paquetes enviados) |
+| Igual, 8 h 21 min con pantalla apagada | app 0,10 mAh; CPU despierta solo 22 min | app 4,5 mAh; la app casi no se ejecutó (9 s de CPU, 1304 paquetes) |
+
+1. Con solo NSD, el coste de la app es despreciable frente a la pantalla (≤ 1,8 mAh/h, < 0,03 % de batería por
+   hora). El trabajo de mDNS lo hace el sistema y `batterystats` lo reparte entre UIDs del sistema, así que no se
+   puede aislar: el coste total en segundo plano se mide en F0.4 (`docs/performance-budget.md` §5).
+2. Lo caro es el tráfico periódico de la app: la baliza de 1 Hz costó ~13 mAh/h en la HONOR, unas 7 veces lo de NSD.
+   De ahí la regla "sin tráfico periódico propio en `AVAILABLE`".
+3. Sin servicio foreground la app no trabaja en segundo plano: el Redmi suspende la CPU y bloquea la red de la app al
+   apagar la pantalla, y MagicOS congela el proceso. Confirma el servicio foreground de ADR-0002 (F0.4, R-001, R-004).
+
+## Seguimiento
+
+- **F0.4:** descubrimiento y visibilidad con pantalla apagada y servicio foreground; en API 29–32 sin servicios de
+  Google, con y sin `MulticastLock` (y su coste); batería de 8 h en `AVAILABLE`.
+- **Antes de subir `targetSdk` a 37:** experimento 7 del spike (Android 16, `RESTRICT_LOCAL_NETWORK`) en un
+  dispositivo con Android 16 (R-017).
+- **F1.5:** implementación de producto (puente Pigeon, `Transport`, aviso de aislamiento).
+- **ADR-0008:** el jitter buffer debe absorber ≥ 80 ms en hotspot (hallazgo 4).
 
 ## Análisis de OQ-004 (presencia privada)
 
@@ -127,4 +176,4 @@ Con `targetSdk` 37, todo el tráfico LAN (TCP/UDP unicast, broadcast, multicast 
 `ACCESS_LOCAL_NETWORK`. El selector de `NsdManager` (`FLAG_SHOW_PICKER`) no sirve a NearTalk porque necesita
 recibir conexiones entrantes de forma persistente: habrá que **pedir el permiso en contexto** y manejar su denegación
 (`EPERM` en UDP, timeouts en TCP) como un estado `PermissionDenied` (`design.md` §6). El spike permite probar el
-comportamiento en Android 16 con `RESTRICT_LOCAL_NETWORK` (experimento 7 de `spikes/lan/README.md`).
+comportamiento en Android 16 con `RESTRICT_LOCAL_NETWORK` (experimento 7; ver "Spike" para recuperarlo).
