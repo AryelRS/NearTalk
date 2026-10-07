@@ -16,7 +16,7 @@
 | F0.2 | Spike: descubrimiento LAN y canal de control | F0.0 | — |
 | F0.3 | Spike: audio Opus en vivo y latencia | F0.2 | — |
 | F0.4 | Spike: recepción en segundo plano | F0.3 | — |
-| F0.5 | Spike: criptografía y emparejamiento | F0.0 | — |
+| F0.5 | Spike: criptografía y emparejamiento ✅ | F0.0 | — |
 | F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
 | F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
 | F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
@@ -135,7 +135,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Documentación requerida:** ADR-0002, `docs/performance-budget.md` §5, `docs/threat-model.md` §5.
 - **Completada cuando:** ADR-0002 deja de tener validación pendiente.
 
-### F0.5 — Spike: criptografía y emparejamiento
+### F0.5 — Spike: criptografía y emparejamiento ✅
 
 - **Objetivo:** cerrar ADR-0006.
 - **Alcance:** evaluar bibliotecas; prototipo de handshake y AEAD con vectores; boceto del emparejamiento mutuo; envoltura de clave con Keystore.
@@ -146,12 +146,12 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] Handshake + AEAD + anti-replay con vectores oficiales — `spikes/crypto/` (5/5 vectores, host).
   - [x] Medir costes en dispositivo de referencia (handshake 1,9 ms, frame 6 µs; 5/5 vectores en ARM64).
   - [x] Diseñar flujo de emparejamiento (DP-006): máquina de estados en ADR-0006; IKpsk2 con el secreto del QR. Formato de SAS → F0.6.
-  - [ ] Revisión `security-reviewer`.
+  - [x] Revisión `security-reviewer` (2026-10-07): sin hallazgos altos; condiciones C1–C6 en ADR-0006; informe en `docs/reviews/`.
 - **Criterios de aceptación:** los de ADR-0006.
 - **Pruebas:** vectores de prueba; entradas manipuladas rechazadas.
 - **Riesgos:** R-006.
 - **Documentación requerida:** ADR-0006, `docs/threat-model.md`.
-- **Completada cuando:** ADR-0006 Accepted.
+- **Completada cuando:** ADR-0006 Accepted. ✅ 2026-10-07.
 
 ### F0.6 — Especificación del protocolo v1
 
@@ -198,7 +198,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 ### F1.2 — Identidad local y almacenamiento seguro (FR-001 parcial)
 
 - **Objetivo:** cada instalación tiene identidad persistente protegida.
-- **Alcance:** generación de claves (ADR-0006), envoltura con Keystore (AS-005), almacén local de contactos/ajustes con `schemaVersion` y escritura atómica (decisión de tecnología aquí, ADR si es estructural).
+- **Alcance:** generación de claves (ADR-0006), envoltura con Keystore (AS-005), almacén local de contactos/ajustes con `schemaVersion` y escritura atómica (decisión de tecnología aquí, ADR si es estructural). Integrar `sodium` 4.0.4 con versión exacta, verificación del SHA-256 del tarball y `TMPDIR` automático en `tool/check.sh` (R-018). Cumplir las puertas de promoción de ADR-0006 para el código que se mueva a `lib/core/crypto`.
 - **Dependencias:** F0.5, F1.1.
 - **Criterios de aceptación:** la identidad sobrevive a reinicios; no aparece en backups; la privada nunca sale sin cifrar.
 - **Pruebas:** unit (repositorio con `KeyStore` en memoria); dispositivo (reinicio, `adb backup` vacío).
@@ -238,7 +238,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 
 ### F1.6 — Canal seguro y sesión PTT, plano de control (FR-003 parcial)
 
-- **Alcance:** `SecureChannel`, codec de protocolo v1, `SessionManager` (solicitud, aceptación, rechazo, cierre, timeouts), integración con `PolicyEngine`, estados de UI `Conectando`/`No disponible`.
+- **Alcance:** `SecureChannel` (Noise KK, reglas C1–C2 de ADR-0006: contador en el emisor, cabecera en el AD, mensaje 1 no confiable, límite de tasa antes de DH), codec de protocolo v1, `SessionManager` (solicitud, aceptación, rechazo, cierre, timeouts), integración con `PolicyEngine`, estados de UI `Conectando`/`No disponible`.
 - **Dependencias:** F1.4, F1.5.
 - **Criterios de aceptación:** sesiones aceptadas/rechazadas según política; anti-replay; versión incompatible rechazada explícitamente.
 - **Pruebas:** obligatorias de anti-replay y versión; vectores del protocolo.

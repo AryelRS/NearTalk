@@ -9,10 +9,10 @@ cuando el ADR se acepte (`RULES.md` §10).
 | Archivo | Qué hace |
 |---|---|
 | `lib/primitives.dart` | Único archivo que toca libsodium (paquete `sodium` 4.0.4, bindings FFI crudos). X25519, ChaCha20-Poly1305 **IETF**, SHA-256, HMAC-SHA256 y aleatoriedad: todo de libsodium; aquí solo se copian bytes y se borran buffers nativos con `sodium_memzero` |
-| `lib/noise.dart` | Noise Protocol Framework rev. 34 con `25519_ChaChaPoly_SHA256` para NN, KK, IK, KKpsk0 e IKpsk2 |
+| `lib/noise.dart` | Noise Protocol Framework rev. 34 con `25519_ChaChaPoly_SHA256` para NN, KK, IK, KKpsk0, IKpsk1 e IKpsk2 |
 | `lib/replay_window.dart` | Ventana deslizante anti-replay para nonces explícitos en UDP |
-| `test/noise_vectors_test.dart` | Vectores oficiales de [cacophony](https://github.com/haskell-cryptography/cacophony) (dominio público) para los 5 patrones: mensajes, transporte y hash del handshake, byte a byte |
-| `test/neartalk_properties_test.dart` | Propiedades de NearTalk: emparejamiento IKpsk2 con el secreto del QR, fallo cerrado sin secreto, sin contacto o con impostor, reordenación aceptada, replay y manipulación rechazados sin consumir nonces |
+| `test/noise_vectors_test.dart` | Vectores oficiales de [cacophony](https://github.com/haskell-cryptography/cacophony) (dominio público) para los 6 patrones: mensajes, transporte y hash del handshake, byte a byte |
+| `test/neartalk_properties_test.dart` | Propiedades de NearTalk: emparejamiento IKpsk1 (el invitador rechaza el mensaje 1 sin el secreto del QR), fallo cerrado sin contacto o con impostor, puntos de bajo orden, reordenación aceptada, replay y manipulación rechazados sin consumir nonces, tope de nonce |
 | `bin/bench.dart` | Coste de un handshake KK y de proteger un frame de 80 bytes |
 
 ## Ejecutar
@@ -37,4 +37,6 @@ que el repositorio.
 - **Dispositivos (2026-10-07, `device/`):** 5/5 vectores en ARM64; handshake KK 1,94 ms (Redmi Note 9S) y 1,92 ms
   (HONOR ELN-W09); frame 5–6 µs. Ejecutar: compilar `device/` con `TMPDIR` (R-018), instalar el APK de perfil y
   leer la línea `NTCRYPTO` de logcat.
-- **Pendiente:** revisión del agente `security-reviewer`.
+- Con IKpsk1 (2026-10-07): 17/17 tests en host y 6/6 vectores en ambos dispositivos.
+- **Revisión de seguridad (2026-10-07):** sin hallazgos altos; ADR-0006 aceptado. El spike **no** se promueve tal
+  cual: ver las puertas en ADR-0006 y el informe en `docs/reviews/2026-10-07-seguridad-adr-0006.md`.
