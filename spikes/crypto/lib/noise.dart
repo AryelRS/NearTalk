@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // F0.5 spike: Noise Protocol Framework (rev. 34) handshake for the patterns
 // NearTalk needs, with 25519 + ChaChaPoly + SHA256 from libsodium:
-//   - IKpsk2: pairing (initiator knows the inviter's key from the QR; the QR
-//     secret is the PSK).
+//   - IKpsk1: pairing (initiator knows the inviter's key from the QR; the QR
+//     secret is the PSK, mixed into message 1 so the inviter verifies it
+//     before answering — security review M-03).
 //   - KK:     sessions between paired peers (no static key ever on the wire).
-// NN/IK/KKpsk0 are included because the official test vectors cover them.
+// NN/IK/KKpsk0/IKpsk2 are included because the official test vectors cover them.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -120,7 +121,7 @@ class _SymmetricState {
   }
 }
 
-enum Pattern { nn, kk, ik, kkPsk0, ikPsk2 }
+enum Pattern { nn, kk, ik, kkPsk0, ikPsk1, ikPsk2 }
 
 const _messages = {
   Pattern.nn: [
@@ -139,6 +140,10 @@ const _messages = {
     ['psk', 'e', 'es', 'ss'],
     ['e', 'ee', 'se'],
   ],
+  Pattern.ikPsk1: [
+    ['e', 'es', 's', 'ss', 'psk'],
+    ['e', 'ee', 'se'],
+  ],
   Pattern.ikPsk2: [
     ['e', 'es', 's', 'ss'],
     ['e', 'ee', 'se', 'psk'],
@@ -151,6 +156,7 @@ String protocolName(Pattern p) =>
       Pattern.kk => 'KK',
       Pattern.ik => 'IK',
       Pattern.kkPsk0 => 'KKpsk0',
+      Pattern.ikPsk1 => 'IKpsk1',
       Pattern.ikPsk2 => 'IKpsk2',
     }}_25519_ChaChaPoly_SHA256';
 
@@ -173,7 +179,7 @@ class Handshake {
       case Pattern.kk || Pattern.kkPsk0:
         _ss.mixHash(initiator ? s!.publicKey : rs!);
         _ss.mixHash(initiator ? rs! : s!.publicKey);
-      case Pattern.ik || Pattern.ikPsk2:
+      case Pattern.ik || Pattern.ikPsk1 || Pattern.ikPsk2:
         _ss.mixHash(initiator ? rs! : s!.publicKey);
       case Pattern.nn:
         break;
@@ -193,7 +199,10 @@ class Handshake {
   CipherState? send;
   CipherState? receive;
 
-  bool get _psk => pattern == Pattern.kkPsk0 || pattern == Pattern.ikPsk2;
+  bool get _psk =>
+      pattern == Pattern.kkPsk0 ||
+      pattern == Pattern.ikPsk1 ||
+      pattern == Pattern.ikPsk2;
   bool get isComplete => send != null;
   Uint8List get handshakeHash => _ss.h;
 

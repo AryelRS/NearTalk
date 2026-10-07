@@ -29,21 +29,21 @@ void main() {
       bob = KeyPair.generate(),
       mallory = KeyPair.generate();
 
-  group('pairing (IKpsk2, QR secret as PSK)', () {
+  group('pairing (IKpsk1, QR secret as PSK)', () {
     final qrSecret = randomBytes(32);
 
     test(
       'inviter learns the joiner key; both share the handshake hash (SAS source)',
       () {
         final joiner = Handshake(
-          pattern: Pattern.ikPsk2,
+          pattern: Pattern.ikPsk1,
           initiator: true,
           s: alice,
           rs: bob.publicKey,
           psk: qrSecret,
         );
         final inviter = Handshake(
-          pattern: Pattern.ikPsk2,
+          pattern: Pattern.ikPsk1,
           initiator: false,
           s: bob,
           psk: qrSecret,
@@ -56,21 +56,21 @@ void main() {
 
     test('a joiner without the QR secret cannot complete pairing', () {
       final joiner = Handshake(
-        pattern: Pattern.ikPsk2,
+        pattern: Pattern.ikPsk1,
         initiator: true,
         s: mallory,
         rs: bob.publicKey,
         psk: randomBytes(32),
       );
       final inviter = Handshake(
-        pattern: Pattern.ikPsk2,
+        pattern: Pattern.ikPsk1,
         initiator: false,
         s: bob,
         psk: qrSecret,
       );
-      inviter.readMessage(joiner.writeMessage(const []));
+      // The inviter rejects message 1 and never answers (no oracle, review M-03).
       expect(
-        () => joiner.readMessage(inviter.writeMessage(const [])),
+        () => inviter.readMessage(joiner.writeMessage(const [])),
         throwsA(isA<NoiseFailure>()),
       );
     });
