@@ -81,7 +81,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 ### F0.2 — Spike: descubrimiento LAN y canal de control
 
 - **Objetivo:** validar ADR-0007 (descubrimiento privado y planos de transporte).
-- **Alcance:** prototipo desechable en `spikes/lan/` o rama `spike/f0.2-lan`; NSD nativo vía Pigeon; TCP+UDP; dos dispositivos.
+- **Alcance:** prototipo desechable en `spikes/lan/` (`RULES.md` §10); NSD nativo (canal de plataforma simple, sin Pigeon en un spike) comparado con baliza UDP broadcast; TCP+UDP; todos los dispositivos del laboratorio.
 - **Entregables:** ADR-0007 Accepted (o reemplazado) con mediciones; procedimiento de dos dispositivos detallado; permisos de red añadidos al manifest con sus filas en `docs/threat-model.md` §5.
 - **Dependencias:** F0.0; laboratorio de dispositivos emparejado con `adb` (`docs/testing.md` §7).
 - **Tareas:**

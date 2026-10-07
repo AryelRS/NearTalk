@@ -44,7 +44,7 @@
   con doble de prueba), ninguna fábrica para un solo producto, ninguna configuración para un valor que no cambia,
   ningún andamiaje "para después".
 - Las carpetas se crean con su primer archivo real.
-- Código de `spikes/` es desechable y NO DEBE importarse desde `lib/`.
+- Código de `spikes/` es desechable y NO DEBE importarse desde `lib/` (ciclo de vida en §10).
 
 ## 5. UI
 
@@ -120,7 +120,9 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
 - **Trunk-based:** `main` siempre verde (`tool/check.sh`). Ramas cortas desde `main`:
   `feat/<fase>-<tema>`, `fix/<tema>`, `docs/<tema>`, `chore/<tema>`, `spike/<fase>-<tema>`, `release/vX.Y.Z`.
   Ejemplo: `feat/f1.4-policy-engine`.
-- Las ramas `spike/*` no se fusionan salvo su documentación (ADR, mediciones).
+- **Spikes:** viven en `spikes/<nombre>/` en `main` mientras su ADR esté *Proposed*, para poder repetir las
+  mediciones en otras sesiones o máquinas; se eliminan en el commit que acepta el ADR, que cita el hash desde el que
+  pueden recuperarse. Son proyectos independientes, nunca importados desde `lib/` ni sujetos a `tool/check.sh`.
 - **Conventional Commits** en inglés: `<tipo>(<ámbito>): <resumen imperativo ≤ 72>`.
   Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
   Ámbitos: `policy`, `session`, `protocol`, `crypto`, `transport`, `audio`, `ui`, `theme`, `l10n`, `android`, `adr`, `deps`, `tooling`.
