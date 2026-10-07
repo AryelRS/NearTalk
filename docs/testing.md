@@ -116,6 +116,11 @@ vinculación con esa máquina. Notas:
 
 ### 7.3 Procedimiento base con varios dispositivos
 
+**Seguridad en pruebas de audio:** el altavoz del receptor no debe llegar al micrófono del emisor. Si llega, los dos
+dispositivos forman un bucle de realimentación acústica que pita muy fuerte (R-019): ocurrió en F0.3. Dispositivos en
+habitaciones distintas, o el receptor con auriculares a volumen bajo; volumen multimedia a la mitad como máximo; nunca
+ganancia digital añadida; tonos de prueba a −30 dBFS o menos. Ante un pitido, parar enseguida (`am force-stop`).
+
 1. Instalar build `profile` en todos; activar modo avión + Wi-Fi cuando la prueba sea "sin Internet".
 2. Emparejar, descubrir, PTT en ambas direcciones, DND, bloqueo, Zumbidos (F2), canal público (F2).
 3. Latencia: reproducir un clic junto al micrófono del emisor y grabar con un tercer dispositivo ambos sonidos;
