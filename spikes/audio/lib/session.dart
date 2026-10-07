@@ -32,11 +32,13 @@ class Config {
       complexity = _int(a, 'complexity', 5),
       sessions = _int(a, 'sessions', 1),
       media = _int(a, 'media', 0) == 1,
-      tone = _int(a, 'tone', 0) == 1;
+      tone = _int(a, 'tone', 0) == 1,
+      mute = _int(a, 'mute', 1) == 1,
+      adaptive = _int(a, 'adaptive', 1) == 1;
 
   final String role, peer;
   final int seconds, bitrate, loss, jb, complexity, sessions;
-  final bool fec, media, tone;
+  final bool fec, media, tone, mute, adaptive;
 
   Map<String, Object?> toJson() => {
     'role': role,
@@ -45,10 +47,12 @@ class Config {
     'fec': fec,
     'loss_pct': loss,
     'jitter_buffer_ms': jb * 20,
+    'jitter_buffer': adaptive ? 'adaptive' : 'fixed',
     'complexity': complexity,
     'sessions': sessions,
     'playback_usage': media ? 'media' : 'voice_communication',
     'source': tone ? 'tone_440hz' : 'microphone',
+    'muted': mute,
   };
 
   static int _int(Map<String, Object?> a, String k, int d) =>
@@ -221,7 +225,13 @@ Future<Map<String, Object?>> runReceiver(Config c) async {
 
   await sync(syncStart, 50);
   if (syncStart.length < 50) return fail('no pongs from ${c.peer}');
-  final err = n.rxStart(c.jb, c.fec ? 1 : 0, 0, c.media ? 1 : 0);
+  final err = n.rxStart(
+    c.jb,
+    c.fec ? 1 : 0,
+    c.mute ? 1 : 0,
+    c.media ? 1 : 0,
+    c.adaptive ? 1 : 0,
+  );
   if (err != 0) {
     n.rxStop();
     return fail('nt_rx_start $err');
@@ -275,6 +285,10 @@ Future<Map<String, Object?>> runReceiver(Config c) async {
     'too_far_ahead': st[6],
     'decode_ms_avg': st[8] == 0 ? 0 : st[7] / st[8] / 1e6,
     'playback_xruns': st[9],
+    'jb_trimmed': st[19],
+    'jb_inserted': st[20],
+    'jb_target_max_ms': st[21] * 20,
+    'jb_target_end_ms': st[22] * 20,
     'decoded_level': level(st[17], st[18]),
     'playback_stream': {
       'rate': st[10],
@@ -299,7 +313,14 @@ Future<Map<String, Object?>> runLoopback(Config c) async {
   final cpu0 = cpuTicks();
   final t0 = n.nowNs();
   for (var s = 0; s < c.sessions; s++) {
-    if (n.rxStart(c.jb, c.fec ? 1 : 0, 1, c.media ? 1 : 0) != 0 ||
+    if (n.rxStart(
+              c.jb,
+              c.fec ? 1 : 0,
+              1,
+              c.media ? 1 : 0,
+              c.adaptive ? 1 : 0,
+            ) !=
+            0 ||
         n.txStart(
               c.bitrate,
               c.fec ? 1 : 0,
@@ -379,6 +400,8 @@ Map<String, Object?> latencyBreakdown(Int64List t, int offset) {
   }
   return {
     'mouth_to_ear_ms': summarize(total),
+    // Once the adaptive buffer has trimmed any start-up backlog.
+    'mouth_to_ear_after_2s_ms': summarize(total.skip(100).toList()),
     'capture_to_arrival_ms': summarize(toArrival),
     'arrival_to_play_ms': summarize(toPlay),
   };

@@ -10,7 +10,7 @@ Prototipo **desechable** para cerrar [ADR-0008](../../docs/adr/0008-audio-codec-
 |---|---|
 | Codec | libopus 1.6.1 compilado desde el tarball oficial con CMake `FetchContent` y `URL_HASH SHA256` (sin binarios precompilados). 48 kHz mono, tramas de 20 ms, `OPUS_APPLICATION_VOIP`, FEC en banda |
 | E/S de audio | AAudio en C (`ntaudio.c`): captura con el preset `VOICE_COMMUNICATION` (AEC/NS de plataforma) y codificación en el callback; reproducción con decodificación, FEC y PLC en el callback |
-| Jitter buffer | Fijo, en C: arranca cuando hay `JB` tramas y luego reproduce cada 20 ms la siguiente (paquete, FEC del siguiente o PLC) |
+| Jitter buffer | En C: arranca con `JB` tramas y reproduce cada 20 ms la siguiente (paquete, FEC del siguiente o PLC). Adaptativo por defecto: un paquete tardío sube el objetivo e inserta una trama ocultada, el exceso se recorta y el objetivo baja tras 10 s estables (techo 200 ms); `ADAPTIVE=0` lo deja fijo |
 | Frontera Dart↔nativo | `dart:ffi` desde un isolate de trabajo: `nt_tx_pop` bloquea hasta la siguiente trama; `nt_rx_push` entrega los paquetes recibidos. El modo `bench` lo compara con un `BasicMessageChannel` desde un hilo Kotlin |
 | Red | UDP en claro al puerto 47000 (el spike mide audio, no seguridad); sincronización de relojes por ping (RTT mínimo) antes y después de cada sesión |
 | Latencia | Marcas de tiempo de AAudio: instante en que la primera muestra de cada trama entra por el micrófono y sale por el altavoz, en `CLOCK_MONOTONIC` de cada dispositivo, alineados con la sincronización. Se desglosa en captura→llegada y llegada→reproducción |
@@ -31,7 +31,8 @@ MEDIA=1 spikes/audio/run.sh latency              # reproducir como media en vez 
 ```
 
 Variables: `SECONDS_PER_RUN` (20), `BITRATE` (24000), `FEC` (1), `LOSS` (0, % descartado en el receptor), `JB` (3
-tramas de 20 ms), `COMPLEXITY` (5), `SESSIONS` (50), `MEDIA` (0), `TONE` (0). Los JSON quedan en `spikes/audio/results/`
+tramas de 20 ms), `COMPLEXITY` (5), `SESSIONS` (50), `MEDIA` (0), `TONE` (0), `ADAPTIVE` (1), `LISTEN` (0: el receptor reproduce en silencio; las
+marcas de tiempo siguen valiendo). Los JSON quedan en `spikes/audio/results/`
 (ignorado por git).
 
 La primera compilación descarga libopus (~1 MB) y la compila para cada ABI (~1 min).
@@ -45,6 +46,6 @@ bucle acústico pita muy fuerte (R-019). El tono de prueba (`TONE=1`) sale a −
 
 - La latencia se calcula con las marcas de tiempo que da cada HAL de audio; no se ha contrastado todavía con una
   medida acústica (`docs/testing.md` §7.3).
-- El jitter buffer es fijo: la latencia de cada sesión depende del momento en que arranca la reproducción y no se
-  corrige después.
+- Con `ADAPTIVE=0` la latencia de cada sesión depende del momento en que arranca la reproducción. El adaptativo no
+  recorta al bajar el objetivo e inserta o recorta tramas sin esperar a un silencio.
 - La CPU es la de todo el proceso en modo `profile`, incluida la UI de Flutter.

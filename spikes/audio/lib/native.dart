@@ -23,8 +23,8 @@ class Native {
       ),
       rxStart = lib
           .lookupFunction<
-            Int32 Function(Int32, Int32, Int32, Int32),
-            int Function(int, int, int, int)
+            Int32 Function(Int32, Int32, Int32, Int32, Int32),
+            int Function(int, int, int, int, int)
           >('nt_rx_start'),
       rxPush = lib
           .lookupFunction<
@@ -57,7 +57,14 @@ class Native {
   )
   txStart;
   final int Function(int timeoutMs) txPop;
-  final int Function(int targetFrames, int fec, int mute, int media) rxStart;
+  final int Function(
+    int targetFrames,
+    int fec,
+    int mute,
+    int media,
+    int adaptive,
+  )
+  rxStart;
   final void Function(int seq, int captureNs, int len) rxPush;
   final void Function(int lastSeq) rxEnd;
 
@@ -79,7 +86,7 @@ class Native {
   List<int> txStop() => List.of(_txStop().asTypedList(14));
 
   /// See `nt_rx_stop` in ntaudio.c for the meaning of each value.
-  List<int> rxStop() => List.of(_rxStop().asTypedList(19));
+  List<int> rxStop() => List.of(_rxStop().asTypedList(23));
 
   /// `[capture_ns, arrival_ns, play_ns]` triples of the last receive session.
   Int64List rxLatency(int count) =>

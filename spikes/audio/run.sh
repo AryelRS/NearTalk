@@ -9,6 +9,8 @@
 #   (JB = jitter buffer in 20 ms frames) COMPLEXITY=5 SESSIONS=50
 #   MEDIA=1 (play as media instead of voice communication)
 #   TONE=1 (send a quiet 440 Hz tone instead of the microphone)
+#   LISTEN=1 (make the receiver audible; muted by default, timestamps still valid)
+#   ADAPTIVE=0 (fixed jitter buffer of JB frames; adaptive from JB by default)
 # Safety: the receiver's speaker must not reach the sender's microphone
 # (separate rooms, or headphones at low volume): otherwise sender and receiver
 # form an acoustic feedback loop that howls loudly (docs/testing.md §7.3).
@@ -44,11 +46,15 @@ start() {
     --es role "$2" --es peer "${3:-none}" --es seconds "${4:-$seconds}" \
     --es bitrate "${BITRATE:-24000}" --es fec "${FEC:-1}" --es loss "${LOSS:-0}" \
     --es jb "${JB:-3}" --es complexity "${COMPLEXITY:-5}" \
-    --es sessions "${SESSIONS:-50}" --es media "${MEDIA:-0}" --es tone "${TONE:-0}" >/dev/null
+    --es sessions "${SESSIONS:-50}" --es media "${MEDIA:-0}" --es tone "${TONE:-0}" \
+    --es mute "$([[ ${LISTEN:-0} == 1 ]] && echo 0 || echo 1)" \
+    --es adaptive "${ADAPTIVE:-1}" >/dev/null
 }
 
+# First Wi-Fi IPv4: wlan0 as a client, wlan1/ap0/swlan0 as a hotspot host.
 wifi_ip() {
-  adb -s "$1" shell ip -4 -o addr show wlan0 | awk '{ print $4 }' | cut -d/ -f1
+  adb -s "$1" shell ip -4 -o addr show |
+    awk '$2 ~ /^(wlan|ap|swlan)/ { split($4, a, "/"); print a[1]; exit }'
 }
 
 # Joins the last complete 'NTAUDIO i/n chunk' sequence from logcat into one line.

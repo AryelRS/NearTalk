@@ -26,6 +26,7 @@
 #define TXQ 64 // capture queue, in packets
 #define JB 64  // jitter buffer slots
 #define MAX_SAMPLES 8192
+#define MAX_TARGET 10 // adaptive jitter buffer ceiling: 200 ms
 
 static int64_t now_ns(void) {
   struct timespec t;
@@ -266,6 +267,11 @@ static struct {
   pthread_mutex_t m;
   Slot jb[JB];
   int have_any, started, ended, fec, mute, target;
+  // Adaptive mode: a late packet raises the target and inserts one concealed
+  // frame; 100 ms above target + 1 drops the oldest frame; 10 s without
+  // changes lowers the target again, down to min_target.
+  int adaptive, min_target, over, insert;
+  int64_t last_change_ns, trimmed, inserted, target_max;
   uint32_t next, highest, end_seq;
   int16_t pcm[FRAME];
   int pcm_off, pcm_len;
@@ -293,6 +299,12 @@ void nt_rx_push(uint32_t seq, int64_t capture_ns, int32_t len) {
   int32_t ahead = (int32_t)(seq - rx.next);
   if (ahead < 0 && rx.started) {
     rx.late++; // its turn already passed (FEC or PLC played instead)
+    if (rx.adaptive && rx.target < MAX_TARGET) {
+      rx.target++;
+      rx.insert++;
+      rx.last_change_ns = now_ns();
+      if (rx.target > rx.target_max) rx.target_max = rx.target;
+    }
   } else if (ahead >= JB) {
     rx.too_far++;
   } else {
@@ -337,11 +349,35 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
     pthread_mutex_unlock(&rx.m);
     return 0;
   }
-  uint32_t seq = rx.next++;
+  int inserting = 0;
+  if (rx.adaptive) {
+    int64_t now = now_ns();
+    if (now - rx.last_change_ns > 10000000000LL && rx.target > rx.min_target) {
+      rx.target--;
+      rx.last_change_ns = now;
+    }
+    if (rx.insert > 0) {
+      rx.insert--;
+      rx.inserted++;
+      inserting = 1;
+    } else if ((int32_t)(rx.highest - rx.next) + 1 > rx.target + 1) {
+      if (++rx.over >= 5) {
+        rx.jb[rx.next % JB].present = 0;
+        rx.next++;
+        rx.trimmed++;
+        rx.over = 0;
+      }
+    } else {
+      rx.over = 0;
+    }
+  }
+  uint32_t seq = inserting ? rx.next : rx.next++;
   int beyond = (int32_t)(seq - rx.highest) > 0;
   Slot *cur = &rx.jb[seq % JB];
   Slot *nxt = &rx.jb[(seq + 1) % JB];
-  if (cur->present && cur->seq == seq) {
+  if (inserting) {
+    mode = 2; // stretch: conceal one frame without consuming `seq`
+  } else if (cur->present && cur->seq == seq) {
     copy = *cur;
     cur->present = 0;
     mode = 0;
@@ -369,7 +405,7 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
   rx.out_n += FRAME;
   if (mode == 0) rx.played++;
   if (mode == 1) rx.fec_frames++;
-  if (mode == 2) {
+  if (mode == 2 && !inserting) {
     rx.plc_frames++;
     if (beyond) rx.underruns++;
   }
@@ -411,7 +447,7 @@ static aaudio_data_callback_result_t on_play(AAudioStream *s, void *user,
 // media: 1 plays as AAUDIO_USAGE_MEDIA instead of VOICE_COMMUNICATION, to
 // measure what the voice route costs in latency.
 int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
-                    int32_t media) {
+                    int32_t media, int32_t adaptive) {
   int err;
   rx.dec = opus_decoder_create(RATE, 1, &err);
   if (err != OPUS_OK) return -1000 + err;
@@ -420,6 +456,11 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
   rx.fec = fec;
   rx.mute = mute;
   rx.target = target_frames < 1 ? 1 : target_frames;
+  rx.min_target = rx.target_max = rx.target;
+  rx.adaptive = adaptive;
+  rx.over = rx.insert = 0;
+  rx.last_change_ns = now_ns();
+  rx.trimmed = rx.inserted = 0;
   rx.pcm_off = rx.pcm_len = 0;
   rx.pos = 0;
   rx.received = rx.played = rx.fec_frames = rx.plc_frames = 0;
@@ -449,8 +490,9 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
 
 // [received, played, fec, plc, late, dup, too_far, decode_ns_total, decoded,
 //  xruns, sample_rate, frames_per_burst, buffer_frames, latency_triples,
-//  sharing_mode, underruns, performance_mode, out_peak, out_mean_square]
-static int64_t rx_stats[19];
+//  sharing_mode, underruns, performance_mode, out_peak, out_mean_square,
+//  trimmed, inserted, target_max, final_target]
+static int64_t rx_stats[23];
 const int64_t *nt_rx_stop(void) {
   memset(rx_stats, 0, sizeof rx_stats);
   if (rx.stream) {
@@ -481,6 +523,10 @@ const int64_t *nt_rx_stop(void) {
   rx_stats[15] = rx.underruns;
   rx_stats[17] = rx.out_peak;
   rx_stats[18] = rx.out_n ? rx.out_sq / rx.out_n : 0;
+  rx_stats[19] = rx.trimmed;
+  rx_stats[20] = rx.inserted;
+  rx_stats[21] = rx.target_max;
+  rx_stats[22] = rx.target;
   memset(rx.jb, 0, sizeof rx.jb);
   memset(rx.pcm, 0, sizeof rx.pcm);
   memset(rx.in, 0, sizeof rx.in);
