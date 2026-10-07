@@ -22,8 +22,12 @@
 | Pulsar PTT → feedback visual + háptico local | ≤ 50 ms | 100 ms |
 | Pulsar PTT → `Hablando` (par disponible en LAN) | ≤ 500 ms | 1 s |
 | Solicitud → audio audible con receptor en segundo plano | ≤ 1 s | 2 s |
-| Jitter buffer objetivo | 40–60 ms (adaptativo) | 120 ms |
-| Inteligibilidad con 10 % de pérdida | Comprensible (prueba subjetiva) | — |
+| Jitter buffer | Adaptativo desde 40 ms (en hotspot subió hasta 100–120 ms, ADR-0008) | 120 ms |
+| Inteligibilidad con 10 % de pérdida | Comprensible (prueba subjetiva; cumplida en F0.3) | — |
+
+Medido en F0.3 (ADR-0008) con la ruta de media (DP-014) y jitter buffer adaptativo: boca-oído p50 64–81 ms en
+router y 86–142 ms en hotspot. La ruta de voz de Android (`USAGE_VOICE_COMMUNICATION`) queda en 128–184 ms y varía
+entre sesiones.
 
 ## 3. UI: arranque y fluidez
 

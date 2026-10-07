@@ -14,7 +14,7 @@
 | F0.0 | Base del repositorio | — | 0.0.1 |
 | F0.1 | Cierre de decisiones de producto ✅ | F0.0 | — |
 | F0.2 | Spike: descubrimiento LAN y canal de control ✅ | F0.0 | — |
-| F0.3 | Spike: audio Opus en vivo y latencia | F0.2 | — |
+| F0.3 | Spike: audio Opus en vivo y latencia ✅ | F0.2 | — |
 | F0.4 | Spike: recepción en segundo plano | F0.3 | — |
 | F0.5 | Spike: criptografía y emparejamiento ✅ | F0.0 | — |
 | F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
@@ -112,10 +112,10 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] Medir latencia boca-oído p50/p95 y comparar los dos mecanismos de frontera (2026-10-07, ADR-0008).
   - [x] DP-014: reproducción como media en altavoz (aprobada el 2026-10-07).
   - [x] Repetición en hotspot: con jitter buffer adaptativo, p50 86–142 ms y ≤ 0,4 % de tardíos (2026-10-07).
-  - [ ] Pérdida simulada 10 %; FEC — medido (FEC recupera 46–92 % según el margen); falta la prueba de escucha.
+  - [x] Pérdida simulada 10 %; FEC: se entiende bien con y sin FEC; FEC recupera el 88–91 % de las tramas (2026-10-07).
   - [x] Foco de audio y rechazo durante llamada VoIP (Redmi, 2026-10-07, ADR-0009); falta en la HONOR.
   - [x] Inspección de archivos tras 50 sesiones (ningún archivo de audio, 2026-10-07).
-  - [ ] Validar OQ-012 (dos direcciones simultáneas / eco).
+  - OQ-012 (dos direcciones simultáneas / eco): trasladada a F0.6, con el riesgo de acoplamiento entre dispositivos (R-019).
 - **Criterios de aceptación:** los de ADR-0008.
 - **Pruebas:** procedimiento de latencia (`docs/testing.md` §7).
 - **Riesgos:** R-002.
