@@ -24,7 +24,7 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0005](0005-zero-audio-persistence.md) | Persistencia cero de audio y política de datos locales | Accepted | — |
 | [0006](0006-cryptography-and-identity.md) | Criptografía, identidad y emparejamiento (libsodium, Noise KK/IKpsk1) | Accepted (2026-10-07, con condiciones C1–C6) | — |
 | [0007](0007-lan-transport-discovery.md) | Transporte LAN y descubrimiento | Accepted | F0.2 |
-| [0008](0008-audio-codec-pipeline.md) | Codec y pipeline de audio | Proposed | F0.3 |
+| [0008](0008-audio-codec-pipeline.md) | Codec y pipeline de audio | Accepted | F0.3 |
 | [0009](0009-audio-focus-routing.md) | Foco de audio, rutas de salida y DND del sistema | Proposed | F0.3 / F2.2 |
 | [0010](0010-android-api-29-baseline.md) | Android 10 (API 29) como versión mínima | Accepted | — |
 | [0011](0011-qr-scanning-flutter-zxing.md) | Escaneo y generación de QR con `flutter_zxing` | Accepted | — |

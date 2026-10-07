@@ -1,8 +1,8 @@
 # ADR-0008: Codec y pipeline de audio
 
-- **Estado:** Proposed — spike medido en dos dispositivos, en router y hotspot (2026-10-07); DP-014 aprobada (ruta de
-  media); falta la prueba de escucha con pérdida
-- **Fecha:** 2026-10-06
+- **Estado:** Accepted (2026-10-07) — criterios de F0.3 cumplidos en dos dispositivos, en router y hotspot, con la
+  ruta de media (DP-014) y jitter buffer adaptativo; seguimientos en "Seguimiento"
+- **Fecha:** 2026-10-06 (propuesta) · 2026-10-07 (aceptación)
 - **Decisores:** arquitectura
 - **Relacionado:** spec §6, §7, FR-003, FR-013, NFR-001, NFR-003, R-002, ADR-0002, ADR-0005
 
@@ -28,10 +28,11 @@ elegida por medición.
 
 ## Criterios de salida de F0.3
 
-- Latencia boca-oído en LAN ≤ 150 ms p50 y ≤ 250 ms p95 (`docs/performance-budget.md` §2) entre dos dispositivos.
-- Voz inteligible con 10 % de pérdida simulada.
-- Ningún archivo creado durante 50 sesiones (inspección del directorio de datos).
-- CPU durante transmisión/recepción dentro de presupuesto.
+- ✅ Latencia boca-oído en LAN ≤ 150 ms p50 y ≤ 250 ms p95 (`docs/performance-budget.md` §2) entre dos dispositivos:
+  con la ruta de media y jitter buffer adaptativo, 64–81 ms en router y 86–142 ms en hotspot.
+- ✅ Voz inteligible con 10 % de pérdida simulada (prueba de escucha).
+- ✅ Ningún archivo creado durante 50 sesiones (inspección del directorio de datos).
+- ✅ CPU durante transmisión/recepción dentro de presupuesto (< 15 % de un núcleo con complejidad 3).
 
 ## Resultados del spike (2026-10-07)
 
@@ -115,17 +116,38 @@ pitido muy fuerte; la prueba se detuvo en el acto. Consecuencias: regla de segur
 receptor silenciado por defecto en el spike, R-019 (control automático de ganancia con limitador y detección del
 pitido en F1.7).
 
-**Recomendación (pendiente de la prueba de escucha):**
+**Prueba de escucha (2026-10-07, segura según §7.3):** HONOR junto al PC, que leía diez frases numeradas con voz
+sintética; Redmi en otro espacio, con volumen multimedia al máximo; solo HONOR → Redmi, 10 % de pérdida, jitter buffer
+adaptativo, ruta de media. Con FEC (122 de 138 tramas perdidas recuperadas, 20 ocultadas, p50 64 ms) y sin FEC (141
+ocultadas, p50 81 ms): **se entiende bien y no se aprecia diferencia** entre las dos. Con pérdidas aleatorias
+aisladas de 20 ms, la ocultación de Opus basta. Es una sola persona oyente y voz sintética: valida el criterio, no
+sustituye pruebas con usuarios. La voz llegó al micrófono a −39…−47 dBFS RMS: hace falta control automático de
+ganancia.
 
-- libopus 1.6.1 desde fuente vía NDK/CMake, 48 kHz mono, tramas de 20 ms, `VOIP`, 24 kbps, FEC en banda con
-  `PACKET_LOSS_PERC` según la pérdida observada, complejidad 3. DTX no se ha probado.
+## Spike
+
+`spikes/audio/` se eliminó al aceptar este ADR (`RULES.md` §10); se recupera con
+`git checkout 6e75893 -- spikes/audio` (su `README.md` explica los modos y las precauciones de seguridad).
+
+## Decisión
+
+- libopus 1.6.1 desde fuente vía NDK/CMake (tarball oficial con SHA-256 fijado), 48 kHz mono, tramas de 20 ms,
+  `OPUS_APPLICATION_VOIP`, 24 kbps, complejidad 3. FEC en banda activado con `PACKET_LOSS_PERC` según la pérdida
+  observada: no cambió la inteligibilidad con pérdidas aisladas, pero recupera el 88–91 % de las tramas y solo gasta
+  bits cuando se espera pérdida.
 - AAudio en C, sin Oboe: `minSdk` 29 cubre AAudio y los presets de captura.
 - Ruta caliente en un isolate con `dart:ffi` (descartado el canal de plataforma por frame).
-- Jitter buffer **adaptativo** nativo como el del spike (empieza en 40 ms, techo de 200 ms), con recortes e
-  inserciones en silencios.
+- Jitter buffer **adaptativo** nativo como el del spike: empieza en 40 ms (en el hotspot subió hasta 100–120 ms), con
+  techo de 120 ms (`docs/performance-budget.md` §2), y hace los recortes y las inserciones en silencios.
 - Control automático de ganancia con limitador en la reproducción y detección del pitido de realimentación (R-019).
 - Reproducción con `USAGE_MEDIA` en altavoz y cable (DP-014, aprobada el 2026-10-07).
 
-**Falta para aceptar:** prueba de escucha con 10 % de pérdida, en condiciones seguras (§7.3); contraste acústico de
-la latencia en un caso (`docs/testing.md` §7.3); OQ-012 (ambos sentidos a la vez y eco).
+## Seguimiento
+
+- **F1.7:** contraste acústico de la latencia en un caso (`docs/testing.md` §7.3), porque todas las cifras salen de
+  las marcas de tiempo del HAL; control automático de ganancia y detección del pitido (R-019); perfil de emergencia
+  (8–16 kbps, spec §7) y DTX, no probados.
+- **F0.6:** OQ-012 (ambos sentidos a la vez): la AEC de la captura cubre el eco del propio dispositivo, pero no el
+  acoplamiento entre dos dispositivos cercanos (R-019).
+- **F0.4:** el mismo pipeline dentro del servicio foreground y con la pantalla apagada.
 
