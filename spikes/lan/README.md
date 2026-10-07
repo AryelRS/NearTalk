@@ -19,6 +19,12 @@ Privacidad (OQ-004): el anuncio solo contiene un nombre aleatorio que cambia en 
 registros TXT ni identidad. La dirección IP y la MAC (aleatorizada por red en Android 10+) siguen siendo visibles
 para la LAN: es inherente a cualquier transporte local.
 
+## Notas de dispositivos
+
+- Si un dispositivo está en la pantalla de bloqueo, la app arranca igualmente y mide (comprobado en la HONOR).
+- MIUI rechaza `input keyevent` sin el permiso `INJECT_EVENTS`; `run.sh` lo trata como opcional.
+- Por USB conviene `adb shell svc power stayon usb` para que la pantalla no se apague durante la prueba.
+
 ## Ejecutar
 
 Requisitos: ≥ 2 dispositivos conectados por `adb` (`docs/testing.md` §7), desbloqueados y en la misma Wi-Fi.
@@ -40,7 +46,11 @@ desarrollo porque no devuelve broadcasts a sí mismo; se valida en la LAN real.
 
 1. **Red doméstica** (la de depuración inalámbrica): `run.sh` con todos los dispositivos.
 2. **Router sin Internet:** conectar dispositivos y máquina a un router sin salida; repetir.
-3. **Hotspot de uno de los teléfonos** (FR-011): los demás y la máquina conectados al hotspot; repetir.
+3. **Hotspot de uno de los teléfonos** (FR-011): los demás conectados al hotspot; repetir. Con los dispositivos por
+   USB, `adb` no se pierde al cambiar de red. Hay que activarlo **a mano**: MagicOS (HONOR) bloquea
+   `cmd wifi start-softap` y MIUI (Android 12) no lo ofrece. Un dispositivo **sin SIM** como punto de acceso sirve a la
+   vez como "red sin Internet" (experimento 2). Pasos: activar *Zona Wi-Fi portátil* en el anfitrión, conectar el
+   otro dispositivo desde sus ajustes de Wi-Fi, `ROUNDS=20 spikes/lan/run.sh`, y volver ambos a la red habitual.
 4. **Aislamiento de clientes** (R-005): en una red con aislamiento, anotar qué falla (descubrimiento, TCP, UDP) y
    qué ve la persona usuaria (la app avisa si no encuentra pares).
 5. **Tercer dispositivo no emparejado:** comprobar en su registro que solo ve nombres `nt-xxxxxxxx` que cambian al
