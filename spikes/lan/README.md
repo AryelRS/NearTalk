@@ -21,9 +21,10 @@ para la LAN: es inherente a cualquier transporte local.
 
 ## Notas de dispositivos
 
-- Si un dispositivo está en la pantalla de bloqueo, la app arranca igualmente y mide (comprobado en la HONOR).
-- MIUI rechaza `input keyevent` sin el permiso `INJECT_EVENTS`; `run.sh` lo trata como opcional.
-- Por USB conviene `adb shell svc power stayon usb` para que la pantalla no se apague durante la prueba.
+- La app enciende la pantalla al arrancar, se muestra sobre la pantalla de bloqueo y la mantiene encendida
+  (`FLAG_KEEP_SCREEN_ON`), así que las pruebas no necesitan a nadie delante del teléfono.
+- `adb shell svc power stayon` deja de aplicar mientras `dumpsys battery unplug` simula batería, y MIUI rechaza
+  `settings put system screen_off_timeout` (`WRITE_SETTINGS`) e `input keyevent` (`INJECT_EVENTS`) desde el shell.
 
 ## Ejecutar
 
@@ -32,6 +33,8 @@ Requisitos: ≥ 2 dispositivos conectados por `adb` (`docs/testing.md` §7), des
 ```bash
 spikes/lan/run.sh            # 20 rondas (≈ 4–5 min)
 ROUNDS=5 spikes/lan/run.sh   # prueba rápida
+MULTICAST_LOCK=false spikes/lan/run.sh   # NSD sin MulticastLock de la app
+BEACON=false spikes/lan/run.sh           # solo NSD, sin baliza broadcast
 ```
 
 El script compila en modo `profile`, instala, arranca en todos a la vez, espera los resúmenes (`NTSPIKE {...}` en
@@ -55,9 +58,12 @@ desarrollo porque no devuelve broadcasts a sí mismo; se valida en la LAN real.
    qué ve la persona usuaria (la app avisa si no encuentra pares).
 5. **Tercer dispositivo no emparejado:** comprobar en su registro que solo ve nombres `nt-xxxxxxxx` que cambian al
    reiniciar el spike en los demás.
-6. **Batería (1 h):** dejar el spike abierto 1 h con descubrimiento continuo; desconectar `adb` durante la medición;
-   `adb shell dumpsys batterystats --reset` antes y `adb shell dumpsys batterystats org.neartalk.spike.lan_spike`
-   después.
+6. **Batería (1 h):** compilar e instalar con `--dart-define=ROUNDS=1 --dart-define=MULTICAST_LOCK=false
+   --dart-define=BEACON=false` (lo que usará el producto: solo NSD); en cada dispositivo
+   `adb shell dumpsys batterystats --reset`, `adb shell dumpsys battery unplug` (simula batería sin desconectar
+   `adb`) y `am start`; tras 60 min, `adb shell dumpsys batterystats` y `adb shell dumpsys battery reset`. El coste
+   de la app es la línea `UID u0aNNN` de "Estimated power use (mAh)": son estimaciones del perfil de energía del
+   fabricante, no medidas (con USB conectado la descarga real es 0).
 7. **Android 16, protección de red local (R-017):**
    `adb shell am compat enable RESTRICT_LOCAL_NETWORK org.neartalk.spike.lan_spike`, repetir sin y con el permiso
    (botón "Nearby Wi-Fi permission"); revertir con `compat reset`.

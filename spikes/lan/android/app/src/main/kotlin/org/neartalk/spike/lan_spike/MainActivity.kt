@@ -9,8 +9,10 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -30,6 +32,18 @@ class MainActivity : FlutterActivity() {
     // Before API 34 NsdManager resolves one service at a time: queue them.
     private val resolveQueue = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Unattended runs: `am start` wakes the screen and shows the app over the
+        // lock screen, and the screen then stays on. adb's `svc power stayon`
+        // stops applying once `dumpsys battery unplug` simulates battery power,
+        // and MIUI refuses `settings put system screen_off_timeout` and input
+        // injection from the shell.
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

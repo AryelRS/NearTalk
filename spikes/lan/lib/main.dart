@@ -19,6 +19,9 @@ const _multicastLock = bool.fromEnvironment(
   'MULTICAST_LOCK',
   defaultValue: true,
 );
+// BEACON=false leaves only NsdManager running, to measure the energy cost of
+// the discovery that production will use (the 1 s broadcast was discarded).
+const _beaconEnabled = bool.fromEnvironment('BEACON', defaultValue: true);
 const _roundTimeout = Duration(seconds: 10);
 const _beaconPort = 45454;
 const _pings = 20;
@@ -103,9 +106,11 @@ class Bench {
       'port': _tcp.port,
     });
     final beacon = utf8.encode('NTSPIKE1 $instance ${_tcp.port}');
-    Timer.periodic(const Duration(seconds: 1), (_) {
-      _beacon.send(beacon, InternetAddress('255.255.255.255'), _beaconPort);
-    });
+    if (_beaconEnabled) {
+      Timer.periodic(const Duration(seconds: 1), (_) {
+        _beacon.send(beacon, InternetAddress('255.255.255.255'), _beaconPort);
+      });
+    }
 
     _log(
       '$instance on ${_device['manufacturer']} ${_device['model']} '
@@ -134,6 +139,7 @@ class Bench {
         'device': _device,
         'rounds': rounds,
         'multicast_lock': _multicastLock,
+        'beacon': _beaconEnabled,
         'discovery': discovery,
         'links': links,
       };
@@ -215,7 +221,9 @@ class Bench {
         final known = _peers.keys;
         if (known.isNotEmpty &&
             known.every(
-              (p) => _roundNsd.containsKey(p) && _roundBeacon.containsKey(p),
+              (p) =>
+                  _roundNsd.containsKey(p) &&
+                  (!_beaconEnabled || _roundBeacon.containsKey(p)),
             )) {
           break;
         }

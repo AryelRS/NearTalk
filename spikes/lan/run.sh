@@ -5,6 +5,7 @@
 #   spikes/lan/run.sh            # 20 discovery rounds
 #   ROUNDS=5 spikes/lan/run.sh   # quicker smoke run
 #   MULTICAST_LOCK=false spikes/lan/run.sh  # NSD without the app's MulticastLock
+#   BEACON=false spikes/lan/run.sh          # NSD only, no 1 s broadcast beacon
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -16,7 +17,7 @@ if ((${#devices[@]} < 2)); then
   exit 1
 fi
 
-flutter build apk --profile --dart-define=ROUNDS="$rounds" --dart-define=MULTICAST_LOCK="${MULTICAST_LOCK:-true}"
+flutter build apk --profile --dart-define=ROUNDS="$rounds" --dart-define=MULTICAST_LOCK="${MULTICAST_LOCK:-true}" --dart-define=BEACON="${BEACON:-true}"
 apk=build/app/outputs/flutter-apk/app-profile.apk
 out=results/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$out"
