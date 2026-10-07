@@ -1,7 +1,7 @@
 # ADR-0008: Codec y pipeline de audio
 
-- **Estado:** Proposed — spike medido en dos dispositivos (2026-10-07); DP-014 aprobada (ruta de media); faltan la
-  prueba de escucha con pérdida y el hotspot
+- **Estado:** Proposed — spike medido en dos dispositivos, en router y hotspot (2026-10-07); DP-014 aprobada (ruta de
+  media); falta la prueba de escucha con pérdida
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura
 - **Relacionado:** spec §6, §7, FR-003, FR-013, NFR-001, NFR-003, R-002, ADR-0002, ADR-0005
@@ -91,16 +91,41 @@ relación con el audio.
 silencios); MIUI no permite `pm grant` ni `install -g` (el spike pide el micrófono en pantalla) y Google Play
 Protect retiene una instalación por USB hasta que alguien la confirma.
 
-**Recomendación (pendiente de las pruebas que faltan y de DP-014):**
+**Hotspot de la HONOR sin Internet** (ruta de media, receptor silenciado; captura → llegada p50 23–33 ms, p99 53–132
+ms, máx. 212 ms):
+
+| Jitter buffer | HONOR recibe, p50 | Redmi recibe, p50 | Tardíos |
+|---|---|---|---|
+| Fijo 40 ms | 155 | 77 | 0,5 % / **4 %** |
+| Fijo 60 ms | 92 | **221** | 0 / 0,2 % |
+| Fijo 100 ms | 117 | **265** | 0 |
+| **Adaptativo** desde 40 ms (2 ejecuciones) | **86–95** | **124–142** | ≤ 0,4 % |
+
+El jitter buffer fijo arrastra toda la sesión el retraso con el que arranca: si los primeros paquetes llegan en ráfaga
+(ahorro de energía del Wi-Fi), llegada → altavoz se queda en 194–238 ms con un objetivo de 60–100 ms. El adaptativo del
+spike (un paquete tardío sube el objetivo una trama e inserta una trama ocultada; 100 ms por encima del objetivo + 1
+descarta la más antigua; 10 s sin cambios baja el objetivo; techo de 200 ms) cumple p50 ≤ 150 ms en el hotspot con
+≤ 0,4 % de tardíos. Mejoras para producto: recortar también al bajar el objetivo y hacer las inserciones y los recortes
+en silencios o con estiramiento temporal.
+
+**Prueba de escucha e incidente (2026-10-07):** con la ruta de media y el volumen multimedia a 5–6/15 no se oyó nada:
+los medidores mostraron voz a −31…−43 dBFS RMS (un tono de prueba a −18 dBFS sí se oyó). Al repetir con +12 dB de
+ganancia y el volumen al máximo, el altavoz del receptor llegó al micrófono del emisor y el bucle acústico produjo un
+pitido muy fuerte; la prueba se detuvo en el acto. Consecuencias: regla de seguridad en `docs/testing.md` §7.3,
+receptor silenciado por defecto en el spike, R-019 (control automático de ganancia con limitador y detección del
+pitido en F1.7).
+
+**Recomendación (pendiente de la prueba de escucha):**
 
 - libopus 1.6.1 desde fuente vía NDK/CMake, 48 kHz mono, tramas de 20 ms, `VOIP`, 24 kbps, FEC en banda con
   `PACKET_LOSS_PERC` según la pérdida observada, complejidad 3. DTX no se ha probado.
 - AAudio en C, sin Oboe: `minSdk` 29 cubre AAudio y los presets de captura.
 - Ruta caliente en un isolate con `dart:ffi` (descartado el canal de plataforma por frame).
-- Jitter buffer **adaptativo** nativo: empezar con 2 tramas y crecer con llegadas tardías; el hotspot (F0.2: p95 de
-  RTT 72–79 ms) necesitará más margen.
+- Jitter buffer **adaptativo** nativo como el del spike (empieza en 40 ms, techo de 200 ms), con recortes e
+  inserciones en silencios.
+- Control automático de ganancia con limitador en la reproducción y detección del pitido de realimentación (R-019).
 - Reproducción con `USAGE_MEDIA` en altavoz y cable (DP-014, aprobada el 2026-10-07).
 
-**Falta para aceptar:** prueba de escucha con 10 % de pérdida; repetición en el hotspot; contraste acústico de
+**Falta para aceptar:** prueba de escucha con 10 % de pérdida, en condiciones seguras (§7.3); contraste acústico de
 la latencia en un caso (`docs/testing.md` §7.3); OQ-012 (ambos sentidos a la vez y eco).
 

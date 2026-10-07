@@ -111,7 +111,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] Integrar libopus (NDK, desde fuente) — `spikes/audio/`. MediaCodec descartado sin medir: no expone el FEC en banda ni la ocultación por trama que necesita el jitter buffer.
   - [x] Medir latencia boca-oído p50/p95 y comparar los dos mecanismos de frontera (2026-10-07, ADR-0008).
   - [x] DP-014: reproducción como media en altavoz (aprobada el 2026-10-07).
-  - [ ] Repetición en hotspot.
+  - [x] Repetición en hotspot: con jitter buffer adaptativo, p50 86–142 ms y ≤ 0,4 % de tardíos (2026-10-07).
   - [ ] Pérdida simulada 10 %; FEC — medido (FEC recupera 46–92 % según el margen); falta la prueba de escucha.
   - [ ] Foco de audio y rechazo durante llamada.
   - [x] Inspección de archivos tras 50 sesiones (ningún archivo de audio, 2026-10-07).
