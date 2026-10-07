@@ -1,6 +1,6 @@
 # Runs the single validation entry point on every push to main and every PR.
 # Inactive until a GitHub remote exists (TD-003: pin actions by SHA then).
-name: CI
+name: NearTalk CI
 
 on:
   push:
@@ -20,6 +20,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: DCO sign-off (CONTRIBUTING.md §6)
+        if: github.event_name == 'pull_request'
+        run: |
+          unsigned=$(git log --format='%h %(trailers:key=Signed-off-by,valueonly,separator=%x2C)' \
+            "origin/${{ github.base_ref }}..HEAD" | awk 'NF < 2 { print $1 }')
+          if [ -n "$unsigned" ]; then
+            echo "Commits without Signed-off-by: $unsigned (use git commit -s)"
+            exit 1
+          fi
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
