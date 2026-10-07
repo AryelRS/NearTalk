@@ -12,7 +12,8 @@ del sistema sin intentar evadirlos (spec §12).
 
 ## Propuesta inicial
 
-- Recepción: `AudioAttributes` de comunicación de voz; foco transitorio (`AUDIOFOCUS_GAIN_TRANSIENT`, con
+- Recepción: `AudioAttributes` de comunicación de voz (o de media en altavoz, según DP-014: la ruta de voz no obtiene
+  baja latencia en los dispositivos medidos, ADR-0008); foco transitorio (`AUDIOFOCUS_GAIN_TRANSIENT`, con
   *ducking* permitido para otras apps) solo mientras dura la sesión; liberar al terminar.
 - Llamada telefónica activa o foco denegado → rechazar la sesión (el emisor ve `No disponible`).
 - DND del sistema activo → comportamiento equivalente a `DO_NOT_DISTURB` de NearTalk (OQ-011).
