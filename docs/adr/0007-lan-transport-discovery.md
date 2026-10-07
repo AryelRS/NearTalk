@@ -62,6 +62,17 @@ descubrimiento por dirección; 20 `PING` TCP y 250 paquetes UDP de 80 bytes cada
 | Redmi → HONOR | 34 / 39 / 1788 (20/20) | 0/20 | 3,1 / 13,7 | 0 % · 5,5 / 72 / 132 · 8,5 |
 | HONOR → Redmi | 22 / 29 / 147 (20/20) | 0/20 | 3,6 / 7,2 | 0 % · 6,5 / 79 / 145 · 9,5 |
 
+**Router doméstico con 3 dispositivos** (se suma un HUAWEI LMR-LX9, Android 12; todos anuncian y descubren a la vez):
+
+| Dirección | NSD p50 / p95 / máx | Baliza p50 / p95 / máx | TCP RTT p50 / p95 | UDP pérdida · RTT p50 / p95 / máx · jitter |
+|---|---|---|---|---|
+| Redmi → HUAWEI | 35 / 285 / 352 (20/20) | 686 / 970 / 2632 (20/20) | 9,9 / 18,3 | 0 % · 9,3 / 17,3 / 28,7 · 2,1 |
+| Redmi → HONOR | 51 / 301 / 372 (20/20) | 477 / 761 / 1524 (20/20) | 6,8 / 9,2 | 0 % · 8,6 / 11,5 / 25,2 · 1,4 |
+| HUAWEI → Redmi | 30 / 35 / 83 (20/20) | 702 / 719 / 1139 (20/20) | 8,0 / 11,5 | 0 % · 8,8 / 18,6 / 32,0 · 2,3 |
+| HUAWEI → HONOR | 47 / 56 / 91 (20/20) | 604 / 1139 / 1619 (20/20) | 6,7 / 8,9 | 0 % · 8,4 / 11,5 / 25,6 · 1,6 |
+| HONOR → HUAWEI | (resumen truncado por logcat) | — | 7,5 / 9,4 | 0 % · 8,2 / 10,8 / 11,7 · 1,1 |
+| HONOR → Redmi | (resumen truncado por logcat) | — | 8,8 / 11,6 | 0 % · 10,0 / 13,1 / 14,6 · 1,6 |
+
 Hallazgos:
 
 1. **NSD (mDNS) cumple el criterio** (< 3 s en el 95 % de 20 intentos) en router y en red sin Internet: 80/80
@@ -74,14 +85,30 @@ Hallazgos:
 4. **UDP sin pérdidas** (1000 paquetes). En router la cola es baja (p95 ≤ 8 ms); en hotspot la cola crece (p95
    72–79 ms, máx 145 ms, jitter ≈ 9 ms): el jitter buffer adaptativo (ADR-0008) debe absorber ≥ 80 ms en hotspot.
 5. ROMs: MagicOS bloquea `cmd wifi start-softap` y MIUI no lo ofrece (el hotspot se activa a mano); MIUI rechaza
-   eventos de teclado inyectados. Una app en la pantalla de bloqueo siguió midiendo.
+   eventos de teclado inyectados; HarmonyOS/EMUI (HUAWEI) pide confirmación en pantalla para cada `adb install`. Una
+   app en la pantalla de bloqueo siguió midiendo.
+6. **Registro fantasma (observado una vez, no reproducido):** tras cambiar de red con el servicio registrado y
+   reinstalar la app, la HONOR siguió viendo su propio nombre anterior apuntando a su IP (conexión rechazada). Un
+   `force-stop` simple no lo reproduce y el nombre no se anunció a otros dispositivos. Mitigación en producto:
+   desregistrar explícitamente al pasar a `OFFLINE` o cerrar, ignorar direcciones propias y tratar `ECONNREFUSED`
+   como par ausente.
+7. **Privacidad del anuncio (OQ-004):** cualquier dispositivo de la LAN solo ve `nt-<8 hex>` sin registros TXT; el
+   nombre cambia en cada arranque (la HONOR usó cinco nombres distintos en cinco arranques). Siguen visibles la IP
+   y la MAC (aleatorizada por red desde Android 10) mientras dura la sesión de red: riesgo residual inherente.
 
 **Decisión recomendada:** `NsdManager` nativo con nombre aleatorio sin TXT; TCP para control y UDP para media; el
 hotspot usa la misma implementación (FR-011 viable sin código específico).
 
-**Pendiente para aceptar:** batería de 1 h con descubrimiento continuo (la primera medición se invalidó al cambiar
-de red a mitad); red con aislamiento de clientes; tercer dispositivo para la prueba de privacidad; un dispositivo
-Android 16 para la protección de red local (R-017).
+**Aislamiento de clientes (R-005):** el laboratorio no tiene una red con aislamiento. Comportamiento esperado e
+inevitable: el punto de acceso descarta el tráfico entre clientes, así que no hay descubrimiento ni conexión. No se
+puede distinguir con certeza de "no hay pares", por lo que la app (F1.5) mostrará tras ~10 s sin pares en una red
+con salida a Internet: "Si hay otros teléfonos en esta red y no aparecen, puede que la red bloquee la comunicación
+entre dispositivos; prueba con una zona Wi-Fi portátil". Riesgo residual aceptado.
+
+**Android 16+ (R-017):** ningún dispositivo del laboratorio tiene Android 16; la prueba de `RESTRICT_LOCAL_NETWORK`
+se hace antes de subir `targetSdk` a 37 (requisito para ese cambio, no para este ADR).
+
+**Pendiente para aceptar:** batería de 1 h con descubrimiento continuo en los 3 dispositivos (en curso).
 
 ## Análisis de OQ-004 (presencia privada)
 
