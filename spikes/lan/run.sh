@@ -24,7 +24,8 @@ for d in "${devices[@]}"; do
   adb -s "$d" install -r "$apk" >/dev/null
   adb -s "$d" shell am force-stop "$app"
   adb -s "$d" logcat -c
-  adb -s "$d" shell input keyevent KEYCODE_WAKEUP
+  # Best effort: some ROMs (MIUI) forbid injected key events.
+  adb -s "$d" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 done
 for d in "${devices[@]}"; do
   adb -s "$d" shell am start -n "$app/.MainActivity" >/dev/null &
