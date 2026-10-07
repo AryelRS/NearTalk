@@ -59,5 +59,10 @@ Requisitos y flujo de trabajo en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licencia
 
-Pendiente de decisión final (DP-003). Dirección prevista: aplicación **GPL-3.0-or-later**; bibliotecas reutilizables
-**MPL-2.0**; protocolo como especificación pública versionada.
+NearTalk es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la
+**GNU General Public License, versión 3 o (a tu elección) cualquier versión posterior**
+(`SPDX-License-Identifier: GPL-3.0-or-later`). Texto completo en [`LICENSE`](LICENSE).
+
+Las bibliotecas reutilizables que se publiquen como módulos independientes usarán **MPL-2.0**, con su propio
+archivo de licencia dentro del módulo (ADR-0013). Las contribuciones se aceptan bajo el
+[Developer Certificate of Origin](CONTRIBUTING.md#6-licencia-y-dco) (DCO); no hay CLA.
