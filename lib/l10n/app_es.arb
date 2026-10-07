@@ -4,10 +4,6 @@
   "@appTitle": {
     "description": "Nombre de la aplicación."
   },
-  "bootstrapMessage": "Base técnica lista. Las funciones llegarán por fases.",
-  "@bootstrapMessage": {
-    "description": "Texto temporal de la pantalla inicial mientras no existan funciones (Fase 0)."
-  },
   "stateLoading": "Cargando",
   "@stateLoading": {
     "description": "Etiqueta accesible del indicador de carga."
@@ -40,5 +36,15 @@
   "permissionMicrophone": "micrófono",
   "permissionCamera": "cámara",
   "permissionNotifications": "notificaciones",
-  "permissionNearbyDevices": "dispositivos cercanos"
+  "permissionNearbyDevices": "dispositivos cercanos",
+  "onboardingTitle": "Bienvenido a NearTalk",
+  "onboardingLiveTitle": "Voz en vivo, sin grabaciones",
+  "onboardingLiveBody": "Mantén pulsado para hablar. Si nadie escucha en ese momento, el audio se pierde: no hay notas de voz ni historial.",
+  "onboardingControlTitle": "Tú decides quién suena",
+  "onboardingControlBody": "Autorizas a cada contacto y puedes activar No molestar o desconectarte con un toque. Nadie puede saltarse tu elección.",
+  "onboardingLocalTitle": "Sin servidores ni cuentas",
+  "onboardingLocalBody": "Funciona en tu red local, incluso sin Internet. La voz viaja cifrada de extremo a extremo.",
+  "onboardingContinue": "Continuar",
+  "homeNoContactsTitle": "Aún no tienes contactos",
+  "homeNoContactsMessage": "Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR."
 }

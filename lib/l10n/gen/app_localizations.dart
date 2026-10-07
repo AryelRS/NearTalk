@@ -100,12 +100,6 @@ abstract class AppLocalizations {
   /// **'NearTalk'**
   String get appTitle;
 
-  /// Texto temporal de la pantalla inicial mientras no existan funciones (Fase 0).
-  ///
-  /// In es, this message translates to:
-  /// **'Base técnica lista. Las funciones llegarán por fases.'**
-  String get bootstrapMessage;
-
   /// Etiqueta accesible del indicador de carga.
   ///
   /// In es, this message translates to:
@@ -213,6 +207,66 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'dispositivos cercanos'**
   String get permissionNearbyDevices;
+
+  /// No description provided for @onboardingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Bienvenido a NearTalk'**
+  String get onboardingTitle;
+
+  /// No description provided for @onboardingLiveTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Voz en vivo, sin grabaciones'**
+  String get onboardingLiveTitle;
+
+  /// No description provided for @onboardingLiveBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantén pulsado para hablar. Si nadie escucha en ese momento, el audio se pierde: no hay notas de voz ni historial.'**
+  String get onboardingLiveBody;
+
+  /// No description provided for @onboardingControlTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tú decides quién suena'**
+  String get onboardingControlTitle;
+
+  /// No description provided for @onboardingControlBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Autorizas a cada contacto y puedes activar No molestar o desconectarte con un toque. Nadie puede saltarse tu elección.'**
+  String get onboardingControlBody;
+
+  /// No description provided for @onboardingLocalTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin servidores ni cuentas'**
+  String get onboardingLocalTitle;
+
+  /// No description provided for @onboardingLocalBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Funciona en tu red local, incluso sin Internet. La voz viaja cifrada de extremo a extremo.'**
+  String get onboardingLocalBody;
+
+  /// No description provided for @onboardingContinue.
+  ///
+  /// In es, this message translates to:
+  /// **'Continuar'**
+  String get onboardingContinue;
+
+  /// No description provided for @homeNoContactsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes contactos'**
+  String get homeNoContactsTitle;
+
+  /// No description provided for @homeNoContactsMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR.'**
+  String get homeNoContactsMessage;
 }
 
 class _AppLocalizationsDelegate

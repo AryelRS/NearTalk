@@ -12,10 +12,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appTitle => 'NearTalk';
 
   @override
-  String get bootstrapMessage =>
-      'Base técnica lista. Las funciones llegarán por fases.';
-
-  @override
   String get stateLoading => 'Cargando';
 
   @override
@@ -75,4 +71,38 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get permissionNearbyDevices => 'dispositivos cercanos';
+
+  @override
+  String get onboardingTitle => 'Bienvenido a NearTalk';
+
+  @override
+  String get onboardingLiveTitle => 'Voz en vivo, sin grabaciones';
+
+  @override
+  String get onboardingLiveBody =>
+      'Mantén pulsado para hablar. Si nadie escucha en ese momento, el audio se pierde: no hay notas de voz ni historial.';
+
+  @override
+  String get onboardingControlTitle => 'Tú decides quién suena';
+
+  @override
+  String get onboardingControlBody =>
+      'Autorizas a cada contacto y puedes activar No molestar o desconectarte con un toque. Nadie puede saltarse tu elección.';
+
+  @override
+  String get onboardingLocalTitle => 'Sin servidores ni cuentas';
+
+  @override
+  String get onboardingLocalBody =>
+      'Funciona en tu red local, incluso sin Internet. La voz viaja cifrada de extremo a extremo.';
+
+  @override
+  String get onboardingContinue => 'Continuar';
+
+  @override
+  String get homeNoContactsTitle => 'Aún no tienes contactos';
+
+  @override
+  String get homeNoContactsMessage =>
+      'Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR.';
 }

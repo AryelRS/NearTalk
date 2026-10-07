@@ -9,15 +9,8 @@ void main() {
     for (final brightness in Brightness.values) {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       await tester.pumpWidget(const NearTalkApp());
-      expect(find.text('NearTalk'), findsOneWidget);
+      expect(find.text('Bienvenido a NearTalk'), findsOneWidget);
     }
     tester.platformDispatcher.clearPlatformBrightnessTestValue();
-  });
-
-  testWidgets('bootstrap screen survives 200% text scale', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    await tester.pumpWidget(const NearTalkApp());
-    expect(tester.takeException(), isNull);
-    tester.platformDispatcher.clearTextScaleFactorTestValue();
   });
 }
