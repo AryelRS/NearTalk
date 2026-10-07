@@ -182,7 +182,7 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | AS-011 | Hasta que exista relay/rendezvous (F3), la ruta de datos móviles del modo público no existe; la UI muestra "sin ruta remota disponible" (spec §17 lo exige). | INC-006 | F2.7 |
 | AS-012 | En v0.1 solo se emite con la app en primer plano (sin botón de auricular/hardware ni emisión desde pantalla bloqueada). | No especificado | F2 |
 | AS-013 | Los valores del presupuesto de rendimiento son iniciales y se calibran tras F0.3/F0.4 en el dispositivo de referencia. | NFR-D02 | F0.4 |
-| AS-014 | Dispositivo de referencia: el de menores prestaciones del laboratorio (3 teléfonos + 1 tablet, Android 10+, depuración inalámbrica; `docs/testing.md` §7). Modelo concreto a registrar al conectarlos. | NFR-D02 | F0.2 |
+| AS-014 | Dispositivo de referencia: el de menores prestaciones del laboratorio. Provisional (2026-10-07): HONOR ELN-W09 (Snapdragon 680, 3,7 GB, Android 13); se reevalúa al registrar los teléfonos restantes (`docs/testing.md` §7.1). | NFR-D02 | F0.3 |
 | AS-015 | Código, identificadores, comentarios de código y mensajes de commit en inglés; documentación del proyecto en español (es-MX). **Confirmado por el propietario (2026-10-06).** | Propietario | — |
 | AS-016 | Escala esperada: decenas de contactos por usuario; listas sin paginación remota. | No especificado | F2 |
 

@@ -63,10 +63,13 @@ mitigado). Las funciones que dependen de Android real (red, audio, servicio fore
 
 | Rol | Modelo | Android (API) | RAM | Notas |
 |---|---|---|---|---|
-| Referencia (menores prestaciones, AS-014) | por registrar | | | Presupuesto de rendimiento |
+| Tablet · referencia provisional (menores prestaciones hasta ahora, AS-014) | HONOR ELN-W09 (Snapdragon 680, arm64, 1200×2000, sin SIM) | 13 (33) | 3,7 GB | MagicOS/Honor: `cmd wifi start-softap` bloqueado por el sistema |
+| Teléfono 1 | Xiaomi Redmi Note 9S (Snapdragon 720G, arm64, 1080×2400, sin SIM) | 12 (31) | 5,4 GB | MIUI: prohíbe eventos de teclado inyectados; ahorro de batería agresivo (R-004) |
 | Teléfono 2 | por registrar | | | |
-| Teléfono 3 | por registrar | | | Fabricante distinto si es posible (ahorro de batería, R-004) |
-| Tablet | por registrar | | | Layouts medio/expandido (`design.md` §10) |
+| Teléfono 3 | por registrar | | | Idealmente Android 16+ para probar R-017 |
+
+Registrados el 2026-10-07 (conectados por USB). Ninguno tiene Android 16, así que el experimento de protección de
+red local (R-017) espera a un tercer dispositivo.
 
 Se registran al conectarlos por primera vez con:
 `adb -s <serial> shell getprop ro.product.model` / `ro.build.version.release` / `ro.build.version.sdk`.
