@@ -206,8 +206,12 @@ autenticado mutuo; mensajes de control y audio van autenticados (ADR-0006).
 **Autorización = política del receptor**, una función pura en `core/policy`:
 
 ```text
-decide(evento, contacto, estadoRecepción, políticaContacto, cuotas, estadoSistema) → Aceptar | Rechazar(motivoInterno)
+decideVoice(políticaContacto?, estadoRecepción, condicionesDispositivo)
+  → AcceptVoice | AskReceiver | NotifyOnly | RejectVoice(motivoInterno)        (lib/core/policy/policy.dart)
 ```
+
+`AskReceiver` pide confirmación en la app antes de reproducir (OQ-001); `NotifyOnly` publica una notificación en vivo
+sin audio (ADR-0014). Las cuotas de Zumbido (F2.3) y el modo público (F2.6) añadirán sus propias decisiones.
 
 Orden de evaluación (el primero que rechaza gana):
 
@@ -217,7 +221,8 @@ Orden de evaluación (el primero que rechaza gana):
 4. DND del sistema o llamada en curso → rechazar o silenciar (OQ-011, spec §6).
 5. `FAVORITES_ONLY` y contacto no favorito → rechazar.
 6. Permiso específico del evento (`live_voice`, `buzz`) → aplicar.
-7. Pantalla bloqueada → aplicar `locked_screen_output` (por defecto `notify_only`: notificar sin reproducir, ADR-0014).
+7. Pantalla bloqueada → aplicar `locked_screen_output` (por defecto `notify_only`: notificar sin reproducir, ADR-0014);
+   con `speaker`, `allow` reproduce y `ask_or_block` se convierte en notificación (no se puede preguntar en la pantalla de bloqueo).
 8. Cuotas (Zumbido, duración) → descartar excedentes.
 
 Al emisor solo se le comunica `No disponible` genérico (OQ-003); el motivo interno queda en el receptor.

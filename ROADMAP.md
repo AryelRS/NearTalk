@@ -21,7 +21,7 @@
 | F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
 | F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
 | F1.3 | Emparejamiento QR mutuo | F1.2, F0.6 | — |
-| F1.4 | Motor de política, estados de recepción, bloqueo | F1.1 | — |
+| F1.4 | Motor de política, estados de recepción, bloqueo 🟡 | F1.1 | — |
 | F1.5 | Descubrimiento LAN de pares emparejados | F1.3, F0.6 | — |
 | F1.6 | Canal seguro y sesión PTT (plano de control) | F1.4, F1.5 | — |
 | F1.7 | Audio y PTT 1:1 de extremo a extremo | F1.6 | — |
@@ -214,7 +214,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 - **Riesgos:** R-010.
 - **Documentación requerida:** `docs/threat-model.md` (T-07, T-11), permiso `CAMERA`.
 
-### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007)
+### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007) 🟡
 
 - **Alcance:** `PolicyEngine.decide` (`architecture.md` §10), `ReceiveState` (`AVAILABLE`/`DND`/`OFFLINE`), `ReceiveStateSelector`, lista de contactos, bloquear/revocar; resolver OQ-001, OQ-003.
 - **Dependencias:** F1.1 (puede avanzar en paralelo con F1.2/F1.3 usando contactos de prueba).
@@ -222,6 +222,10 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 - **Pruebas:** pruebas obligatorias de `docs/testing.md` §3 (DND, bloqueo).
 - **Riesgos:** R-008.
 - **Documentación requerida:** `docs/requirements.md` (OQ resueltas).
+- **Progreso:**
+  - [x] `decideVoice` puro (`lib/core/policy/policy.dart`) con `ContactPolicy` por defecto de la spec; 1152 combinaciones probadas y 4 mutantes detectados (2026-10-07).
+  - [ ] Estado de recepción persistido y `ReceiveStateSelector` (requiere almacenamiento de F1.2; no se muestra "Disponible" mientras nada pueda recibir).
+  - [ ] Lista de contactos, bloquear/revocar y eliminar (OQ-013), con contactos de F1.3.
 
 ### F1.5 — Descubrimiento LAN de pares emparejados (FR-002)
 

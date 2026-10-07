@@ -31,6 +31,7 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 - Pantalla de bienvenida que explica el modelo de privacidad y pantalla principal vacía (F1.1).
 - Sistema de estados de UI (`UiState`, `StateView`) accesible y con movimiento reducido; registro sanitizado de errores.
+- Motor de política del receptor para voz en vivo (`decideVoice`), con pruebas exhaustivas de bloqueo y No molestar.
 
 ### Changed
 
