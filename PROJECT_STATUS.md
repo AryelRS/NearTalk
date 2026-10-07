@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-07 |
-| Fase activa | **F0.2 / F0.5** (implementadas; faltan mediciones en dispositivos y revisión de seguridad) · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.3** (spike de audio, siguiente en la ruta crítica) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · spikes: `spikes/lan` 3/3, `spikes/crypto` 13/13 |
-| Siguiente tarea recomendada | 1) Vincular los dispositivos con esta máquina (`adb pair`, `docs/testing.md` §7.2), registrar modelos y ejecutar `spikes/lan/run.sh` → resultados en ADR-0007. 2) Revisión `security-reviewer` de `spikes/crypto` + medición en el dispositivo de referencia → aceptar ADR-0006 y desbloquear F1.2. 3) Revisión visual de F1.1 en teléfono pequeño, tablet y TalkBack. 4) F0.3 (audio) tras F0.2. |
-| Bloqueos | Los dispositivos se anuncian por mDNS pero `adb connect` falla: falta `adb pair` con esta máquina (acción de la persona usuaria). |
+| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · sin spikes en `main` (recuperables desde `e75395f`) |
+| Siguiente tarea recomendada | 1) F0.3: spike de audio Opus entre dos dispositivos (Redmi y HONOR conectados por USB) → ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos (teléfono pequeño, tablet, TalkBack). |
+| Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
 
@@ -20,20 +20,19 @@
 |---|---|
 | F0.0 Base del repositorio | ✅ Completada (2026-10-06) |
 | F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
-| F0.2 Spike LAN | 🟡 Spike listo y verificado en host; faltan ejecuciones en el laboratorio |
-| F0.3 Spike audio | ⬜ Pendiente (necesita dispositivos) |
+| F0.2 Spike LAN | ✅ Completada (2026-10-07): ADR-0007 Accepted con mediciones en 3 dispositivos |
+| F0.3 Spike audio | ⬜ Pendiente; desbloqueada |
 | F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
-| F0.5 Spike cripto | 🟡 Evaluación y prototipo verificados en host (5/5 vectores Noise); faltan medición en dispositivo y revisión de seguridad |
+| F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
-| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2/F1.3 esperan ADR-0006 |
+| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001…0005, ADR-0010…0015 (Accepted); actualizaciones aprobadas de ADR-0002 (DP-008) y ADR-0006
-  (DP-006); DP-001…DP-013 aprobadas por el propietario (2026-10-06).
-- **Pendientes:** ADR-0006 (cripto; recomendación lista), ADR-0007 (LAN; spike listo), ADR-0008/0009 (audio, F0.3);
-  OQ-001…OQ-013 salvo OQ-007 (resuelta). Detalle en `docs/requirements.md`.
+- **Tomadas:** ADR-0001…0007, ADR-0010…0015 (Accepted); DP-001…DP-013 aprobadas por el propietario (2026-10-06).
+- **Pendientes:** ADR-0008/0009 (audio, F0.3); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
+  verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
 
@@ -51,9 +50,9 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium` con espacios
 
 ## Riesgos activos principales
 
-R-001 (recepción en segundo plano), R-002 (latencia Dart↔nativo), R-003 (servicios foreground Android 14+),
-R-017 (`ACCESS_LOCAL_NETWORK` en Android 17), R-006 (protocolo propio sobre primitivas; mitigado con vectores
-oficiales, pendiente revisión). Registro completo en `docs/requirements.md` §8.
+R-001 (recepción en segundo plano), R-004 (ahorro de batería de fabricantes; visto en F0.2), R-002 (latencia
+Dart↔nativo), R-003 (servicios foreground Android 14+), R-017 (`ACCESS_LOCAL_NETWORK` en Android 17), R-006
+(protocolo propio sobre primitivas; mitigado con vectores oficiales y revisión interna, pendiente revisión externa). Registro completo en `docs/requirements.md` §8.
 
 ## Cambios recientes
 
@@ -62,6 +61,39 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-07 — F0.2 y F0.5 en dispositivos reales; cierre de ambas fases
+
+- **Objetivo:** ejecutar los spikes en el laboratorio y aceptar ADR-0006 y ADR-0007.
+- **Trabajo completado:**
+  - F0.5: runner en dispositivo; 6/6 vectores Noise en ARM64 (Redmi, HONOR), handshake KK ~1,9 ms. Emparejamiento con
+    IKpsk1 (el invitador comprueba el secreto del QR); tope de nonce de la ventana anti-replay corregido. Revisión de
+    seguridad sin hallazgos altos (`docs/reviews/2026-10-07-seguridad-adr-0006.md`) → ADR-0006 Accepted con C1–C6;
+    amenazas T-19…T-21.
+  - F0.2: router doméstico con 2 y 3 dispositivos, hotspot sin Internet, privacidad con un tercer dispositivo,
+    aislamiento de clientes (riesgo residual), NSD sin `MulticastLock` de la app y batería de 1 h solo con NSD →
+    ADR-0007 Accepted. Regla nueva: sin tráfico periódico propio en `AVAILABLE`.
+  - Spikes eliminados según `RULES.md` §10 (recuperables desde `e75395f`). Los resultados crudos quedan fuera del
+    repositorio, en `~/.cache/neartalk-lab/lan-results/` de esta máquina, porque incluyen datos de los teléfonos.
+  - Laboratorio: tercer dispositivo (HUAWEI LMR-LX9) y particularidades para pruebas desatendidas en
+    `docs/testing.md` §7.1.
+- **Archivos modificados:** `docs/adr/{0006,0007,README}.md`, `docs/reviews/2026-10-07-seguridad-adr-0006.md`,
+  `docs/{threat-model,requirements,testing,performance-budget}.md`, `ROADMAP.md`, `CHANGELOG.md`,
+  `PROJECT_STATUS.md`, `spikes/**` (eliminados).
+- **Decisiones tomadas:** IKpsk1 para emparejar y KK para sesiones (ADR-0006); `NsdManager` sin TXT, TCP + UDP, sin
+  baliza ni tráfico periódico, sin `MulticastLock` de la app en API ≥ 33 (ADR-0007). Los permisos de red pasan del
+  manifest de F0.2 a F1.5, cuando el producto abra sockets (mínimo privilegio).
+- **Problemas encontrados:** logcat truncaba los resúmenes largos (se trocean); HarmonyOS pide confirmar cada
+  `adb install`; una medición nocturna interrumpida dejó la batería simulada 8 h (sus datos se aprovecharon); la
+  primera prueba de 1 h no mantuvo la pantalla encendida porque `svc power stayon` no aplica con
+  `dumpsys battery unplug`, y se repitió; MIUI no deja restablecer "Mantener pantalla activa" por `adb`.
+- **Deuda técnica introducida:** ninguna. Seguimientos en ADR-0007 ("Seguimiento"): pantalla apagada y
+  `MulticastLock` en API 29–32 (F0.4), Android 16 antes de `targetSdk` 37.
+- **Pruebas ejecutadas:** spikes en dispositivos (cifras en ADR-0006 y ADR-0007); `tool/check.sh`;
+  `flutter build apk --debug`; enlaces relativos de la documentación.
+- **Estado de las pruebas:** ✅ producto 49/49, análisis 0 issues, guardrails OK; ✅ APK debug.
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-07 — F1.1 (shell) y núcleo de F1.4 (política)
 
