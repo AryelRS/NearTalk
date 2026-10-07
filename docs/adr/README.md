@@ -29,3 +29,4 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0010](0010-android-api-29-baseline.md) | Android 10 (API 29) como versión mínima | Accepted | — |
 | [0011](0011-qr-scanning-flutter-zxing.md) | Escaneo y generación de QR con `flutter_zxing` | Accepted | — |
 | [0012](0012-distribution-and-release-signing.md) | Distribución multicanal, identidad de la app y firma de releases | Accepted | — |
+| [0013](0013-licensing-and-dco.md) | Licencias GPL-3.0-or-later / MPL-2.0 y contribuciones con DCO | Accepted | — |
