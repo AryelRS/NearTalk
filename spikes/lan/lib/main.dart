@@ -59,6 +59,7 @@ class Bench {
   Map<String, Object?> _device = {};
 
   final Map<String, Peer> _peers = {};
+  final Set<String> _seenNames = {};
   Stopwatch? _round;
   final Map<String, int> _roundNsd = {};
   final Map<String, int> _roundBeacon = {};
@@ -129,8 +130,18 @@ class Bench {
         'discovery': discovery,
         'links': links,
       };
-      // Single machine-readable line collected by run.sh.
-      debugPrint('NTSPIKE ${jsonEncode(summary)}');
+      // Machine-readable summary collected by run.sh. Logcat splits long
+      // lines, so it is printed in numbered chunks.
+      final json = jsonEncode(summary);
+      const size = 700;
+      final parts = (json.length / size).ceil();
+      for (var i = 0; i < parts; i++) {
+        final chunk = json.substring(
+          i * size,
+          min((i + 1) * size, json.length),
+        );
+        debugPrint('NTSPIKE ${i + 1}/$parts $chunk');
+      }
       _log('Done. Summary written to logcat (NTSPIKE).');
       return summary;
     } finally {
@@ -147,6 +158,9 @@ class Bench {
         final name = e['name']! as String;
         final host = e['host'] as String?;
         if (host == null) return;
+        if (_seenNames.add(name)) {
+          _log('peer seen: $name at $host:${e['port']} txt=${e['txt']}');
+        }
         final address = InternetAddress(host);
         // Prefer IPv4: link-local IPv6 from NSD has no usable scope id here.
         if (address.type == InternetAddressType.IPv4 ||
@@ -157,6 +171,8 @@ class Bench {
         if (round != null) {
           _roundNsd.putIfAbsent(name, () => round.elapsedMilliseconds);
         }
+      case 'lost':
+        _log('peer lost: ${e['name']}');
       case 'error':
         _log('NSD error ${e['where']} code ${e['code']}');
     }

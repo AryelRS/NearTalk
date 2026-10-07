@@ -32,6 +32,23 @@ for d in "${devices[@]}"; do
 done
 wait
 
+# Joins the last complete 'NTSPIKE i/n chunk' sequence from logcat into one JSON line.
+reassemble='
+import re, sys
+parts, best = {}, ""
+for line in sys.stdin:
+    m = re.search(r"NTSPIKE (\d+)/(\d+) (.*)$", line)
+    if not m:
+        continue
+    i, n = int(m[1]), int(m[2])
+    if i == 1:
+        parts = {}
+    parts[i] = m[3]
+    if len(parts) == n and all(k in parts for k in range(1, n + 1)):
+        best = "".join(parts[k] for k in range(1, n + 1))
+print(best) if best else None
+'
+
 # Worst case: 5 s start delay + rounds × (10 s timeout + 0.3 s) + ~10 s per link.
 deadline=$((SECONDS + 15 + rounds * 11 + ${#devices[@]} * 15))
 pending=("${devices[@]}")
@@ -40,7 +57,7 @@ while ((${#pending[@]})) && ((SECONDS < deadline)); do
   still=()
   for d in "${pending[@]}"; do
     file="$out/${d//[:.]/_}.json"
-    adb -s "$d" logcat -d -s flutter | sed -n 's/.*NTSPIKE //p' | tail -n 1 >"$file"
+    adb -s "$d" logcat -d -s flutter | python3 -I -c "$reassemble" >"$file"
     [[ -s $file ]] || still+=("$d")
   done
   pending=("${still[@]}")

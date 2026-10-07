@@ -177,6 +177,8 @@ class MainActivity : FlutterActivity() {
                             "name" to info.serviceName,
                             "host" to info.host?.hostAddress,
                             "port" to info.port,
+                            // Privacy check (OQ-004): which TXT keys does the announcement carry?
+                            "txt" to info.attributes.keys.toList(),
                         ),
                     )
                     main.post { resolving = false; resolveNext() }
