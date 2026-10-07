@@ -16,6 +16,7 @@
 - [ ] Rendimiento: dentro de `docs/performance-budget.md` (si toca rutas críticas)
 - [ ] Seguridad: revisión `security-reviewer` (si toca crypto/protocol/policy/manifest/permisos/dependencias)
 - [ ] Dependencias nuevas evaluadas según `RULES.md` §6 (o ninguna)
+- [ ] Commits en Conventional Commits (inglés) y firmados con DCO (`Signed-off-by`, `git commit -s`)
 - [ ] Documentación: `CHANGELOG.md`, `PROJECT_STATUS.md`, ADR/registros si aplica
 
 ## Capturas (si hay UI)

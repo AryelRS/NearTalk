@@ -128,7 +128,7 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
 - Commits pequeños y coherentes; cada commit compila y pasa `tool/check.sh guardrails`. Un commit = un objetivo:
   no mezclar cambios no relacionados; solo se registra un conjunto lógico y funcional terminado.
 - El agente `commit-manager` (`.claude/agents/commit-manager.md`) gestiona los commits y aplica estas reglas.
-- Si DP-003 adopta DCO: `git commit -s`.
+- **DCO obligatorio:** todo commit lleva `Signed-off-by: Nombre <correo>` (`git commit -s`; `CONTRIBUTING.md` §6). Sin CLA.
 
 ## 11. Pull Requests
 

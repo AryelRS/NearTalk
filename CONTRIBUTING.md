@@ -22,8 +22,8 @@ flutter run              # dispositivo o emulador
 4. Implementa con tests. Mantén el cambio pequeño.
 5. Ejecuta `tool/check.sh`.
 6. Actualiza la documentación que corresponda (`RULES.md` §13) y `CHANGELOG.md` `[Unreleased]`.
-7. Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés:
-   `feat(policy): reject buzz events while in do-not-disturb`.
+7. Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés y firmados
+   con DCO (`git commit -s`, §6): `feat(policy): reject buzz events while in do-not-disturb`.
 8. Abre un PR con la plantilla (cuando exista remoto) o fusiona localmente tras la revisión de agentes.
 
 ## 3. Criterios de Pull Request
@@ -49,10 +49,63 @@ Firebase, analítica o publicidad no se aceptan.
 - Supuesto, pregunta o decisión de producto → `docs/requirements.md`.
 - Nunca dejes información crítica solo en un chat o en la descripción de un PR: debe quedar en el repositorio.
 
-## 6. Licencia y firma de commits
+## 6. Licencia y DCO
 
-La licencia definitiva está pendiente (DP-003; dirección: app GPL-3.0-or-later, bibliotecas reutilizables
-MPL-2.0). Si se adopta DCO, cada commit deberá llevar `Signed-off-by` (`git commit -s`).
+- La aplicación se distribuye bajo **GPL-3.0-or-later** (`LICENSE`). Al contribuir aceptas que tu aportación se
+  publique bajo esa licencia (o bajo **MPL-2.0** si el archivo pertenece a un módulo de biblioteca independiente
+  con su propia licencia; ADR-0013).
+- Las contribuciones usan el **Developer Certificate of Origin 1.1** (DCO). **No hay CLA.**
+- Cada commit DEBE llevar una línea de firma con tu nombre y correo reales:
+
+  ```text
+  Signed-off-by: Nombre Apellido <correo@ejemplo.org>
+  ```
+
+  Git la añade con `git commit -s` (configura antes `git config user.name` y `git config user.email`).
+  Para firmar commits ya creados en tu rama: `git rebase --signoff main` (solo en ramas no publicadas).
+- Con la firma certificas el texto siguiente (se reproduce literalmente, en inglés, porque es un texto legal):
+
+```text
+Developer Certificate of Origin
+Version 1.1
+
+Copyright (C) 2004, 2006 The Linux Foundation and its contributors.
+
+Everyone is permitted to copy and distribute verbatim copies of this
+license document, but changing it is not allowed.
+
+
+Developer's Certificate of Origin 1.1
+
+By making a contribution to this project, I certify that:
+
+(a) The contribution was created in whole or in part by me and I
+    have the right to submit it under the open source license
+    indicated in the file; or
+
+(b) The contribution is based upon previous work that, to the best
+    of my knowledge, is covered under an appropriate open source
+    license and I have the right under that license to submit that
+    work with modifications, whether created in whole or in part
+    by me, under the same open source license (unless I am
+    permitted to submit under a different license), as indicated
+    in the file; or
+
+(c) The contribution was provided directly to me by some other
+    person who certified (a), (b) or (c) and I have not modified
+    it.
+
+(d) I understand and agree that this project and the contribution
+    are public and that a record of the contribution (including all
+    personal information I submit with it, including my sign-off) is
+    maintained indefinitely and may be redistributed consistent with
+    this project or the open source license(s) involved.
+```
+
+- Commits preparados con ayuda de herramientas o agentes de IA: los firma la persona que los revisa y asume la
+  responsabilidad de la contribución; los agentes pueden añadir además un trailer `Co-Authored-By:`.
+- Todo archivo fuente nuevo empieza con su identificador SPDX (`// SPDX-License-Identifier: GPL-3.0-or-later`).
+- Los dos primeros commits del repositorio (`67bfb7a`, `8d5e633`) son anteriores a la adopción del DCO.
 
 ## 7. Seguridad
 

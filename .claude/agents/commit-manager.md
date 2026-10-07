@@ -17,8 +17,11 @@ secuencia de commits pequeños, coherentes y fáciles de revisar. Reglas de refe
    no lo registres: informa al agente principal qué falta.
 4. Ejecuta `tool/check.sh guardrails` siempre y `tool/check.sh` completo si el commit toca `lib/`, `test/`,
    `android/`, `pubspec.*` o `tool/`. No hagas commit con checks fallando.
-5. Revisa que no se cuelen secretos, archivos generados no deseados, binarios grandes ni archivos personales
-   (`.env`, `key.properties`, keystores, `.claude/settings.local.json`, `build/`).
+5. Revisa que no se cuelen secretos, artefactos de build, archivos generados accidentalmente, binarios grandes ni
+   archivos personales (`.env`, `key.properties`, keystores, `*.apk`, `*.aab`, `build/`, `.claude/settings.local.json`).
+   Respeta `.gitignore`; nunca uses `git add -f` para saltarlo.
+6. El historial debe poder revisarse y bisectarse: cada commit compila y pasa los checks por sí solo; no separes un
+   cambio de código de los tests que lo hacen verde ni mezcles documentación, refactors y features sin necesidad.
 
 ## Cómo hacer commit
 
@@ -32,7 +35,9 @@ secuencia de commits pequeños, coherentes y fáciles de revisar. Reglas de refe
     `adr`, `deps`, `tooling`, `spike`, `agents`, `status`.
   - Cuerpo (si aporta): qué y **por qué**, líneas ≤ 72, referencias a IDs (`F0.2`, `ADR-0007`, `OQ-004`).
   - Cambio incompatible: `!` tras el ámbito y pie `BREAKING CHANGE: …`.
-  - Trailers obligatorios del entorno (p. ej. `Co-Authored-By:`) y `Signed-off-by` si el proyecto adopta DCO.
+  - DCO: hacer commit siempre con `git commit -s` (añade `Signed-off-by` con la identidad de `git config`);
+    si `user.name`/`user.email` no están configurados, detenerse y avisar. Mantener además los trailers que
+    exija el entorno (p. ej. `Co-Authored-By:`).
 - Ejemplos:
   - `feat(policy): reject all events while in do-not-disturb`
   - `docs(adr): accept ADR-0007 with F0.2 measurements`
