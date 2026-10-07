@@ -1,6 +1,7 @@
 # ADR-0007: Transporte LAN y descubrimiento
 
-- **Estado:** Proposed — spike implementado (`spikes/lan/`), mediciones en dispositivos pendientes
+- **Estado:** Proposed — resultados en dispositivos reales a favor de la propuesta; faltan batería, aislamiento de
+  clientes, tercer dispositivo y Android 16 (ver "Pendiente para aceptar")
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura
 - **Relacionado:** spec §9, FR-002, FR-011, INV-004, OQ-004, R-005, R-017, DP-008, ADR-0002, ADR-0006
@@ -40,8 +41,47 @@ a terceros (spec §9). El protocolo de sesión debe ser independiente del transp
   `adb` a la vez; los experimentos están en `spikes/lan/README.md`.
 - Verificado en host: dos instancias en un proceso, NSD simulado, sockets reales por loopback → TCP y UDP
   correctos (RTT < 1 ms, 0 % pérdida). La baliza no se puede verificar en el host (no devuelve broadcasts).
-- **Pendiente:** ejecutar en el laboratorio (requiere `adb pair` de los dispositivos con la máquina,
-  `docs/testing.md` §7) y anotar aquí los resultados.
+- Ejecutado en el laboratorio el 2026-10-07 (resultados abajo).
+
+## Resultados en dispositivos (2026-10-07)
+
+Dispositivos: Xiaomi Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13), conectados por USB. 20 rondas de
+descubrimiento por dirección; 20 `PING` TCP y 250 paquetes UDP de 80 bytes cada 20 ms por enlace. Tiempos en ms.
+
+**Router doméstico** (5 GHz, con Internet):
+
+| Dirección | NSD p50 / p95 / máx | Baliza p50 / p95 / máx | TCP RTT p50 / p95 | UDP pérdida · RTT p50 / p95 / máx · jitter |
+|---|---|---|---|---|
+| Redmi → HONOR | 10 / 12 / 23 (20/20) | 690 / 722 / 2640 (20/20) | 5,6 / 9,0 | 0 % · 6,2 / 8,0 / 9,9 · 0,8 |
+| HONOR → Redmi | 19 / 345 / 395 (20/20) | 682 / 731 / 1869 (20/20) | 5,7 / 7,7 | 0 % · 6,0 / 7,9 / 9,7 · 1,0 |
+
+**Hotspot de la HONOR sin SIM, sin Internet** (cubre FR-011 y el criterio "router sin Internet"):
+
+| Dirección | NSD p50 / p95 / máx | Baliza | TCP RTT p50 / p95 | UDP pérdida · RTT p50 / p95 / máx · jitter |
+|---|---|---|---|---|
+| Redmi → HONOR | 34 / 39 / 1788 (20/20) | 0/20 | 3,1 / 13,7 | 0 % · 5,5 / 72 / 132 · 8,5 |
+| HONOR → Redmi | 22 / 29 / 147 (20/20) | 0/20 | 3,6 / 7,2 | 0 % · 6,5 / 79 / 145 · 9,5 |
+
+Hallazgos:
+
+1. **NSD (mDNS) cumple el criterio** (< 3 s en el 95 % de 20 intentos) en router y en red sin Internet: 80/80
+   rondas, peor caso 1,8 s. La ronda 1 (par recién registrado) tardó 23–395 ms.
+2. **La baliza broadcast se descarta:** cola de hasta 2,6 s en el router y **0/40 en hotspot**: en el anfitrión del
+   hotspot sin enlace de subida no hay ruta por defecto y `255.255.255.255` falla con `ENETUNREACH` (errno 101).
+3. **Primera conexión TCP ≈ 214 ms** en ambos sentidos (despertar del ahorro de energía Wi-Fi + ARP), frente a
+   ~6 ms después. Impacto en F0.6/F1.6: abrir el plano de control al entrar en la conversación con un contacto (o al
+   empezar a pulsar) y medir en F0.3 el tiempo "pulsar → Hablando" (presupuesto ≤ 500 ms).
+4. **UDP sin pérdidas** (1000 paquetes). En router la cola es baja (p95 ≤ 8 ms); en hotspot la cola crece (p95
+   72–79 ms, máx 145 ms, jitter ≈ 9 ms): el jitter buffer adaptativo (ADR-0008) debe absorber ≥ 80 ms en hotspot.
+5. ROMs: MagicOS bloquea `cmd wifi start-softap` y MIUI no lo ofrece (el hotspot se activa a mano); MIUI rechaza
+   eventos de teclado inyectados. Una app en la pantalla de bloqueo siguió midiendo.
+
+**Decisión recomendada:** `NsdManager` nativo con nombre aleatorio sin TXT; TCP para control y UDP para media; el
+hotspot usa la misma implementación (FR-011 viable sin código específico).
+
+**Pendiente para aceptar:** batería de 1 h con descubrimiento continuo (la primera medición se invalidó al cambiar
+de red a mitad); red con aislamiento de clientes; tercer dispositivo para la prueba de privacidad; un dispositivo
+Android 16 para la protección de red local (R-017).
 
 ## Análisis de OQ-004 (presencia privada)
 
