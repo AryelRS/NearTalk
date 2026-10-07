@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-07 |
-| Fase activa | **F0.4** (recepción en segundo plano, siguiente en la ruta crítica) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.4** 🟡 (validación de ADR-0002 casi completa; prueba nocturna de batería en curso) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · sin spikes en `main` (recuperables: LAN y cripto desde `e75395f`, audio desde `6e75893`) |
-| Siguiente tarea recomendada | 1) F0.4: servicio foreground con el motor de ámbito de aplicación, recepción con pantalla apagada, batería 8 h y los seguimientos de ADR-0007 (multicast en API 29–32) y ADR-0008 (pipeline dentro del servicio). Necesita los dispositivos. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
+| Salud | `tool/check.sh` ✅ (49 tests) · spike `spikes/background` 3/3 tests, análisis limpio |
+| Siguiente tarea recomendada | 1) Leer la prueba nocturna (2026-10-07 → 08): receptores `AVAILABLE` en HONOR y Redmi, deslizados a mano, desenchufados ≥ 8 h. Por la mañana: `adb` a ambos, `dumpsys batterystats` (desde la desconexión) y comprobar que el proceso sigue vivo (MagicOS). Con eso, cerrar F0.4 y eliminar `spikes/background`. 2) F1.2 (núcleo cripto, desde `git checkout e75395f -- spikes/crypto`). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -22,7 +22,7 @@
 | F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
 | F0.2 Spike LAN | ✅ Completada (2026-10-07): ADR-0007 Accepted con mediciones en 3 dispositivos |
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
-| F0.4 Spike segundo plano | ⬜ Pendiente (depende de F0.3) |
+| F0.4 Spike segundo plano | 🟡 ADR-0002 confirmado en HONOR y Redmi (18/19 sesiones ≤ 1 s); falta la batería de 8 h |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
 | F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
@@ -61,6 +61,30 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-07 — F0.4: recepción en segundo plano en dos dispositivos
+
+- **Objetivo:** validar ADR-0002 (motor de la `Application` + servicio en primer plano).
+- **Trabajo completado:** `spikes/background/` (motor cacheado, canales de la `Application`, servicio `mediaPlayback`
+  con `START_STICKY`, receptor con NSD y audio de F0.3 en silencio, emisor con captura en paralelo). Mediciones:
+  HONOR fuera de recientes y bloqueada 30 min (7/7, 637–739 ms), Doze profundo forzado (3/3, 647–815 ms), muerte del
+  proceso (reinicio en 2–2,4 s sin reanudar audio; penalización de 30 min tras dos caídas), Redmi/MIUI deslizado a
+  mano y bloqueado 30 min por IP (7/7, 635–1127 ms), NSD con el Redmi dormido (no fiable aun con `MulticastLock`).
+  Resultados en ADR-0002 y ADR-0007; `architecture.md` §4 sincronizado con ADR-0008.
+- **Archivos modificados:** `spikes/background/**`, `docs/adr/{0002,0007}.md`, `architecture.md`, `ROADMAP.md`,
+  `docs/requirements.md` (R-001, R-004), `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** el producto guarda la última IP de cada contacto e intenta primero el unicast (NSD solo
+  refresca la dirección); responder a la solicitud antes de abrir la salida de audio; reintentos más rápidos durante
+  el primer segundo.
+- **Problemas encontrados:** un `am start` justo tras `force-stop` cae en la instancia que muere (pausa de 1 s);
+  mostrar la `Activity` sobre la pantalla de bloqueo falseaba el escenario "bloqueado" (solo para el emisor); la
+  primera desconexión simulada enciende la pantalla de la HONOR.
+- **Deuda técnica introducida:** ninguna en producto. El spike vive en `main` hasta cerrar la validación.
+- **Pruebas ejecutadas:** spike `flutter analyze` y `flutter test` (3/3); sesiones en dispositivos (arriba);
+  `tool/check.sh guardrails` ✅.
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-07 — F0.3 cerrada: hotspot, jitter buffer adaptativo, escucha y llamada
 
