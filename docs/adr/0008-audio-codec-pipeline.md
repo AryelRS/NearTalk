@@ -1,7 +1,7 @@
 # ADR-0008: Codec y pipeline de audio
 
-- **Estado:** Proposed — spike medido en dos dispositivos (2026-10-07); faltan la prueba de escucha con pérdida, el
-  hotspot y DP-014 (ruta de reproducción)
+- **Estado:** Proposed — spike medido en dos dispositivos (2026-10-07); DP-014 aprobada (ruta de media); faltan la
+  prueba de escucha con pérdida y el hotspot
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura
 - **Relacionado:** spec §6, §7, FR-003, FR-013, NFR-001, NFR-003, R-002, ADR-0002, ADR-0005
@@ -99,8 +99,8 @@ Protect retiene una instalación por USB hasta que alguien la confirma.
 - Ruta caliente en un isolate con `dart:ffi` (descartado el canal de plataforma por frame).
 - Jitter buffer **adaptativo** nativo: empezar con 2 tramas y crecer con llegadas tardías; el hotspot (F0.2: p95 de
   RTT 72–79 ms) necesitará más margen.
-- Ruta de reproducción según DP-014.
+- Reproducción con `USAGE_MEDIA` en altavoz y cable (DP-014, aprobada el 2026-10-07).
 
-**Falta para aceptar:** prueba de escucha con 10 % de pérdida; repetición en el hotspot; DP-014; contraste acústico de
+**Falta para aceptar:** prueba de escucha con 10 % de pérdida; repetición en el hotspot; contraste acústico de
 la latencia en un caso (`docs/testing.md` §7.3); OQ-012 (ambos sentidos a la vez y eco).
 

@@ -12,8 +12,10 @@ del sistema sin intentar evadirlos (spec §12).
 
 ## Propuesta inicial
 
-- Recepción: `AudioAttributes` de comunicación de voz (o de media en altavoz, según DP-014: la ruta de voz no obtiene
-  baja latencia en los dispositivos medidos, ADR-0008); foco transitorio (`AUDIOFOCUS_GAIN_TRANSIENT`, con
+- Recepción (DP-014, aprobada): `AudioAttributes` de **media** (`USAGE_MEDIA`, `CONTENT_TYPE_SPEECH`) en altavoz y
+  auriculares con cable, porque la ruta de voz no obtiene baja latencia en los dispositivos medidos (ADR-0008); de
+  comunicación de voz al elegir el auricular del teléfono o Bluetooth HFP (F2.2). Los botones de volumen controlan el
+  volumen multimedia durante la recepción. Foco transitorio (`AUDIOFOCUS_GAIN_TRANSIENT`, con
   *ducking* permitido para otras apps) solo mientras dura la sesión; liberar al terminar.
 - Llamada telefónica activa o foco denegado → rechazar la sesión (el emisor ve `No disponible`).
 - DND del sistema activo → comportamiento equivalente a `DO_NOT_DISTURB` de NearTalk (OQ-011).

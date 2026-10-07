@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-07 |
-| Fase activa | **F0.3** 🟡 (spike de audio medido; faltan escucha, hotspot y DP-014) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.3** 🟡 (spike de audio medido; DP-014 aprobada; faltan escucha, hotspot y llamada) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (49 tests) · `flutter build apk --debug` ✅ · spike `spikes/audio` 3/3 tests, análisis limpio |
-| Siguiente tarea recomendada | 1) Cerrar F0.3 con la persona usuaria: DP-014, prueba de escucha con 10 % de pérdida (`LOSS=10 SECONDS_PER_RUN=60 spikes/audio/run.sh latency`), repetición en hotspot y rechazo durante una llamada (ADR-0009) → aceptar ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
-| Bloqueos | DP-014 (ruta de reproducción) espera al propietario. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
+| Siguiente tarea recomendada | 1) Cerrar F0.3 con la persona usuaria: prueba de escucha con 10 % de pérdida (`LOSS=10 SECONDS_PER_RUN=60 spikes/audio/run.sh latency`), repetición en hotspot y rechazo durante una llamada (ADR-0009) → aceptar ADR-0008. 2) En paralelo, F1.2: identidad y núcleo cripto partiendo de `git checkout e75395f -- spikes/crypto` y superando las puertas de ADR-0006. 3) Revisión visual de F1.1 en dispositivos. |
+| Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
 
@@ -30,8 +30,8 @@
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001…0007, ADR-0010…0015 (Accepted); DP-001…DP-013 aprobadas por el propietario (2026-10-06).
-- **Pendientes:** ADR-0008/0009 (audio, F0.3); DP-014 (ruta de reproducción, propietario); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
+- **Tomadas:** ADR-0001…0007, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06) y DP-014 (2026-10-07) aprobadas por el propietario.
+- **Pendientes:** ADR-0008/0009 (audio, F0.3); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
   verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos

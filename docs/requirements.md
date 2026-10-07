@@ -206,9 +206,8 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 
 ## 7. Registro: Decision Pending (propietario del producto)
 
-DP-001…DP-013 fueron **aprobadas por el propietario el 2026-10-06** y son vinculantes salvo evidencia técnica
-concreta en contra (en ese caso se documenta el problema; no se cambia la decisión en silencio). Las marcadas como
-**Pendiente** esperan su decisión.
+DP-001…DP-013 fueron **aprobadas por el propietario el 2026-10-06** y DP-014 el 2026-10-07; son vinculantes salvo
+evidencia técnica concreta en contra (en ese caso se documenta el problema; no se cambia la decisión en silencio).
 
 | ID | Decisión | Resolución | Formalizada en |
 |---|---|---|---|
@@ -225,7 +224,7 @@ concreta en contra (en ese caso se documenta el problema; no se cambia la decisi
 | DP-011 | Datos móviles | Ajuste independiente `allow_mobile_data = false` por defecto; al activarlo, aviso de consumo, posibles cargos del operador y dependencia del uso. No se mezcla con Wi-Fi. | `architecture.md` §8 (F2.7) |
 | DP-012 | Identificador humano | **Aplazado a F3.** Solo identificadores técnicos internos, que no se exponen como contrato público. | — |
 | DP-013 | Distribución | **GitHub Releases → F-Droid → Google Play**; F-Droid es objetivo de primera clase; firma siempre fuera del repositorio; builds reproducibles cuando sea razonable. | ADR-0012 |
-| DP-014 | Ruta de reproducción de la voz recibida | **Pendiente (2026-10-07).** (a) `USAGE_MEDIA` con baja latencia para altavoz y auriculares con cable: ~60 ms boca-oído medidos; los botones de volumen controlan el volumen multimedia. El auricular del teléfono y Bluetooth (HFP) seguirían con `USAGE_VOICE_COMMUNICATION` (F2.2), porque `USAGE_MEDIA` iría por A2DP, con más latencia. (b) Siempre `USAGE_VOICE_COMMUNICATION`: rutas y volumen de llamada; 128–184 ms medidos, incumple p50 ≤ 150 ms en la mitad de las sesiones. Recomendación técnica: (a). En ambas, la captura usa el preset de voz con AEC; con (a), el eco solo importaría si ambos hablan a la vez (OQ-012). | ADR-0008, ADR-0009 |
+| DP-014 | Ruta de reproducción de la voz recibida | **Aprobada (a) el 2026-10-07.** Opciones evaluadas: (a) `USAGE_MEDIA` con baja latencia para altavoz y auriculares con cable: ~60 ms boca-oído medidos; los botones de volumen controlan el volumen multimedia. El auricular del teléfono y Bluetooth (HFP) seguirían con `USAGE_VOICE_COMMUNICATION` (F2.2), porque `USAGE_MEDIA` iría por A2DP, con más latencia. (b) Siempre `USAGE_VOICE_COMMUNICATION`: rutas y volumen de llamada; 128–184 ms medidos, incumple p50 ≤ 150 ms en la mitad de las sesiones. Recomendación técnica: (a). En ambas, la captura usa el preset de voz con AEC; con (a), el eco solo importaría si ambos hablan a la vez (OQ-012). | ADR-0008, ADR-0009 |
 
 ---
 
