@@ -47,3 +47,20 @@ Opción 2.
   fabricante con ahorro de batería agresivo (o se documenta la degradación).
 - Tras muerte del proceso por el sistema, el servicio vuelve en estado conservador sin reanudar audio.
 - Si no se cumple: nuevo ADR que reemplaza a este adoptando la opción 1 para la ruta de recepción.
+
+## Actualización 2026-10-06 — DP-008 aprobado (abstracción de transporte)
+
+Aclaración de la decisión existente, sin cambiar su alcance:
+
+- Sesión y política dependen solo de `Transport` (`lib/core/transport/transport.dart`, interfaz abstracta).
+- Implementaciones: `LocalTransport` (Wi-Fi LAN y hotspot, F1.5; Wi-Fi Direct/Aware en F3 como implementaciones o
+  estrategias adicionales) y un transporte en memoria para tests. Dos implementaciones reales desde F1 justifican la
+  interfaz (`RULES.md` §4).
+- `RelayTransport` llega en F3. Hasta entonces no existe código, configuración ni UI de relay.
+
+```text
+Transport
+ ├─ LocalTransport      // F1.5
+ ├─ InMemoryTransport   // tests
+ └─ RelayTransport      // futuro, F3
+```
