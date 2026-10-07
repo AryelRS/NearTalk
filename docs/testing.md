@@ -132,7 +132,8 @@ Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado,
 ## 11. CI
 
 `.github/workflows/ci.yml` (activo cuando exista remoto en GitHub): `flutter pub get` + `tool/check.sh` en
-Ubuntu con Flutter fijado. A partir de F0.2 se añade `flutter build apk --debug` para validar Gradle/nativo.
+Ubuntu con Flutter fijado, más un job `android` con `flutter build apk --debug` (Gradle, manifest y código nativo).
+En PR verifica además la firma DCO de cada commit.
 
 ## 12. Regresión y validación previa a release
 
