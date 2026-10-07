@@ -6,6 +6,10 @@
 class ReplayWindow {
   ReplayWindow([this.size = 1024]) : _seen = List.filled(size, false);
 
+  /// Senders start a new session long before this (security review M-04:
+  /// without a cap, nonce - highest overflows and mark() loops ~2^63 times).
+  static const maxNonce = 1 << 48;
+
   final int size;
   final List<bool> _seen;
   int _highest = -1;
@@ -13,7 +17,7 @@ class ReplayWindow {
   /// Whether [nonce] may be accepted: newer than everything seen, or inside
   /// the window and not seen yet.
   bool accepts(int nonce) {
-    if (nonce < 0) return false;
+    if (nonce < 0 || nonce >= maxNonce) return false;
     if (nonce > _highest) return true;
     if (_highest - nonce >= size) return false;
     return !_seen[nonce % size];

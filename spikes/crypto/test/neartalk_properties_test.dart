@@ -169,7 +169,25 @@ void main() {
     });
   });
 
+  test('X25519 rejects low-order public keys (fail closed)', () {
+    final sk = randomBytes(32);
+    for (final point in [Uint8List(32), Uint8List(32)..[0] = 1]) {
+      expect(() => x25519(sk, point), throwsStateError);
+    }
+  });
+
   group('ReplayWindow', () {
+    test(
+      'rejects nonces at or above the cap without hanging (review M-04)',
+      () {
+        final w = ReplayWindow();
+        expect(w.accepts(0x7FFFFFFFFFFFFFFF), isFalse);
+        expect(w.accepts(ReplayWindow.maxNonce), isFalse);
+        w.mark(ReplayWindow.maxNonce - 1);
+        expect(w.accepts(ReplayWindow.maxNonce - 1), isFalse);
+      },
+    );
+
     test('window edges', () {
       final w = ReplayWindow(8)..mark(10);
       expect(w.accepts(10), isFalse);
