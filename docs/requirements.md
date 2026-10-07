@@ -118,7 +118,7 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | NFR-002 | Usable sin Internet con Wi-Fi local | ADR-0002, `architecture.md` |
 | NFR-003 | Tolerar pérdida y variación de red sin escribir audio a disco | ADR-0005, ADR-0008 (Proposed) |
 | NFR-004 | Versionado de protocolo en todo mensaje | `architecture.md` §9 |
-| NFR-005 | Compilable y ejecutable sin SDK/servicio propietario obligatorio | `RULES.md` §6 (política de dependencias), OQ-007 |
+| NFR-005 | Compilable y ejecutable sin SDK/servicio propietario obligatorio | `RULES.md` §6 (política de dependencias), ADR-0011, ADR-0012 |
 | NFR-006 | Cambios de protocolo incompatibles fallan explícita y seguramente | `architecture.md` §9, `docs/release.md` §5 |
 | NFR-007 | Tests automáticos de DND, bloqueo, cuotas, anti-replay, no persistencia | `docs/testing.md` §3 |
 
@@ -145,12 +145,12 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | INC-005 | §4A | "Proteger paquetes contra manipulación" en un canal donde cualquier clave es pública. | OQ-005 |
 | INC-006 | §9 vs FR-016 | El modo público puede usar datos/Internet, pero el relay/rendezvous es P3. | AS-011 |
 | INC-007 | §11 | "La clave privada permanece en el almacén seguro" — el Android Keystore no soporta X25519/Ed25519 en todas las versiones. | AS-005, ADR-0006 |
-| INC-008 | §16 NFR-005 | Los escáneres QR más comunes en Flutter dependen de ML Kit/Google Play Services. | OQ-007 |
+| INC-008 | §16 NFR-005 | Los escáneres QR más comunes en Flutter dependen de ML Kit/Google Play Services. | Resuelto → ADR-0011 (`flutter_zxing`) |
 | INC-009 | §7 vs §17 | "Desactivar diagnósticos por defecto" vs "verificar mediante telemetría local de calidad". | AS-007 |
 | INC-010 | §5 | `live_voice: ask_or_block` no define qué significa "ask" en voz en vivo. | OQ-001 |
 | INC-011 | §5 | `locked_screen_output: notify_only` no define qué pasa con el audio en curso. | OQ-002 |
 | INC-012 | §6 | Máximo "configurable localmente" no dice si aplica al emisor, al receptor o a ambos. | AS-006 |
-| INC-013 | §18 Fase 0 | "Elegir nombre final": NearTalk puede ser provisional. | DP-001 |
+| INC-013 | §18 Fase 0 | "Elegir nombre final": NearTalk podía ser provisional. | Resuelto → DP-001 (NearTalk es definitivo) |
 
 ### Requisitos incompletos (a completar en las fases indicadas)
 
@@ -182,8 +182,8 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | AS-011 | Hasta que exista relay/rendezvous (F3), la ruta de datos móviles del modo público no existe; la UI muestra "sin ruta remota disponible" (spec §17 lo exige). | INC-006 | F2.7 |
 | AS-012 | En v0.1 solo se emite con la app en primer plano (sin botón de auricular/hardware ni emisión desde pantalla bloqueada). | No especificado | F2 |
 | AS-013 | Los valores del presupuesto de rendimiento son iniciales y se calibran tras F0.3/F0.4 en el dispositivo de referencia. | NFR-D02 | F0.4 |
-| AS-014 | Dispositivo de referencia de gama baja-media: Android 10+, ~3 GB RAM (modelo concreto por definir con los dispositivos disponibles). | NFR-D02 | F0.2 |
-| AS-015 | Código, identificadores, comentarios de código y mensajes de commit en inglés; documentación del proyecto en español (es-MX). | Idioma de la spec | — |
+| AS-014 | Dispositivo de referencia: el de menores prestaciones del laboratorio (3 teléfonos + 1 tablet, Android 10+, depuración inalámbrica; `docs/testing.md` §7). Modelo concreto a registrar al conectarlos. | NFR-D02 | F0.2 |
+| AS-015 | Código, identificadores, comentarios de código y mensajes de commit en inglés; documentación del proyecto en español (es-MX). **Confirmado por el propietario (2026-10-06).** | Propietario | — |
 | AS-016 | Escala esperada: decenas de contactos por usuario; listas sin paginación remota. | No especificado | F2 |
 
 ## 6. Registro: Open Questions
@@ -191,35 +191,39 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | ID | Pregunta | Recomendación actual | Bloquea |
 |---|---|---|---|
 | OQ-001 | ¿Qué significa `live_voice: ask` en voz en vivo? ¿El receptor ve "X quiere hablar" y acepta? ¿Cuánto espera el emisor? | Solicitud con timeout corto (≈10 s); el emisor ve `Conectando` y luego `No disponible` sin detalle; no se captura audio hasta aceptar. | F1.4 |
-| OQ-002 | ¿Qué hace `locked_screen_output: notify_only` con el audio? | Se descarta antes de la salida de audio y se muestra una notificación sin contenido; no hay "unirse después". | F2.1 |
+| OQ-002 | ¿Qué hace `locked_screen_output: notify_only` con el audio? (el valor por defecto ya está decidido: DP-005) | Propuesta en ADR-0014: notificación en vivo; frames descartados antes de decodificar; `Escuchar`/desbloquear une al flujo desde ese instante; sin rastro al terminar. Cerrar el mecanismo de protocolo en F0.6. | F0.6 |
 | OQ-003 | ¿El emisor debe ver `Bloqueado`? | No: el emisor ve `No disponible` genérico. `Bloqueado` solo describe contactos que **yo** bloqueé. | F1.4 |
 | OQ-004 | ¿Cómo anunciar presencia en LAN para que solo pares emparejados la reconozcan, sin ID estable rastreable? | Investigar en F0.2/F0.5: nombre de servicio aleatorio rotativo + reconocimiento mediante handshake autenticado o etiqueta derivada de secreto por par con rotación temporal. | F1.5 |
 | OQ-005 | ¿Qué autenticación de paquetes tiene sentido en canal público? | Clave efímera por participante y sesión (consistencia de emisor dentro de la sesión, sin autoridad ni confidencialidad). | F2.6 |
 | OQ-006 | ¿Qué arbitraje de turno distribuido usar en canal público sin servidor? | Anuncio de "canal ocupado" + backoff aleatorio + límite de duración; aceptar colisiones residuales. | F2.6 |
-| OQ-007 | ¿Qué escáner QR cumple NFR-005 (sin ML Kit/Play Services)? | Evaluar opciones basadas en ZXing o decodificación en Dart; prohibido depender de GMS. | F1.3 |
+| OQ-007 | ¿Qué escáner QR cumple NFR-005 (sin ML Kit/Play Services)? | **Resuelta → ADR-0011:** `flutter_zxing`. | — |
 | OQ-008 | ¿Alternativa accesible a "mantener pulsado" (motricidad, TalkBack)? | Modo opcional "tocar para hablar / tocar para terminar" con corte por límite de duración; no afecta la política del receptor. | F1.7 |
 | OQ-009 | ¿Qué muestran las notificaciones en pantalla bloqueada? | `VISIBILITY_PRIVATE` con versión pública genérica ("NearTalk activo"); nombres solo desbloqueado. | F1.8 |
 | OQ-010 | ¿Nombre visible autodeclarado o alias local? ¿Cómo sanear? | Alias local editable, inicializado con `display_name` saneado (longitud, controles, caracteres bidi). | F1.3 |
 | OQ-011 | ¿El "No molestar" del sistema Android equivale al `DO_NOT_DISTURB` de NearTalk? | Sí: NearTalk nunca es más intrusivo que el sistema. | F1.8 |
 | OQ-012 | En 1:1, si ambos pulsan PTT, ¿half-duplex o dos flujos independientes? | Dos sesiones independientes por dirección, cada una sujeta a la política del receptor; la UI prioriza la escucha. Validar en F0.3 (eco/acoplamiento). | F0.6 |
+| OQ-013 | ¿Cómo se mantiene la simetría de DP-006 al **eliminar** un contacto, sin revelar bloqueos (OQ-003)? | "Eliminar contacto" envía un aviso autenticado de mejor esfuerzo y el otro lado lo muestra como desemparejado; "Bloquear" es silencioso (spec §5). Si el aviso se pierde, la siguiente sesión falla y el otro lado marca el contacto como "requiere re-emparejar". | F1.4 |
 
 ## 7. Registro: Decision Pending (propietario del producto)
 
-| ID | Decisión | Opciones / recomendación | Necesaria antes de |
+Todas las decisiones de esta tabla fueron **aprobadas por el propietario el 2026-10-06** y son vinculantes salvo
+evidencia técnica concreta en contra (en ese caso se documenta el problema; no se cambia la decisión en silencio).
+
+| ID | Decisión | Resolución | Formalizada en |
 |---|---|---|---|
-| DP-001 | Nombre final del producto | "NearTalk" provisional | Primera publicación (F1.9) |
-| DP-002 | Package ID / `applicationId` | Placeholder actual `org.neartalk.neartalk`. Debe ser un dominio inverso controlado por el proyecto. No se puede cambiar tras publicar. | F1.9 (idealmente F0.1) |
-| DP-003 | Licencia definitiva y modelo de contribución | Dirección de la spec: app GPL-3.0-or-later, bibliotecas reutilizables MPL-2.0. Contribución recomendada: DCO (`Signed-off-by`), sin CLA. Falta añadir `LICENSE`. | Primer remoto público |
-| DP-004 | PTT v0.1: 1:1 estricto o canal grupal mínimo (spec §19.1) | Recomendado: 1:1 estricto. Nota: el canal público (F2) ya requiere audio multi-parte. | F0.6 |
-| DP-005 | Salida por defecto con pantalla bloqueada (spec §19.2) | Recomendado: `notify_only` (valor de spec §5). | F2.1 |
-| DP-006 | Emparejamiento siempre mutuo y visible en ambos (spec §19.3) | Recomendado: sí. | F0.5 |
-| DP-007 | Máximo por transmisión: 30/60/120 s (spec §19.4) | Recomendado: 60 s, configurable localmente. | F1.7 |
-| DP-008 | Relay en arquitectura inicial (spec §19.5) | Recomendado (spec): diseñar la abstracción de transporte ahora, implementar en F3. Adoptado provisionalmente en ADR-0002. | F3 |
-| DP-009 | Versión mínima de Android (spec §19.6) | Decidir tras F0.3/F0.4. Candidato: API 29 (Android 10); evaluar API 26 si el audio no requiere APIs 29+. Hoy: valor por defecto de Flutter (24). | F1.1 |
-| DP-010 | Canales públicos iniciales (spec §19.7) | Spec sugiere `Emergencia 1`, `Emergencia 2`, `Coordinación local`. Mecanismo técnico en OQ-006. | F2.6 |
-| DP-011 | Uso de datos móviles (spec §19.8) | Recomendado: desactivado por defecto; activación explícita independiente con aviso de costos. | F2.7 |
-| DP-012 | Modelo de identificador humano (spec §19.9) | Aplazado a F3. | F3 |
-| DP-013 | Canales de distribución: F-Droid, GitHub Releases, Google Play | Afecta firma, builds reproducibles, declaraciones de servicio foreground y dependencias permitidas. | F1.9 |
+| DP-001 | Nombre del producto | **NearTalk**, definitivo. Nombre técnico de repositorio/paquete: `neartalk`. | ADR-0012 |
+| DP-002 | Package ID / `applicationId` | `org.neartalk.neartalk` **solo provisional para desarrollo**; centralizado en `android/gradle.properties`; Gradle impide releases publicables mientras sea provisional; no se asume ningún dominio. **Bloqueo obligatorio de F1.9.** Inmutable una vez publicado. | ADR-0012 |
+| DP-003 | Licencia y contribución | App `GPL-3.0-or-later` (`LICENSE`); módulos de biblioteca independientes `MPL-2.0`; SPDX por archivo; **DCO** (`Signed-off-by`); sin CLA. | ADR-0013 |
+| DP-004 | Alcance PTT v0.1 | Estrictamente **1:1**; modelo de sesión por `session_id` que no impide multiparte en F2. | ADR-0015 |
+| DP-005 | Pantalla bloqueada por defecto | **`notify_only`**. | ADR-0014 |
+| DP-006 | Emparejamiento | Siempre **mutuo y visible en ambos**; máquina de estados con confirmación bilateral y commit en dos fases. | ADR-0006 (sección aprobada) |
+| DP-007 | Duración máxima por transmisión | **60 s** por defecto, configurable localmente (10–120 s), aplicada por emisor y receptor; no se sincroniza entre pares. | ADR-0015 |
+| DP-008 | Relay | Abstracción `Transport` ahora; `RelayTransport` en F3. | ADR-0002 (actualización) |
+| DP-009 | Versión mínima de Android | **API 29 (Android 10)**; reconsiderar API 26 solo con evidencia de F0.3/F0.4. | ADR-0010 |
+| DP-010 | Canales públicos iniciales | `Emergencia 1`, `Emergencia 2`, `Coordinación local` como catálogo inicial de datos (`channel_id` estable y versionado; etiquetas traducidas aparte); el dominio no depende de estos textos. Mecanismo técnico en OQ-006. | `design.md` §13.1 (F2.6) |
+| DP-011 | Datos móviles | Ajuste independiente `allow_mobile_data = false` por defecto; al activarlo, aviso de consumo, posibles cargos del operador y dependencia del uso. No se mezcla con Wi-Fi. | `architecture.md` §8 (F2.7) |
+| DP-012 | Identificador humano | **Aplazado a F3.** Solo identificadores técnicos internos, que no se exponen como contrato público. | — |
+| DP-013 | Distribución | **GitHub Releases → F-Droid → Google Play**; F-Droid es objetivo de primera clase; firma siempre fuera del repositorio; builds reproducibles cuando sea razonable. | ADR-0012 |
 
 ---
 
@@ -238,10 +242,11 @@ Escala: Probabilidad (B/M/A) × Impacto (B/M/A).
 | R-007 | Persistencia accidental de audio (logs, crash dumps, cachés, buffers del SO). | M | A | ADR-0005, guardrails de `tool/check.sh`, test de inspección de almacenamiento, logging sanitizado. | F1.7, F1.9 |
 | R-008 | Vectores de acoso: spam de Zumbidos, solicitudes de emparejamiento, rastreo de presencia. | M | A | Cuotas en receptor, DND sin bypass, presencia privada (OQ-004), bloqueo inmediato. | F1.4, F2.3 |
 | R-009 | Abuso del canal público (saturación, suplantación). | A | M | Límites de duración, backoff, advertencias, sin identidad atribuida; moderación futura. | F2.6 |
-| R-010 | Dependencias con Google Play Services (QR, ubicación) violan NFR-005 y bloquean F-Droid. | A | M | Política de dependencias (`RULES.md` §6), OQ-007. | F1.3 |
+| R-010 | Dependencias con Google Play Services (QR, ubicación) violan NFR-005 y bloquean F-Droid. | B | M | Política de dependencias (`RULES.md` §6); QR resuelto con `flutter_zxing` (ADR-0011); revisar manifest fusionado en F1.3. | F1.3 |
 | R-011 | Consumo de batería en `AVAILABLE` (socket, multicast, servicio). | M | A | Presupuesto en `docs/performance-budget.md`; medir en F0.4. | F0.4 |
 | R-012 | Jank en dispositivos de gama baja por decoración visual. | B | M | ADR-0003, guardrail GPU, presupuesto de frames. | Continuo |
 | R-013 | "Mantener pulsado" no es accesible para todas las personas. | M | M | OQ-008. | F1.7 |
 | R-014 | Fases demasiado grandes o pérdida de contexto entre sesiones. | M | M | Fases pequeñas (`ROADMAP.md`), protocolo de handoff (`AGENTS.md`). | Continuo |
 | R-015 | Incompatibilidad de licencias de dependencias con GPL-3.0. | B | M | Revisión de licencia obligatoria antes de añadir dependencias. | Continuo |
-| R-016 | Se requieren ≥ 2 dispositivos Android físicos para validar casi todo P0. | A | M | Conseguirlos antes de F0.2; emuladores solo para lógica. | F0.2 |
+| R-016 | Se requieren ≥ 2 dispositivos Android físicos para validar casi todo P0. | B | M | **Mitigado:** laboratorio de 3 teléfonos + 1 tablet con depuración inalámbrica (`docs/testing.md` §7). Riesgo residual: emparejar `adb` con cada máquina de desarrollo. | F0.2 |
+| R-017 | Android 17 (`targetSdk` 37) bloquea por defecto todo tráfico LAN (TCP/UDP, multicast, mDNS) sin el permiso de ejecución `ACCESS_LOCAL_NETWORK` (grupo NEARBY_DEVICES). NearTalk necesita conexiones entrantes, así que no le sirve el selector del sistema. | A | A | Declarar y pedir `ACCESS_LOCAL_NETWORK` en contexto al subir a `targetSdk` 37; manejar denegación/revocación (`EPERM` en UDP, timeouts en TCP); probar ya en Android 16 con `adb shell am compat enable RESTRICT_LOCAL_NETWORK <paquete>`. | F0.2, F1.5 |

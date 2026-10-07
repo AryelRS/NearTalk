@@ -138,6 +138,9 @@ Viven en `lib/shared/widgets/` y se crean **en la fase que los necesita** (no an
 | `EmergencyBanner` | Banda `CANAL PÚBLICO DE EMERGENCIA · <canal>` + `Salir del canal` | F2.6 | Alto contraste (`StatusColors.emergency`); persistente; no se puede ocultar; botón salir siempre accesible |
 | `EmergencyWarningDialog` | Advertencia obligatoria (spec §4A) | F2.6 | Texto de la spec; `Cancelar` y `Entrar al canal`; sin preselección |
 
+Widgets de feature (no Design System) con regla propia: `QrScannerView` y `QrCodeView` en
+`features/pairing/ui/widgets/` son los **únicos** archivos que importan `flutter_zxing` (ADR-0011).
+
 Un componente nuevo entra en el Design System si se usa en ≥ 2 pantallas o encapsula una regla del producto
 (p. ej. semántica del PTT). Si no, vive en `features/<f>/ui/widgets/`.
 
@@ -330,9 +333,14 @@ final class ContactPolicy {                              // spec §5, valores in
   OutputRoute outputRoute;            // speaker | earpiece | bluetooth | followSystem
   bool favorite; bool blocked;
 }
+final class AppSettings {                               // ajustes locales, no se sincronizan
+  int maxTransmissionSeconds;         // 60 por defecto, rango 10–120 (ADR-0015)
+  bool allowMobileData;               // false por defecto (DP-011), independiente del Wi-Fi
+}
 sealed class SessionState { Idle, Requesting, Active, Ending, Rejected } // nunca guarda audio
 final class BuzzEvent { ContactId from; DateTime at; }   // validado por cuotas del receptor
 final class EmergencyChannel { String channelId; int version; } // etiqueta traducida aparte
+// Catálogo inicial (DP-010), dato y no lógica: emergency_1, emergency_2, local_coordination
 enum TransportKind { lan, hotspot, wifiDirect, wifiAware, internet }
 ```
 
@@ -343,7 +351,7 @@ enum TransportKind { lan, hotspot, wifiDirect, wifiAware, internet }
 | `PolicyEngine` | `decide(...)` puro (`architecture.md` §10) y estado de recepción | 1 | No (clase concreta, sin E/S) |
 | `BuzzQuota` | Ventanas de cuota por identidad (spec §8) con reloj inyectable | 1 | No |
 | `SessionManager` | Máquina de estados de sesión, arbitraje PTT, timeouts | 1 | No |
-| `Transport` | Enviar/recibir paquetes y descubrir pares | LAN + memoria (tests) | Sí |
+| `Transport` | Enviar/recibir paquetes y descubrir pares | `LocalTransport` (LAN/hotspot), `InMemoryTransport` (tests); `RelayTransport` en F3 | Sí |
 | `AudioService` | Captura/reproducción/Opus nativos (vía `core/platform`) | Nativo + falso (tests) | Sí |
 | `SecureChannel` | Handshake y AEAD sobre la biblioteca de ADR-0006 | 1 (+ vectores) | No |
 | `KeyStore` | Generar/guardar identidad envuelta por Keystore | Nativo + memoria (tests) | Sí |

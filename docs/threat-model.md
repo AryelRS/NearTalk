@@ -80,12 +80,13 @@ contexto, explicando el beneficio (spec §12).
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Detectar red local y transporte | F0.2 | Instalación (normal) |
 | `CHANGE_WIFI_MULTICAST_STATE` | `MulticastLock` para mDNS/NSD | F0.2 | Instalación (normal) |
 | `RECORD_AUDIO` | Hablar | F1.7 | Primer PTT |
-| `CAMERA` | Escanear QR | F1.3 | Al abrir el escáner |
+| `CAMERA` | Escanear QR con `flutter_zxing` (ADR-0011) | F1.3 | Al abrir el escáner |
 | `POST_NOTIFICATIONS` (API 33+) | Notificación persistente y acciones | F1.8 | Al activar `AVAILABLE` en segundo plano |
 | `FOREGROUND_SERVICE` + tipo(s) (`MEDIA_PLAYBACK`, `MICROPHONE`) | Recibir con pantalla bloqueada | F1.8 | Instalación; tipos según F0.4 |
 | `WAKE_LOCK` | Mantener CPU durante una sesión activa | F1.8 (si F0.4 lo exige) | Instalación |
 | `BLUETOOTH_CONNECT` (API 31+) | Ruta de audio Bluetooth | F2.2 | Al elegir salida BT |
 | `NEARBY_WIFI_DEVICES` (API 33+) / ubicación (API < 33) | Wi-Fi Direct / Aware | F3 | Al activar ese transporte |
+| `ACCESS_LOCAL_NETWORK` (Android 17, `targetSdk` 37+) | Todo tráfico LAN (TCP/UDP, mDNS); NearTalk necesita conexiones entrantes, por lo que el selector del sistema no basta (R-017) | Al subir `targetSdk` a 37 | Al pasar a `AVAILABLE` o al emparejar por primera vez |
 
 Prohibidos: contactos del teléfono, ubicación para LAN, almacenamiento externo, `READ_PHONE_STATE` (el estado de
 llamada se obtiene vía foco de audio), cualquier permiso de publicidad.

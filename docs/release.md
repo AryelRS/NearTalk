@@ -46,7 +46,7 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/), en es
    - [ ] Manifest fusionado revisado (permisos, componentes exportados).
    - [ ] `CHANGELOG.md` y `PROJECT_STATUS.md` actualizados; versión incrementada en `pubspec.yaml`.
    - [ ] `applicationId` definitivo y `neartalk.applicationIdProvisional=false` (DP-002; obligatorio para publicar).
-3. Build: `flutter build apk --release --split-per-abi` (y AAB si DP-013 incluye Play).
+3. Build: `flutter build apk --release --split-per-abi` (GitHub Releases/F-Droid) y `flutter build appbundle --release` (Google Play), ADR-0012.
 4. Firma con clave de release **fuera del repo** (ADR-0012): `android/key.properties` (`storeFile`,
    `storePassword`, `keyAlias`, `keyPassword`; ignorado por git) o variables `NEARTALK_KEYSTORE_PATH`,
    `NEARTALK_KEYSTORE_PASSWORD`, `NEARTALK_KEY_ALIAS`, `NEARTALK_KEY_PASSWORD`. Copia de seguridad cifrada del

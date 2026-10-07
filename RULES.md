@@ -75,7 +75,7 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
 | Tamaño | Impacto medido en APK (`--analyze-size`). |
 | Seguridad | ¿Permisos, red, código nativo, telemetría? ¿Avisos en OSV/GitHub Advisories? |
 | Servicios propietarios | ¿Arrastra Google Play Services, Firebase, ML Kit u otro servicio cerrado? → **prohibido** (NFR-005) |
-| Compatibilidad | ¿Soporta nuestra versión de Flutter y la `minSdk` (DP-009)? |
+| Compatibilidad | ¿Soporta nuestra versión de Flutter y `minSdk` 29 (ADR-0010)? |
 | Sustitución | ¿Puede aislarse detrás de un archivo/módulo para reemplazarla? |
 
 - Prohibidas: analítica, publicidad, crash reporting de terceros, `google_fonts`, cualquier SDK que haga red sin

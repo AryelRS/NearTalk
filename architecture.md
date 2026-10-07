@@ -171,7 +171,7 @@ Qué se persiste (y solo esto; ADR-0005):
 |---|---|---|
 | Clave privada de identidad | Crítica | Cifrada con clave no exportable del Android Keystore (AS-005) |
 | Contactos: clave pública, alias, política por contacto, favorito, bloqueo | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
-| Ajustes: estado de recepción preferido, límites, salida de audio, consentimiento de datos | Media | Mismo almacén |
+| Ajustes: estado de recepción preferido, `maxTransmissionSeconds` (60, ADR-0015), salida de audio, `allow_mobile_data` (`false` por defecto, DP-011) | Media | Mismo almacén |
 | Contadores de cuota de Zumbido | Baja | **Memoria** (se reinician al reiniciar el proceso; aceptable) |
 
 Nunca se persiste: PCM, frames Opus, jitter buffers, claves de sesión, nonces, historial de sesiones,
@@ -190,6 +190,7 @@ No hay APIs remotas en v0.1. La "API" de NearTalk es su **protocolo entre pares*
   `version | tipo | id de sesión | contador | carga cifrada`.
 - Versión mayor desconocida o incompatible → rechazo explícito y seguro con código de error; nunca "mejor esfuerzo" (NFR-006).
 - Validación estricta de entrada: longitudes máximas, tipos conocidos, contador monótono (anti-replay).
+- Sesiones PTT de v0.1 estrictamente 1:1, identificadas por `session_id` para admitir multiparte en F2 (ADR-0015).
 - Separación de planos (propuesta, ADR-0007): **control** fiable (handshake, solicitud/aceptación/cierre de
   sesión, Zumbidos, presencia) y **media** no fiable (frames de voz).
 - La especificación del wire format y sus vectores de prueba se escriben en F0.6 (`docs/protocol/`).
@@ -215,7 +216,7 @@ Orden de evaluación (el primero que rechaza gana):
 4. DND del sistema o llamada en curso → rechazar o silenciar (OQ-011, spec §6).
 5. `FAVORITES_ONLY` y contacto no favorito → rechazar.
 6. Permiso específico del evento (`live_voice`, `buzz`) → aplicar.
-7. Pantalla bloqueada → aplicar `locked_screen_output`.
+7. Pantalla bloqueada → aplicar `locked_screen_output` (por defecto `notify_only`: notificar sin reproducir, ADR-0014).
 8. Cuotas (Zumbido, duración) → descartar excedentes.
 
 Al emisor solo se le comunica `No disponible` genérico (OQ-003); el motivo interno queda en el receptor.
@@ -246,7 +247,9 @@ En modo público no hay contactos: se aplican estado de recepción, silencio loc
   (`debug`/`profile`/`release`) y, si hace falta, flags de compilación con `--dart-define`
   leídos con `bool.fromEnvironment` en un único `AppConfig` (se crea con el primer flag real).
 - Ningún secreto en configuración: NearTalk no tiene API keys. La firma de release vive fuera del repo
-  (`android/key.properties`, ignorado por git; `docs/release.md` §4).
+  (`android/key.properties` o variables `NEARTALK_*`; `docs/release.md` §4).
+- Identidad Android centralizada en `android/gradle.properties` (`neartalk.applicationId`, provisional hasta DP-002;
+  ADR-0012). `minSdk` 29 (ADR-0010).
 - *Flavors* (`dev`/`prod` con `applicationIdSuffix`) solo si se necesita instalar dos variantes a la vez.
 
 ## 14. Internacionalización
@@ -287,8 +290,8 @@ trabajo > 8 ms fuera del isolate de UI.
 
 NearTalk escala en **capacidades**, no en usuarios de un servidor:
 
-- Transportes nuevos (hotspot, Direct, Aware, relay) se añaden como implementaciones de la abstracción de
-  transporte sin tocar sesión ni política.
+- Transportes nuevos se añaden como implementaciones de `Transport` (`LocalTransport` en F1; `RelayTransport` en
+  F3) sin tocar sesión ni política (ADR-0002, DP-008).
 - El concepto de canal (`channel_id` versionado) sirve a emergencia (F2) y a familia/trabajo (F3).
 - El protocolo evoluciona por versión con rechazo explícito de incompatibles.
 - Escala de datos local pequeña (AS-016): sin bases de datos complejas mientras no haga falta.
