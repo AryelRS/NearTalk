@@ -4,31 +4,44 @@ import 'dart:typed_data';
 
 import 'package:neartalk/core/crypto/sodium.dart';
 import 'package:neartalk/core/platform/keystore.dart';
+import 'package:neartalk/core/result.dart';
 
 /// In-memory stand-in for the Android Keystore: AEAD with the context as AD,
 /// so tampering and swapped documents fail like on a device.
 final class FakeKeystore implements Keystore {
-  final _key = SecretKey.random();
+  var _key = SecretKey.random();
   var _counter = 0;
 
-  /// Makes every call fail, like a lost Keystore key.
+  /// Makes every call fail transiently, like a busy Keystore.
   bool broken = false;
 
   @override
-  Future<Uint8List?> wrap(Uint8List plaintext, String context) async {
-    if (broken) return null;
+  Future<Result<Uint8List>> wrap(Uint8List plaintext, String context) async {
+    if (broken) return const Err(StorageFailure());
     final n = _counter++;
     final header = Uint8List(8)..buffer.asByteData().setUint64(0, n);
-    return Uint8List.fromList([
-      ...header,
-      ...aeadSeal(_key, n, utf8.encode(context), plaintext),
-    ]);
+    return Ok(
+      Uint8List.fromList([
+        ...header,
+        ...aeadSeal(_key, n, utf8.encode(context), plaintext),
+      ]),
+    );
   }
 
   @override
-  Future<Uint8List?> unwrap(Uint8List blob, String context) async {
-    if (broken || blob.length < 8) return null;
+  Future<Result<Uint8List>> unwrap(Uint8List blob, String context) async {
+    if (broken) return const Err(StorageFailure());
+    if (blob.length < 8) return const Err(StorageFailure(permanent: true));
     final n = blob.buffer.asByteData(blob.offsetInBytes).getUint64(0);
-    return aeadOpen(_key, n, utf8.encode(context), blob.sublist(8));
+    final plaintext = aeadOpen(_key, n, utf8.encode(context), blob.sublist(8));
+    return plaintext == null
+        ? const Err(StorageFailure(permanent: true)) // tampered or key lost
+        : Ok(plaintext);
+  }
+
+  @override
+  Future<void> reset() async {
+    _key.destroy();
+    _key = SecretKey.random();
   }
 }

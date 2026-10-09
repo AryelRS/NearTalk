@@ -36,7 +36,7 @@ final class SettingsRepository {
         final name = doc['displayName'];
         final seen = doc['onboardingSeen'];
         if (name is! String || !isValidName(name) || seen is! bool) {
-          return const Err(StorageFailure());
+          return const Err(StorageFailure(permanent: true));
         }
         _settings.value = Settings(displayName: name, onboardingSeen: seen);
         return const Ok(null);

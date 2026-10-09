@@ -141,7 +141,7 @@ final class ContactsRepository {
               Contact._fromJson(c as Map<String, dynamic>),
           ];
         } on Object {
-          return const Err(StorageFailure()); // a document we cannot trust
+          return const Err(StorageFailure(permanent: true)); // untrusted
         }
         final now = _now();
         final kept = all

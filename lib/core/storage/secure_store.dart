@@ -29,8 +29,7 @@ final class SecureStore {
     final file = _file(name);
     await _writes[name]; // read our own pending writes
     try {
-      final plaintext = await _keystore.unwrap(await file.readAsBytes(), name);
-      return plaintext == null ? const Err(StorageFailure()) : Ok(plaintext);
+      return await _keystore.unwrap(await file.readAsBytes(), name);
     } on PathNotFoundException {
       return const Ok(null);
     } on FileSystemException {
@@ -60,7 +59,7 @@ final class SecureStore {
         } on FormatException {
           // Falls through: unreadable.
         }
-        return const Err(StorageFailure());
+        return const Err(StorageFailure(permanent: true));
     }
   }
 
@@ -85,13 +84,19 @@ final class SecureStore {
   }
 
   Future<Result<void>> _replace(File file, String name, Uint8List data) async {
-    final Uint8List? blob;
+    final Result<Uint8List> wrapped;
     try {
-      blob = await _keystore.wrap(data, name);
+      wrapped = await _keystore.wrap(data, name);
     } finally {
       data.fillRange(0, data.length, 0);
     }
-    if (blob == null) return const Err(StorageFailure());
+    final Uint8List blob;
+    switch (wrapped) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        blob = value;
+    }
     try {
       await _directory.create(recursive: true);
       final temp = File('${file.path}.tmp');
@@ -100,6 +105,16 @@ final class SecureStore {
       return const Ok(null);
     } on FileSystemException {
       return const Err(StorageFailure());
+    }
+  }
+
+  /// Deletes every document; with [Keystore.reset], starting over (T-34).
+  Future<void> clear() async {
+    await Future.wait(_writes.values);
+    try {
+      await _directory.delete(recursive: true);
+    } on PathNotFoundException {
+      // Nothing stored yet.
     }
   }
 
