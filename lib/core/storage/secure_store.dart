@@ -8,6 +8,8 @@ import 'package:neartalk/core/result.dart';
 
 /// Encrypted local documents (ADR-0016): one file per document in a directory
 /// excluded from backups, wrapped by the [Keystore] and replaced atomically.
+// ponytail: every write rewrites the whole document; fine for tens of contacts
+// (AS-016), revisit with ADR-0016 if documents grow.
 /// Every document starts with its own `schemaVersion` (`docs/release.md` §6).
 final class SecureStore {
   SecureStore(this._directory, this._keystore);
@@ -24,6 +26,7 @@ final class SecureStore {
   /// [StorageFailure] if it exists but cannot be read.
   Future<Result<Uint8List?>> read(String name) async {
     final file = _file(name);
+    await _writes[name]; // read our own pending writes
     try {
       final plaintext = await _keystore.unwrap(await file.readAsBytes(), name);
       return plaintext == null ? const Err(StorageFailure()) : Ok(plaintext);

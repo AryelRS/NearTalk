@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:neartalk/core/logging/log.dart';
 
 /// Wraps local store documents with a non-exportable Android Keystore key
 /// (ADR-0016, AS-005). [context] names the document and is authenticated, so a
@@ -49,9 +50,12 @@ final class AndroidKeystore implements Keystore {
       // wipe it. The codec's own buffer waits for the GC (T-20, ADR-0016).
       return reply == null ? null : Uint8List.fromList(reply);
     } on PlatformException {
+      Log.warning('keystore', '$method failed');
       return null;
     } on MissingPluginException {
-      return null; // an engine without the channel registered
+      // An engine without the channel registered.
+      Log.warning('keystore', '$method failed: no channel');
+      return null;
     }
   }
 }
