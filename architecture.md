@@ -160,7 +160,8 @@ Patrón MVVM de la guía oficial de arquitectura de Flutter (ADR-0004):
 - **Estado efímero de widget** (foco, animación, campo de texto) vive en `StatefulWidget`.
 - **DI manual:** `main.dart` crea un objeto `AppDependencies` inmutable con servicios y repositorios y lo pasa
   a `NearTalkApp`; las rutas construyen ViewModels a partir de él. Sin service locator global ni paquete de estado.
-  `AppDependencies` se crea con la primera dependencia real (F1.2); antes sería una clase vacía.
+  `AppDependencies` se crea con la primera dependencia que use la UI (`IdentityRepository`, en F1.3); antes sería
+  una clase vacía.
 - Estado de una sola fuente: cada dato tiene un dueño (p. ej., `ReceiveState` → `core/policy`). Las vistas no
   duplican estado que pueden derivar.
 
@@ -170,8 +171,8 @@ Qué se persiste (y solo esto; ADR-0005):
 
 | Dato | Sensibilidad | Dónde |
 |---|---|---|
-| Clave privada de identidad | Crítica | Cifrada con clave no exportable del Android Keystore (AS-005) |
-| Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo, `h` del emparejamiento (`docs/protocol/v1.md` §4.5) | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
+| Identidad: clave privada X25519 y `device_id` | Crítica | Documento binario envuelto por una clave AES-256-GCM no exportable del Android Keystore (AS-005, ADR-0016); en memoria, en `sodium_malloc` |
+| Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo, `h` del emparejamiento (`docs/protocol/v1.md` §4.5) | Alta (grafo social) | Almacén local cifrado (ADR-0016) |
 | Emparejamientos `pending` (`device_id`, clave pública, nombre, `h`, fecha) y marca `ack_h` (`docs/protocol/v1.md` §4.5) | Alta | Mismo almacén; caducan a los 7 días |
 | Última dirección conocida de cada contacto (IPv4 y puerto; `docs/protocol/v1.md` §7.1) | Media | Mismo almacén; se borra con el contacto o al recibir `UNPAIR` |
 | Ajustes: estado de recepción preferido, `maxTransmissionSeconds` (60, ADR-0015), salida de audio, `allow_mobile_data` (`false` por defecto, DP-011) | Media | Mismo almacén |

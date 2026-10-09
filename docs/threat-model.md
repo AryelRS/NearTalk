@@ -53,7 +53,7 @@ STRIDE aplicado + tabla de spec §14.
 | T-17 | Interrupción en situación sensible (sonar en mal momento) | — | DND sin bypass, respeto a DND del sistema y llamadas, control de pantalla bloqueada | Diseño |
 | T-18 | Notificación en pantalla bloqueada revela con quién hablas | I | `VISIBILITY_PRIVATE` + versión pública genérica (OQ-009) | Abierto |
 | T-19 | Inundación o repetición del mensaje 1 del handshake (CPU, batería, acciones repetibles) | DoS, T | Límite de tasa por origen y global antes de cualquier DH; carga del mensaje 1 no confiable; ninguna acción visible hasta el primer paquete de transporte válido (ADR-0006 C2); los límites no deben convertirse en DoS: presupuestos separados para IP conocidas y desconocidas (T-23) | Diseño |
-| T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); mitigación parcial con destrucción explícita y memoria nativa `sodium_malloc` para claves de larga vida (puertas de ADR-0006) | Aceptado |
+| T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); mitigación parcial con destrucción explícita y memoria nativa `sodium_malloc` para claves de larga vida (puertas de ADR-0006; `SecretKey` en `lib/core/crypto/sodium.dart` desde F1.2). El texto en claro del almacén local pasa brevemente por el heap de Kotlin y de Dart (ADR-0016) | Aceptado |
 | T-21 | Atacante con la foto del QR que intenta igualar el SAS en un ataque de intermediario | S | SAS ≥ 48 bits derivado con HKDF, QR de un solo uso con expiración corta, comparación obligatoria entre pantallas físicas (ADR-0006 C4) | Diseño |
 | T-22 | Mensaje 1 de KK capturado y repetido: corta canales, envenena la dirección cacheada o revela si alguien sigue siendo contacto (extiende T-19) | T, DoS | Efectos solo tras el primer `CONTROL` válido del iniciador; memoria de las últimas 256 `e` que coincidieron con un contacto; el límite de canales por contacto se cuenta en el primer `CONTROL`, así que una repetición no gasta el turno (`docs/protocol/v1.md` §7.2) | Diseño |
 | T-23 | Agotar los presupuestos de handshake o las conexiones a medio abrir desde la LAN (DoS de recepción y emparejamiento) | DoS | Presupuestos separados para IP conocidas y desconocidas; 2 conexiones a medio abrir por IP con expulsión; solo cuentan los mensajes 1 de emparejamiento que verifican la PSK (§4.3, §11). Residual: con un QR activo, un atacante con ≥ 20 IP en la LAN agota el presupuesto de IP desconocidas e impide el emparejamiento (se genera otro QR); un contacto que cambió de IP compite en ese presupuesto | Aceptado en parte |
@@ -70,7 +70,8 @@ STRIDE aplicado + tabla de spec §14.
 
 - **Criptografía:** solo bibliotecas auditadas; ninguna primitiva propia; patrones estándar; vectores de prueba
   oficiales; nonces nunca reutilizados; claves de sesión efímeras (ADR-0006).
-- **Almacenamiento:** clasificación de `architecture.md` §8; identidad envuelta por Keystore; escritura atómica.
+- **Almacenamiento:** clasificación de `architecture.md` §8; documentos en `noBackupFilesDir` envueltos con AES-256-GCM del
+  Keystore y el nombre del documento como dato asociado; escritura atómica (ADR-0016).
 - **Comunicaciones:** E2E sobre cualquier transporte; en LAN no se usa TLS (AS-010); hacia Internet (F3) TLS 1.3
   además de E2E; nunca HTTP en claro (`usesCleartextTraffic="false"` cuando exista código HTTP; los sockets locales no dependen
   de ese ajuste y siempre van cifrados por E2E).

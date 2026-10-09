@@ -129,6 +129,19 @@ ganancia digital añadida; tonos de prueba a −30 dBFS o menos. Ante un pitido,
    revisar `adb logcat` filtrado por el proceso.
 5. Anotar dispositivos, versión de Android, red y resultados en `PROJECT_STATUS.md` (y en el ADR si fijan una decisión).
 
+### 7.4 Pruebas de integración en un dispositivo
+
+`integration_test/` usa el Keystore y los canales reales. Con un solo dispositivo conectado:
+
+```bash
+TMPDIR="$HOME/.cache/neartalk-tmp" flutter test integration_test/identity_test.dart -d <serie>
+adb shell bmgr backupnow <package>      # debe rechazarla: la app no participa en copias (ADR-0016)
+```
+
+`identity_test.dart` (F1.2) crea la identidad en un subdirectorio propio, la recarga con instancias nuevas (lo que ve
+un reinicio del proceso), comprueba que la clave privada no está en claro en el disco y que un documento manipulado
+o renombrado falla; al terminar borra su directorio.
+
 ## 8. Pruebas de rendimiento
 
 Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado, recepción en segundo plano.

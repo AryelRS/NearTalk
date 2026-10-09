@@ -8,6 +8,21 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ## [Unreleased]
 
+### Added
+
+- Núcleo criptográfico (`lib/core/crypto`, F1.2): libsodium 1.0.21 mediante `sodium` 4.0.4, `Noise_KK` y
+  `Noise_IKpsk1`, claves por canal, contadores del emisor y ventana anti-replay de 128; reproduce los vectores
+  oficiales de Noise y todos los del protocolo v1.
+- Identidad local persistente (clave X25519 y `device_id`) en un almacén de documentos cifrados con el Android
+  Keystore, con escritura atómica (ADR-0016).
+
+### Security
+
+- `tool/check.sh` verifica el SHA-256 del código fuente de libsodium que compila el paquete `sodium` (la firma
+  minisign se comprobó al fijarlo).
+- Las claves de larga vida viven en memoria `sodium_malloc` y se borran al destruirse; el almacén local queda fuera
+  de las copias de seguridad (`noBackupFilesDir`).
+
 ## [0.0.2] - 2026-10-09
 
 Fase 0 cerrada: base, decisiones de producto, spikes y protocolo v1 aprobado. No distribuible.
