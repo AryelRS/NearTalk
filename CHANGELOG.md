@@ -12,16 +12,22 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 - Núcleo criptográfico (`lib/core/crypto`, F1.2): libsodium 1.0.21 mediante `sodium` 4.0.4, `Noise_KK` y
   `Noise_IKpsk1`, claves por canal, contadores del emisor y ventana anti-replay de 128; reproduce los vectores
-  oficiales de Noise y los de handshake, claves, SAS y tramas del protocolo v1, en el host y en un dispositivo ARM.
+  oficiales de Noise y los de handshake, claves, SAS y tramas del protocolo v1 (en un dispositivo ARM, el vector de
+  sesión y el SAS).
 - Identidad local persistente (clave X25519 y `device_id`) en un almacén de documentos cifrados con el Android
-  Keystore, con escritura atómica (ADR-0016).
+  Keystore, con escritura atómica (ADR-0016). La UI empezará a usarla con el emparejamiento (F1.3).
 
 ### Security
 
 - `tool/check.sh` verifica el SHA-256 del código fuente de libsodium que compila el paquete `sodium` (la firma
   minisign se comprobó al fijarlo).
-- Las claves de larga vida viven en memoria `sodium_malloc` y se borran al destruirse; el almacén local queda fuera
-  de las copias de seguridad (`noBackupFilesDir`).
+- Las claves viven en memoria `sodium_malloc` y se borran al destruirse; el almacén local queda fuera de las copias
+  de seguridad (`noBackupFilesDir`).
+- Otras apps ya no pueden capturar el audio que reproduce NearTalk (`android:allowAudioPlaybackCapture="false"`).
+
+### Data
+
+- Documento `identity` versionado: `schemaVersion` (1), clave privada y `device_id`, envuelto por el Keystore.
 
 ## [0.0.2] - 2026-10-09
 

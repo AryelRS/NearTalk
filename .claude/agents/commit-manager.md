@@ -31,8 +31,8 @@ secuencia de commits pequeños, coherentes y fáciles de revisar. Reglas de refe
 - Mensaje en **inglés**, [Conventional Commits](https://www.conventionalcommits.org/):
   - Asunto: `<type>(<scope>): <imperative summary>`, ≤ 72 caracteres, minúscula inicial, sin punto final.
   - Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
-  - Ámbitos: `policy`, `session`, `protocol`, `crypto`, `transport`, `audio`, `ui`, `theme`, `l10n`, `android`,
-    `adr`, `deps`, `tooling`, `spike`, `agents`, `status`.
+  - Ámbitos: `policy`, `session`, `protocol`, `crypto`, `identity`, `storage`, `transport`, `audio`, `ui`, `theme`,
+    `l10n`, `android`, `adr`, `deps`, `tooling`, `spike`, `agents`, `status`.
   - Cuerpo (si aporta): qué y **por qué**, líneas ≤ 72, referencias a IDs (`F0.2`, `ADR-0007`, `OQ-004`).
   - Cambio incompatible: `!` tras el ámbito y pie `BREAKING CHANGE: …`.
   - DCO: hacer commit siempre con `git commit -s` (añade `Signed-off-by` con la identidad de `git config`);

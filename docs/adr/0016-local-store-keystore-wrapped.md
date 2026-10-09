@@ -40,6 +40,9 @@ contactos (AS-016). Nada de esto puede aparecer en copias de seguridad (ADR-0005
 - **Fallos:** un documento que no se descifra (clave del Keystore perdida, archivo dañado o cambiado) se devuelve
   como `StorageFailure`, nunca se sustituye en silencio. Una identidad ilegible no se regenera sola: los contactos
   confían en su clave.
+- **Puente escrito a mano:** `KeystoreChannel.kt` es un `MethodChannel` con tres métodos, no un puente de Pigeon
+  (ADR-0002). Para tres métodos con bytes y cadenas, Pigeon añadiría una dependencia y código generado sin ganar
+  nada; se migra si el puente crece.
 - **Código:** `KeystoreChannel.kt` (cifrado en una cola de tareas en segundo plano), `lib/core/platform/keystore.dart`
   (puerto con una implementación en memoria para los tests), `lib/core/storage/secure_store.dart` e
   `lib/core/identity/identity.dart`. En memoria, la privada vive en `sodium_malloc` (ADR-0006 M-06).

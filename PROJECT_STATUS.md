@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-09 |
-| Fase activa | **Fase 1** (Fase 0 cerrada; protocolo v1 aprobado el 2026-10-09) · F1.2 lista para empezar · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **Fase 1** · F1.2 ✅ (2026-10-09) · F1.1 🟡 y núcleo de F1.4 hechos · siguiente: F1.3 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F1.2: núcleo cripto desde `git checkout e75395f -- spikes/crypto`, con las puertas de ADR-0006 y reproduciendo todos los vectores de `test/fixtures/protocol/v1/`. 2) Revisión visual de F1.1 en dispositivos. 3) Antes de F1.5: medir el despertar por TCP (R-020). |
+| Salud | `tool/check.sh` ✅ (99 tests; pruebas de integración en dispositivo en `integration_test/`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
+| Siguiente tarea recomendada | 1) F1.3: emparejamiento QR (parser con `qr.json`, prólogos con `prologue.json`, `AppDependencies`, distinguir fallos del Keystore, T-34). 2) Revisión visual de F1.1 en dispositivos. 3) Antes de F1.5: medir el despertar por TCP (R-020). 4) Antes de F1.6: TD-006. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,18 +25,18 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 lista |
+| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.2 ✅ (2026-10-09): núcleo cripto, identidad y ADR-0016; F1.4: `decideVoice` hecho |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001…0008, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
+- **Tomadas:** ADR-0001…0008, ADR-0010…0016 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
 - **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-001, OQ-003, OQ-005, OQ-006, OQ-008…OQ-011 y OQ-013 (resueltas: OQ-002, OQ-004, OQ-007 y
   OQ-012). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
 
-Ninguno en el producto. Herramientas: R-018 (build hook de `sodium` con espacios en la ruta; solución con `TMPDIR`).
+Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` automático en `tool/check.sh`; tras un build interrumpido, `rm -rf .dart_tool/hooks_runner/shared/sodium`).
 
 ## Deuda técnica
 
@@ -47,6 +47,11 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium` con espacios
 | TD-003 | Acciones de GitHub en CI/Dependabot sin fijar por SHA ni verificadas contra un remoto real. | F0.0 | Al crear remoto |
 | TD-004 | ~~Falta archivo `LICENSE`~~ — **resuelta** el 2026-10-06 (GPL-3.0-or-later). | F0.0 | ✅ |
 | TD-005 | Icono de la app y splash son los de Flutter por defecto. | F0.0 | F1.9 |
+| TD-006 | Cada clave transitoria del handshake hace su propio `sodium_malloc`: un KK cuesta 13–15 ms en el Redmi (profile) frente a 1,9 ms del spike. Pasar las transitorias a una zona protegida por handshake y medir con 50 contactos. | F1.2 | Antes de F1.6 (C2) |
+| TD-007 | Reportar R-018 (EXDEV y "Directory not empty" del build hook) al proyecto `libsodium_dart_bindings`. | F1.2 | Sin fecha (externo) |
+| TD-008 | `Keystore.unwrap` y el canal Kotlin devuelven el mismo fallo para manipulación, clave perdida, canal ausente y fallo transitorio (T-34). | F1.2 | F1.3 |
+| TD-009 | La verificación del SHA-256 de libsodium solo corre en `tool/check.sh`; el job de release debe ejecutarla (T-16). | F1.2 | F1.9 |
+| TD-010 | `Handshake.kk` recalcula la pública local en cada intento; aceptar la de `Identity` para abaratar la prueba de candidatos (C2, T-19). | F1.2 | F1.6 |
 
 ## Riesgos activos principales
 
@@ -61,6 +66,40 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-09 — F1.2 cerrada: identidad local y núcleo criptográfico
+
+- **Objetivo:** promover el núcleo criptográfico del spike con las puertas de ADR-0006 y guardar la identidad de forma
+  segura.
+- **Trabajo completado:**
+  - `sodium` 4.0.4 fijado, con la firma minisign de libsodium comprobada y su SHA-256 en `tool/check.sh`; `TMPDIR`
+    automático (R-018).
+  - `lib/core/crypto` (Noise KK/IKpsk1, claves por canal, contadores y ventana) con los vectores de Noise, handshake,
+    claves, SAS y tramas.
+  - Almacén de documentos envuelto por el Keystore e identidad (ADR-0016, Accepted).
+  - Revisión `security-reviewer` (sin críticos ni altos; 3 medios y 7 bajos corregidos) y `code-reviewer` (sin
+    bloqueantes; correcciones de tooling y documentación aplicadas).
+  - Validación en el Redmi Note 9S: Keystore real, reinicio del proceso, copias rechazadas, vector de sesión en ARM.
+    La prueba encontró que el canal devuelve una vista inmodificable y que la captura de audio estaba permitida;
+    ambos corregidos.
+- **Archivos modificados:** `lib/core/{crypto,identity,platform,storage}/**`, `lib/core/result.dart`,
+  `lib/shared/ui_state.dart`, `android/app/src/main/{AndroidManifest.xml,kotlin/**}`, `test/core/**`,
+  `integration_test/**`, `tool/check.sh`, `pubspec.*`, `docs/adr/{0006,0016,README}.md`,
+  `docs/reviews/2026-10-09-seguridad-f1.2.md`, `docs/{threat-model,testing,requirements}.md`, `architecture.md`,
+  `design.md`, `ROADMAP.md`, `RULES.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+  `.claude/agents/commit-manager.md`.
+- **Decisiones tomadas:** ADR-0016 (documentos en `noBackupFilesDir` envueltos con AES-256-GCM del Keystore, nombre
+  como dato asociado, escritura atómica); el Keystore no exige desbloqueo para recibir con la pantalla bloqueada (T-32);
+  puente del Keystore escrito a mano en vez de Pigeon; `allowAudioPlaybackCapture="false"` (T-35).
+- **Problemas encontrados:** el códec del canal devuelve vistas inmodificables (no se podían borrar); `flutter test`
+  desinstala la app al terminar, así que el reinicio se prueba con `flutter run`; segundo fallo del build hook de
+  `sodium` (R-018).
+- **Deuda técnica introducida:** TD-006…TD-010.
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ (99 tests, incluido el escaneo del heap en Linux); en el Redmi:
+  `crypto_test` ✅ (KK 13–15 ms en profile), `identity_test` ✅, reinicio `create`/`verify` ✅, `bmgr` rechaza la copia.
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-09 — F0.6 cerrada: protocolo v1 aprobado
 

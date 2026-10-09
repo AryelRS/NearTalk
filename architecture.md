@@ -239,8 +239,12 @@ En modo público no hay contactos: se aplican estado de recepción, silencio loc
 
 - **Errores esperados** (red, permisos, política, protocolo) se devuelven como valores: `Result<T>` sellado
   (`Ok`/`Err`, `lib/core/result.dart`) con una jerarquía sellada `Failure`. Existen `NetworkFailure`,
-  `PermissionFailure` y `UnexpectedFailure`; las demás (p. ej. par inalcanzable, rechazo de política, protocolo
-  incompatible, cripto, timeout) se añaden con el primer código que las produzca.
+  `PermissionFailure`, `StorageFailure` (almacén local ilegible, ADR-0016) y `UnexpectedFailure`; las demás (p. ej.
+  par inalcanzable, rechazo de política, protocolo incompatible, timeout) se añaden con el primer código que las
+  produzca.
+- **Excepción en `core/crypto`** (ADR-0006 B-02): ante entrada del par, un handshake lanza la única `CryptoFailure` y
+  los openers devuelven `null`, sin decir nunca por qué falló. La capa de protocolo los traduce a silencio o cierre
+  del canal (`docs/protocol/v1.md` §12); no llegan a la UI.
 - **Errores de programación** (`StateError`, `ArgumentError`) se lanzan y no se capturan para ocultarlos.
 - El ViewModel traduce `Failure` → `UiState` (`design.md` §6); la vista nunca ve excepciones.
 - Fallar cerrado: ante cualquier duda de seguridad o política, rechazar y destruir la sesión.

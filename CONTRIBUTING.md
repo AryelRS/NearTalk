@@ -5,7 +5,10 @@ Internet. Antes de proponer una función, compruébala contra la regla de decisi
 
 ## 1. Preparar el entorno
 
-Requisitos: Flutter **3.44.8** (stable) o superior compatible, Android SDK con `compileSdk` 36, Git.
+Requisitos: Flutter **3.44.8** (stable) o superior compatible, Android SDK con `compileSdk` 36 y NDK, Git, y un
+compilador de C con `make` en el equipo: el paquete `sodium` compila libsodium desde su código fuente la primera vez
+que se ejecutan los tests o se compila la app. Si la ruta del repositorio tiene espacios, exporta
+`TMPDIR="$HOME/.cache/neartalk-tmp"` antes de `flutter test`, `run` o `build` (`tool/check.sh` lo hace solo; R-018).
 Para casi todo lo relacionado con red y audio necesitarás **dos dispositivos Android físicos**.
 
 ```bash
