@@ -1,6 +1,6 @@
 # ADR-0002: Núcleo en Dart, bordes nativos y un engine de ámbito de aplicación
 
-- **Estado:** Accepted — validación de F0.4 casi completa (2026-10-07; falta la batería de 8 h)
+- **Estado:** Accepted — validado en F0.4 (2026-10-09) con la degradación por fabricante documentada
 - **Fecha:** 2026-10-06
 - **Decisores:** arquitectura
 - **Relacionado:** spec §10, §12, INV-003, DP-008, R-001, R-002, ADR-0001, ADR-0008
@@ -87,8 +87,33 @@ pesa); respuesta → primer audio 94–420 ms.
 4. Las caídas repetidas se castigan con 30 min sin servicio: el núcleo no puede caer en bucle, y la app debe detectar
    y mostrar el estado degradado al abrirse (spec §12).
 
-**Pendiente para cerrar la validación:** batería de 8 h en `AVAILABLE`; deslizamiento manual en la HONOR (MagicOS);
-Android 14+ (tipos de servicio en primer plano, R-003) sin dispositivo en el laboratorio.
+**Noche en `AVAILABLE` (2026-10-07 → 09):** receptores en los dos teléfonos, deslizados a mano fuera de recientes,
+bloqueados y con batería. Motivos de salida según `dumpsys activity exit-info`:
+
+| Dispositivo | Qué pasó |
+|---|---|
+| Redmi / MIUI | A los ~19 min, `OTHER KILLS BY SYSTEM` con descripción `OneKeyClean` (limpiador de MIUI) mató el proceso con el servicio en primer plano activo; el sistema **no** lo reinició |
+| HONOR / MagicOS | El deslizamiento manual no lo mató. A las 6 h 25 min `iAwareR[LowMem](fg-service)` lo mató; `START_STICKY` lo reinició, volvió a morir al minuto y a reiniciarse, vivió 21,7 h más y murió por tercera vez sin volver |
+
+- **Supervivencia:** en los dos fabricantes, el servicio en primer plano no basta para pasar la noche sin exenciones
+  del usuario. Un motor nativo (opción 1) no lo arreglaría: estos mecanismos matan el proceso entero.
+- **Energía atribuida a la app** (HONOR, 28,6 h de servicio en primer plano, sin sesiones): 4,39 mAh, casi todo Wi-Fi
+  y 33 s de CPU en total → ~1,2 mAh por 8 h (0,02 % de 6506 mAh). Estimaciones del perfil de energía del fabricante.
+- **Base del dispositivo:** el Redmi, ya sin la app, gastó un 8 % en 12,3 h con la pantalla apagada (~5,3 % por 8 h),
+  así que el presupuesto debe medir lo atribuible a la app, no la caída total de la batería
+  (`docs/performance-budget.md` §5).
+
+**Conclusión de la validación:** la opción 2 se mantiene. Lo que falla es la supervivencia frente a los mecanismos de
+ahorro de cada fabricante, y se trata como degradación segura (spec §12) en F1.8: detectar al abrir la app que el
+sistema la detuvo (`ApplicationExitInfo` en API 30+; en API 29, la última hora de vida que el servicio anotó),
+decírselo al usuario con la hora, guiarle a las exenciones de su fabricante (inicio automático, ahorro de batería sin
+restricciones, bloquear en recientes) y validar esa guía con una noche completa por fabricante. Android 14+ (tipos de
+servicio en primer plano, R-003) sigue sin dispositivo en el laboratorio.
+
+## Spike
+
+`spikes/background/` se eliminó al cerrar esta validación (`RULES.md` §10); se recupera con
+`git checkout 885361d -- spikes/background`.
 
 ## Actualización 2026-10-06 — DP-008 aprobado (abstracción de transporte)
 
