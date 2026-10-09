@@ -21,6 +21,7 @@ import math
 import pathlib
 import struct
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -190,6 +191,16 @@ def run_handshake(pattern, prologue, si, sr, ei, er, psk=None, payloads=(b'', b'
     assert i.read(1, m2) == payloads[1]
     assert i.h == r.h and i.split() == r.split()
     return m1, m2, i.h, i.split()
+
+
+def rejected_message_1(pattern, prologue_i, prologue_r, si, sr, rs_for_r, psk_i=None, psk_r=None):
+    """A message 1 the responder must reject: it closes without replying."""
+    m1 = Handshake(pattern, True, prologue_i, si, test_key(0x61), rs=x25519_pub(sr), psk=psk_i).write(0)
+    try:
+        Handshake(pattern, False, prologue_r, sr, test_key(0x62), rs=rs_for_r, psk=psk_r).read(0, m1)
+    except InvalidTag:
+        return m1
+    raise AssertionError(f'{pattern} message 1 was accepted')
 
 
 def check_noise_reference():
@@ -375,7 +386,22 @@ def handshake_vectors():
         'first_pair_hello_tcp': hx(tcp(control_frame(bytes.fromhex(pkeys['k_control_i2r']), 0, hello))),
     }
     assert len(p1) + 2 == 98 and len(p2) + 2 == 50 and len(m1) + 2 == 50 and len(m2) + 2 == 50
-    return {'session_kk': session, 'pairing_ikpsk1': pairing}
+    # Message 1 that must be rejected, against the responders above.
+    wrong_psk = test_key(0x5d)
+    guessed = qr_payload(x25519_pub(INVITER_STATIC), psk=wrong_psk)
+    bad_pair = rejected_message_1('IKpsk1', prologue_pairing(guessed), prologue_pairing(payload), INVITEE_STATIC,
+                                  INVITER_STATIC, None, psk_i=wrong_psk, psk_r=PSK)
+    stranger = test_key(0x33)
+    bad_session = rejected_message_1('KK', prologue_session(), prologue_session(), stranger, b, x25519_pub(a))
+    rejected = [
+        {'note': 'HS_PAIR_1 built with a wrong psk (and its QR): pairing_ikpsk1\'s inviter closes without replying '
+                 'and counts it only in the IP budget (§4.3)', 'psk': hx(wrong_psk),
+         'hs_pair_1_tcp': hx(tcp(u8(VERSION) + u8(KIND['HS_PAIR_1']) + bad_pair))},
+        {'note': 'HS_SESSION_1 from a stranger: no contact of session_kk\'s responder matches, so it closes without '
+                 'replying 250 ± 50 ms later (§7.2)', 'stranger_static': hx(stranger),
+         'hs_session_1_tcp': hx(tcp(u8(VERSION) + u8(KIND['HS_SESSION_1']) + bad_session))},
+    ]
+    return {'session_kk': session, 'pairing_ikpsk1': pairing, 'rejected_message_1': rejected}
 
 
 def key_vectors():
@@ -529,10 +555,14 @@ def frame_vectors():
     hdr = bytearray(m)
     hdr[5] ^= 1  # rx_index is in the AD
 
-    def media_bad(reason, opus, **kw):
+    def media_bad(reason, opus, counts=True, **kw):
         args = dict(rx_index=0x00C0FFEE, counter=50, session_id=SID, frame_seq=9)
         args.update(kw)
-        return {'reason': reason, 'plane': 'udp', 'datagram': hx(media_datagram(CONTROL_KEY, opus=opus, **args))}
+        return {'reason': reason, 'counts_as_violation': counts,
+                'datagram': hx(media_datagram(CONTROL_KEY, opus=opus, **args))}
+
+    def unauthenticated(reason, datagram):
+        return {'reason': reason, 'counts_as_violation': False, 'datagram': hx(datagram)}
 
     return {
         'key': hx(CONTROL_KEY),
@@ -544,7 +574,10 @@ def frame_vectors():
         ],
         'media': {
             'negotiated': {'session_id': SID, 'rx_index': 0x00C0FFEE, 'frame_ms': 20, 'bitrate_kbps': 24, 'S': s},
-            'note': 'Each invalid datagram is checked on its own, from the state left by the two code 0/3 valid ones.',
+            'note': 'Each invalid datagram is checked on its own, from the state left by the two code 0/3 valid ones. '
+                    'Only those that pass the AEAD count toward the 50-violation rule (§6.3).',
+            'opus_note': 'The opus bytes are stand-ins with a valid TOC and the right length, not decodable audio.',
+            'opus_decodable': False,
             'valid': [
                 {'note': 'code 0', 'counter': 42, 'frame_seq': 7, 'opus': hx(opus_cbr(s)), 'datagram': hx(m)},
                 {'note': 'code 3, one frame, Opus padding', 'counter': 43, 'frame_seq': 8,
@@ -559,12 +592,14 @@ def frame_vectors():
                 media_bad('40 ms packet in a 20 ms transmission', opus_cbr(s, toc=0x50)),
                 media_bad('session_id of another transmission', opus_cbr(s), session_id=SID + 1),
                 media_bad('frame_seq more than 100 past the last accepted (8)', opus_cbr(s), frame_seq=8 + 101),
-                {'reason': 'header altered (AD)', 'plane': 'udp', 'datagram': hx(bytes(hdr))},
-                {'reason': 'counter 2^48', 'plane': 'udp', 'datagram': hx(
-                    u8(VERSION) + u8(KIND['MEDIA']) + u32(0x00C0FFEE) + u64(MAX_COUNTER) + bytes(84))},
-                {'reason': 'version 2', 'plane': 'udp', 'datagram': hx(b'\x02' + bytes(m[1:]))},
-                {'reason': 'unknown kind 0x21', 'plane': 'udp', 'datagram': hx(b'\x01\x21' + bytes(m[2:]))},
-                {'reason': 'longer than 358 bytes', 'plane': 'udp', 'datagram': hx(biggest + b'\0')},
+                unauthenticated('header altered (AD)', bytes(hdr)),
+                unauthenticated('counter 2^48', u8(VERSION) + u8(KIND['MEDIA']) + u32(0x00C0FFEE) + u64(MAX_COUNTER)
+                                + bytes(84)),
+                unauthenticated('version 2', b'\x02' + bytes(m[1:])),
+                unauthenticated('unknown kind 0x21', b'\x01\x21' + bytes(m[2:])),
+                unauthenticated('longer than 358 bytes', biggest + b'\0'),
+                media_bad('rx_index of no accepted transmission', opus_cbr(s), counts=False, rx_index=0x00C0FFEF),
+                unauthenticated('duplicate of the code 0 valid datagram (counter 42 already marked)', m),
             ],
             'replay_window': {'size': 128, 'sequence': replay_sequence()},
         },

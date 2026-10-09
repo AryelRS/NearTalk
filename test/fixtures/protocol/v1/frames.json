@@ -29,7 +29,9 @@
       "bitrate_kbps": 24,
       "S": 60
     },
-    "note": "Each invalid datagram is checked on its own, from the state left by the two code 0/3 valid ones.",
+    "note": "Each invalid datagram is checked on its own, from the state left by the two code 0/3 valid ones. Only those that pass the AEAD count toward the 50-violation rule (§6.3).",
+    "opus_note": "The opus bytes are stand-ins with a valid TOC and the right length, not decodable audio.",
+    "opus_decodable": false,
     "valid": [
       {
         "note": "code 0",
@@ -53,63 +55,73 @@
     "invalid": [
       {
         "reason": "opus shorter than S (not constant size)",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2ce21ae487190e9520c6b1db6fc4592f4d"
       },
       {
         "reason": "opus longer than S",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc00d7621765c0250eb6366fef58a81fc907e"
       },
       {
         "reason": "stereo TOC",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfa869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc0d747996ac82cbe16b8423afa15f4dba4"
       },
       {
         "reason": "two frames (code 1)",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbff869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc003a20220d757668a0fa961d37658d07e"
       },
       {
         "reason": "40 ms packet in a 20 ms transmission",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbe6869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc031dff3948d801d485aa99c9592620a3d"
       },
       {
         "reason": "session_id of another transmission",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0284c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc0dff774fac96ac2d2c1cea37ff0967b04"
       },
       {
         "reason": "frame_seq more than 100 past the last accepted (8)",
-        "plane": "udp",
+        "counts_as_violation": true,
         "datagram": "012000c0ffee000000000000003243ca0287c5fbf8dffe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc08086d4987070858278e30e2e36575a9d"
       },
       {
         "reason": "header altered (AD)",
-        "plane": "udp",
+        "counts_as_violation": false,
         "datagram": "012000c0ffef000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
       },
       {
         "reason": "counter 2^48",
-        "plane": "udp",
+        "counts_as_violation": false,
         "datagram": "012000c0ffee0001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
       },
       {
         "reason": "version 2",
-        "plane": "udp",
+        "counts_as_violation": false,
         "datagram": "022000c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
       },
       {
         "reason": "unknown kind 0x21",
-        "plane": "udp",
+        "counts_as_violation": false,
         "datagram": "012100c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
       },
       {
         "reason": "longer than 358 bytes",
-        "plane": "udp",
+        "counts_as_violation": false,
         "datagram": "0120000000010000000000000000bbed810f1e1642209ba71d2a9e78828339aa8805ec79d551a19de6fe7096373a18cc6f963602e42237123099f23d191c193efc150c29f47673e55496cfed8aba7555f5102dca0ac579c92bef2b1cdaeb1d9149abbd22b82357cf2859484d362e90ede4983a9e3cabcc01e1d6176a84bfd78dde6a1b8317a5901fa3f2e6e7a20c3031a058b69df98f1f93dd918fbebe15ce83cde2e0e86a054dbc279dadec6f8f86352b6b21137a5ec4551fa38d50e00f9d6744a9cdbd637d6b761aa693d61d5b1de8bd0d2478df069e568a1628527b2c79449a425eb7300a3c4a0901d50f3331ed7d0b22992b6aff949acb0c3f0e8a31ab59a43be29ce9f2b190b4dcf07442e0b40ae7d1dfe735b2c6355963579d55a7b276185a39864fdf993defbe7e11c08bd5267d718d8b9a07b91626ec728f6180a3d902901d8a743bfaeb7ffd69abd7c19cea5011eac160c81562277f053d79b4077fe47e97db14d100"
+      },
+      {
+        "reason": "rx_index of no accepted transmission",
+        "counts_as_violation": false,
+        "datagram": "012000c0ffef000000000000003243ca0287c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc0912698ab48453ef3829716a89cedb886"
+      },
+      {
+        "reason": "duplicate of the code 0 valid datagram (counter 42 already marked)",
+        "counts_as_violation": false,
+        "datagram": "012000c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
       }
     ],
     "replay_window": {

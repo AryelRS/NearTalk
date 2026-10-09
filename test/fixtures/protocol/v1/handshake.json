@@ -39,5 +39,17 @@
       "display": "778 865 027 482 537"
     },
     "first_pair_hello_tcp": "003601100000000000000000cbc03c6bb81929fe50ccf7fb4b00df0f7724e9642eadc2099932bde552c6d32aac30709f33f8f30de7880c94"
-  }
+  },
+  "rejected_message_1": [
+    {
+      "note": "HS_PAIR_1 built with a wrong psk (and its QR): pairing_ikpsk1's inviter closes without replying and counts it only in the IP budget (§4.3)",
+      "psk": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d",
+      "hs_pair_1_tcp": "006201014049502db92ca2342c3f92dac5d6de7c85db5df5407a5b4996ce39f2efb7e827599645571af65c9b00093801461c4567ecb6d53e191b9126fc54d96b80afe9ebab7f0aa2f6589119b89b9b80d7bbf9250ebab496e680f97905cac6d9f202350d"
+    },
+    {
+      "note": "HS_SESSION_1 from a stranger: no contact of session_kk's responder matches, so it closes without replying 250 ± 50 ms later (§7.2)",
+      "stranger_static": "3333333333333333333333333333333333333333333333333333333333333333",
+      "hs_session_1_tcp": "003201034049502db92ca2342c3f92dac5d6de7c85db5df5407a5b4996ce39f2efb7e827b3cce426eb8cae2ffaf2d8ad181427de"
+    }
+  ]
 }
