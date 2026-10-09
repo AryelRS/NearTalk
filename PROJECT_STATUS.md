@@ -93,7 +93,8 @@ Ver `CHANGELOG.md` `[Unreleased]`.
   puente del Keystore escrito a mano en vez de Pigeon; `allowAudioPlaybackCapture="false"` (T-35).
 - **Problemas encontrados:** el códec del canal devuelve vistas inmodificables (no se podían borrar); `flutter test`
   desinstala la app al terminar, así que el reinicio se prueba con `flutter run`; segundo fallo del build hook de
-  `sodium` (R-018).
+  `sodium` (R-018); `tool/check.sh` fallaba la primera vez tras cambiar de rama porque los paquetes resueltos eran
+  los de la rama anterior (ahora ejecuta `pub get` antes de los guardrails si hace falta).
 - **Deuda técnica introducida:** TD-006…TD-010.
 - **Pruebas ejecutadas:** `tool/check.sh` ✅ (99 tests, incluido el escaneo del heap en Linux); en el Redmi:
   `crypto_test` ✅ (KK 13–15 ms en profile), `identity_test` ✅, reinicio `create`/`verify` ✅, `bmgr` rechaza la copia.
