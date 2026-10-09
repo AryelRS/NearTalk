@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-09 |
-| Fase activa | **F0.6** (especificación del protocolo v1; F0.2–F0.5 cerradas) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.6** 🟡 (borrador de `docs/protocol/v1.md` y vectores listos; faltan revisiones y aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F0.6: `docs/protocol/v1.md` con sesiones 1:1 (ADR-0015), emparejamiento IKpsk1/KK (ADR-0006), transporte TCP+UDP y descubrimiento por última IP + NSD (ADR-0007/0002), audio (ADR-0008), OQ-012 y vectores en `test/fixtures/protocol/`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
+| Siguiente tarea recomendada | 1) F0.6: revisión del borrador por `architect` y `security-reviewer` (la persona usuaria decide si se lanzan los agentes), aprobación del propietario y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -24,7 +24,7 @@
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
-| F0.6 Protocolo v1 | ⬜ Pendiente; desbloqueada |
+| F0.6 Protocolo v1 | 🟡 Borrador y vectores (2026-10-09); faltan revisiones y aprobación |
 | F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
@@ -61,6 +61,28 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-09 — F0.6: borrador del protocolo v1
+
+- **Objetivo:** escribir el wire format y las máquinas de estado antes del código de producción.
+- **Trabajo completado:** `docs/protocol/v1.md` (QR, IKpsk1 + SAS de 15 dígitos, canales salientes KK por TCP, media
+  UDP con claves por canal, transmisión con `notify_only`/`ask`, ambos sentidos, Zumbido, `UNPAIR`, límites, errores,
+  versionado); `tool/protocol_vectors.py` y `test/fixtures/protocol/v1/` (5 archivos, deterministas); OQ-002 y
+  OQ-012 resueltas, OQ-001/OQ-013 con su mecanismo de protocolo; referencias sincronizadas.
+- **Archivos modificados:** `docs/protocol/v1.md`, `tool/protocol_vectors.py`, `test/fixtures/protocol/v1/*.json`,
+  `architecture.md`, `docs/adr/{0002,0006,0014}.md`, `docs/requirements.md`, `ROADMAP.md`, `CHANGELOG.md`,
+  `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** canales **salientes** (cada lado transmite por el suyo; resuelve ambos sentidos sin
+  desempates); claves por canal derivadas con HKDF (control y media separados); `display_name` cifrado en
+  `PAIR_HELLO` en vez de en el QR; IP del QR solo privadas o de enlace local; conexión con intentos a 0/300/700 ms
+  para despertar al par; `pending` caduca a los 7 días; bit alto de `msg_type` = ignorable.
+- **Problemas encontrados:** ninguno.
+- **Deuda técnica introducida:** ninguna. El generador de vectores usa Python + `cryptography` (herramienta, no
+  dependencia de la app).
+- **Pruebas ejecutadas:** generador ejecutado dos veces con salida idéntica; `tool/check.sh guardrails` ✅.
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** aprobación del borrador por el propietario.
 
 ### 2026-10-09 — F0.4 cerrada: la noche en `AVAILABLE`
 
