@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-07 |
-| Fase activa | **F0.4** 🟡 (validación de ADR-0002 casi completa; prueba nocturna de batería en curso) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Última actualización | 2026-10-09 |
+| Fase activa | **F0.6** (especificación del protocolo v1; F0.2–F0.5 cerradas) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (49 tests) · spike `spikes/background` 3/3 tests, análisis limpio |
-| Siguiente tarea recomendada | 1) Leer la prueba nocturna (2026-10-07 → 08): receptores `AVAILABLE` en HONOR y Redmi, deslizados a mano, desenchufados ≥ 8 h. Por la mañana: `adb` a ambos, `dumpsys batterystats` (desde la desconexión) y comprobar que el proceso sigue vivo (MagicOS). Con eso, cerrar F0.4 y eliminar `spikes/background`. 2) F1.2 (núcleo cripto, desde `git checkout e75395f -- spikes/crypto`). |
+| Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
+| Siguiente tarea recomendada | 1) F0.6: `docs/protocol/v1.md` con sesiones 1:1 (ADR-0015), emparejamiento IKpsk1/KK (ADR-0006), transporte TCP+UDP y descubrimiento por última IP + NSD (ADR-0007/0002), audio (ADR-0008), OQ-012 y vectores en `test/fixtures/protocol/`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -22,9 +22,9 @@
 | F0.1 Decisiones de producto | ✅ Completada (2026-10-06): DP-001…DP-013 aprobadas; ADR-0010…0015 |
 | F0.2 Spike LAN | ✅ Completada (2026-10-07): ADR-0007 Accepted con mediciones en 3 dispositivos |
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
-| F0.4 Spike segundo plano | 🟡 ADR-0002 confirmado en HONOR y Redmi (18/19 sesiones ≤ 1 s); falta la batería de 8 h |
+| F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
-| F0.6 Protocolo v1 | ⬜ Pendiente (depende de F0.2–F0.5) |
+| F0.6 Protocolo v1 | ⬜ Pendiente; desbloqueada |
 | F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
@@ -61,6 +61,28 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-09 — F0.4 cerrada: la noche en `AVAILABLE`
+
+- **Objetivo:** leer la prueba nocturna y cerrar la validación de ADR-0002.
+- **Trabajo completado:** con `dumpsys activity exit-info` y `batterystats`: MIUI (`OneKeyClean`) mató el servicio en
+  primer plano del Redmi a los ~19 min sin reiniciarlo; MagicOS (`iAwareR[LowMem]`) mató el de la HONOR a las 6 h 25 min,
+  `START_STICKY` lo reinició dos veces y murió por tercera vez a las ~28 h. La app gasta ~1,2 mAh por 8 h (0,02 %). La
+  opción 2 de ADR-0002 se mantiene; la degradación (detectar, avisar, guiar a las exenciones y validarlas una noche
+  por fabricante) pasa a F1.8. Spike eliminado (recuperable desde `885361d`); resultados crudos en
+  `~/.cache/neartalk-lab/background-results/`.
+- **Archivos modificados:** `docs/adr/{0002,0007}.md`, `docs/{performance-budget,requirements}.md`, `ROADMAP.md`,
+  `PROJECT_STATUS.md`, `spikes/background/**` (eliminado).
+- **Decisiones tomadas:** el presupuesto de batería en `AVAILABLE` mide lo atribuido a la app (≤ 1 % por 8 h), no la
+  caída total (el Redmi solo ya gasta ~5 % por 8 h).
+- **Problemas encontrados:** la noche no fue una medición limpia de 8 h (la HONOR tuvo 6 h de pantalla en su ventana y
+  la app del Redmi murió pronto); logcat rotó, así que la causa salió de `exit-info`. Queda por saber si el
+  `OneKeyClean` del Redmi lo provocó el botón "limpiar todo" de recientes o la limpieza automática al bloquear.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ (49 tests).
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-07 — F0.4: recepción en segundo plano en dos dispositivos
 
