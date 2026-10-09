@@ -35,10 +35,19 @@ final class IdentityRepository {
 
   /// The identity, or a [StorageFailure] when a stored identity cannot be
   /// read. A stored identity is never replaced silently: contacts know its key.
-  Future<Result<Identity>> loadOrCreate() => _identity ??= _load().then((r) {
-    if (r is Err) _identity = null; // let a later call retry
-    return r;
-  });
+  Future<Result<Identity>> loadOrCreate() => _identity ??= _loadOnce();
+
+  /// Failures are not cached: a later call retries.
+  Future<Result<Identity>> _loadOnce() async {
+    try {
+      final result = await _load();
+      if (result is Err) _identity = null;
+      return result;
+    } catch (_) {
+      _identity = null;
+      rethrow;
+    }
+  }
 
   Future<Result<Identity>> _load() async {
     switch (await _store.read(_document)) {
@@ -60,14 +69,13 @@ final class IdentityRepository {
           SecretKey.random(),
           randomBytes(_deviceIdLength),
         );
-        final written = await _store.write(
-          _document,
-          Uint8List.fromList([
-            _schemaVersion,
-            ...identity.privateKey.copyBytes(),
-            ...identity.deviceId,
-          ]),
-        );
+        final key = identity.privateKey.copyBytes();
+        final document = Uint8List(_length)
+          ..[0] = _schemaVersion
+          ..setAll(1, key)
+          ..setAll(1 + keyLength, identity.deviceId);
+        key.fillRange(0, keyLength, 0);
+        final written = await _store.write(_document, document); // wipes it
         if (written case Err(:final failure)) {
           identity.privateKey.destroy();
           return Err(failure);

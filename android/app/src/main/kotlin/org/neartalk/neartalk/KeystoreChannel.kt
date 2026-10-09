@@ -10,7 +10,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import java.security.GeneralSecurityException
 import java.security.KeyStore
-import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -39,22 +38,31 @@ object KeystoreChannel {
                         "wrap" -> result.success(wrap(call.argument("data")!!, call.argument("context")!!))
                         "unwrap" -> {
                             val plain = unwrap(call.argument("data")!!, call.argument("context")!!)
-                            result.success(plain) // encoded here, so the array can be wiped
-                            plain.fill(0)
+                            try {
+                                result.success(plain) // encoded here, so the array can be wiped
+                            } finally {
+                                plain.fill(0)
+                            }
                         }
                         else -> result.notImplemented()
                     }
-                } catch (e: GeneralSecurityException) {
-                    result.error("keystore", null, null) // no message: it may carry details
-                } catch (e: ProviderException) {
+                } catch (e: Exception) {
+                    // No message or stack trace: they may carry details.
                     result.error("keystore", null, null)
                 }
             }
     }
 
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as SecretKey?)?.let { return it }
+    private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    /** Reads never create the key: a missing key must surface as a failure, not be replaced. */
+    private fun existingKey(): SecretKey =
+        keyStore().getKey(ALIAS, null) as SecretKey? ?: throw GeneralSecurityException("no key")
+
+    @Synchronized
+    private fun keyForWriting(): SecretKey {
+        val store = keyStore()
+        if (store.containsAlias(ALIAS)) return store.getKey(ALIAS, null) as SecretKey
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -68,18 +76,21 @@ object KeystoreChannel {
 
     /** `iv || ciphertext || tag`; the Keystore picks a random IV. Wipes [plain]. */
     private fun wrap(plain: ByteArray, context: String): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        cipher.updateAAD(context.toByteArray())
-        val sealed = cipher.doFinal(plain)
-        plain.fill(0)
-        return cipher.iv + sealed
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, keyForWriting())
+            cipher.updateAAD(context.toByteArray())
+            val sealed = cipher.doFinal(plain)
+            return cipher.iv + sealed
+        } finally {
+            plain.fill(0)
+        }
     }
 
     private fun unwrap(blob: ByteArray, context: String): ByteArray {
         if (blob.size < IV_BYTES + TAG_BITS / 8) throw GeneralSecurityException()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
+        cipher.init(Cipher.DECRYPT_MODE, existingKey(), GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
         cipher.updateAAD(context.toByteArray())
         return cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
     }

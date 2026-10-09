@@ -17,6 +17,9 @@ final class SecureStore {
 
   static final _validName = RegExp(r'^[a-z][a-z0-9_]*$');
 
+  /// The last write of each document; the next one waits for it.
+  final _writes = <String, Future<void>>{};
+
   /// The document, `Ok(null)` if it was never written, or a
   /// [StorageFailure] if it exists but cannot be read.
   Future<Result<Uint8List?>> read(String name) async {
@@ -32,11 +35,23 @@ final class SecureStore {
   }
 
   /// Replaces the document: after a crash it holds the old or the new
-  /// version, never a mix. Wipes [data].
-  Future<Result<void>> write(String name, Uint8List data) async {
+  /// version, never a mix. Writes to one document run one at a time, in call
+  /// order, so they never share the temporary file. Wipes [data].
+  Future<Result<void>> write(String name, Uint8List data) {
     final file = _file(name);
-    final blob = await _keystore.wrap(data, name);
-    data.fillRange(0, data.length, 0);
+    final previous = _writes[name] ?? Future<void>.value();
+    final result = previous.then((_) => _replace(file, name, data));
+    _writes[name] = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<Result<void>> _replace(File file, String name, Uint8List data) async {
+    final Uint8List? blob;
+    try {
+      blob = await _keystore.wrap(data, name);
+    } finally {
+      data.fillRange(0, data.length, 0);
+    }
     if (blob == null) return const Err(StorageFailure());
     try {
       await _directory.create(recursive: true);

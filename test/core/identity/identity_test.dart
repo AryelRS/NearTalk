@@ -64,6 +64,18 @@ void main() {
     expect((await load(repository())).publicKey, original.publicKey);
   });
 
+  test('a document of another length or schema version is refused', () async {
+    for (final document in [
+      Uint8List(49)..[0] = 2, // unknown schemaVersion
+      Uint8List(48)..[0] = 1, // short
+      Uint8List(50)..[0] = 1, // long
+    ]) {
+      await SecureStore(dir, keystore).write('identity', document);
+      final result = await repository().loadOrCreate();
+      expect((result as Err).failure, isA<StorageFailure>());
+    }
+  });
+
   test(
     'a failed first write leaves nothing behind and can be retried',
     () async {

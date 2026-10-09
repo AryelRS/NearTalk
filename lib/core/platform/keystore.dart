@@ -12,7 +12,8 @@ abstract interface class Keystore {
   Future<Uint8List?> wrap(Uint8List plaintext, String context);
 
   /// The plaintext, or null if the blob does not authenticate (tampered,
-  /// another document or a lost Keystore key).
+  /// another document or a lost Keystore key). The caller owns the returned
+  /// buffer and wipes it.
   Future<Uint8List?> unwrap(Uint8List blob, String context);
 }
 
@@ -40,12 +41,17 @@ final class AndroidKeystore implements Keystore {
     String context,
   ) async {
     try {
-      return await _channel.invokeMethod<Uint8List>(method, {
+      final reply = await _channel.invokeMethod<Uint8List>(method, {
         'data': data,
         'context': context,
       });
+      // The codec hands back an unmodifiable view: copy it so the caller can
+      // wipe it. The codec's own buffer waits for the GC (T-20, ADR-0016).
+      return reply == null ? null : Uint8List.fromList(reply);
     } on PlatformException {
       return null;
+    } on MissingPluginException {
+      return null; // an engine without the channel registered
     }
   }
 }
