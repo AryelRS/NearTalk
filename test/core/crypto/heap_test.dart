@@ -10,7 +10,7 @@ import 'package:neartalk/core/crypto/channel.dart';
 import 'package:neartalk/core/crypto/noise.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 
-import 'fixtures.dart';
+import '../fixtures.dart';
 
 const _mask = 0x5a5a5a5a5a5a5a5a;
 

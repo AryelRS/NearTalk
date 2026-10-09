@@ -12,7 +12,9 @@ sealed class UiState<T> {
     NetworkFailure() => Offline<T>(),
     PermissionFailure(:final permission, :final permanently) =>
       PermissionDenied<T>(permission, permanently: permanently),
-    StorageFailure() || UnexpectedFailure() => Failed<T>(failure),
+    InvalidQrFailure() ||
+    StorageFailure() ||
+    UnexpectedFailure() => Failed<T>(failure),
   };
 }
 

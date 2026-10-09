@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/crypto/channel.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 
-import 'fixtures.dart';
+import '../fixtures.dart';
 
 const _control = 10; // version, kind, counter (protocol v1 §6.2)
 const _media = 14; // version, kind, rx_index, counter (§6.3)

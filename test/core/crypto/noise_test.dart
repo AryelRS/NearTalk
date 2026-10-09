@@ -6,7 +6,7 @@ import 'package:neartalk/core/crypto/channel.dart';
 import 'package:neartalk/core/crypto/noise.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 
-import 'fixtures.dart';
+import '../fixtures.dart';
 
 const _sessionPrologue = [0x4e, 0x65, 0x61, 0x72, 0x54, 0x61, 0x6c, 0x6b, 1, 2];
 

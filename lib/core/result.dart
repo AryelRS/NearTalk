@@ -44,6 +44,13 @@ final class StorageFailure extends Failure {
   const StorageFailure();
 }
 
+/// A scanned code is not a valid NearTalk invitation; [incompatible] when it is
+/// one from another protocol version (protocol v1 §4.2).
+final class InvalidQrFailure extends Failure {
+  const InvalidQrFailure({this.incompatible = false});
+  final bool incompatible;
+}
+
 /// Anything else that is recoverable by retrying. Never carries payloads or
 /// identifiers, so it is always safe to log (architecture.md §12).
 final class UnexpectedFailure extends Failure {
