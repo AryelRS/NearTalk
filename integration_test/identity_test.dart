@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // F1.2 on a device: the real Android Keystore wraps the identity, which
-// survives new store instances (what a process restart sees) and fails closed
-// when tampered with. Run: flutter test integration_test/identity_test.dart
+// survives new store instances and fails closed when tampered with.
+//   flutter test integration_test/identity_test.dart
+// A real process restart takes two runs with `adb shell am force-stop` (or a
+// reboot) in between, through `flutter run`, because `flutter test`
+// uninstalls the app and its Keystore key afterwards (docs/testing.md §7.4):
+//   flutter run --no-resident -t integration_test/identity_test.dart --dart-define=RESTART_PHASE=create
+//   flutter run --no-resident -t integration_test/identity_test.dart --dart-define=RESTART_PHASE=verify
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,14 +16,31 @@ import 'package:neartalk/core/identity/identity.dart';
 import 'package:neartalk/core/platform/keystore.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
-import 'package:neartalk/main.dart' as app;
+
+const _phase = String.fromEnvironment('RESTART_PHASE');
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('identity survives a process restart ($_phase)', (tester) async {
+    final root = await AndroidKeystore.storageDirectory();
+    final dir = Directory('${root.path}/restart_check');
+    final expected = File('${dir.path}/expected_public_key');
+    final result = await IdentityRepository(
+      SecureStore(dir, const AndroidKeystore()),
+    ).loadOrCreate();
+    final identity = (result as Ok<Identity>).value;
+    if (_phase == 'create') {
+      expect(expected.existsSync(), isFalse, reason: 'start from a clean dir');
+      expected.writeAsBytesSync(identity.publicKey); // public: fine in clear
+    } else {
+      expect(identity.publicKey, expected.readAsBytesSync());
+      dir.deleteSync(recursive: true);
+    }
+  }, skip: _phase.isEmpty);
+
   testWidgets('identity in the Keystore-wrapped store', (tester) async {
-    app.main(); // registers the Keystore channel through MainActivity
-    await tester.pumpAndSettle();
+    // MainActivity registers the Keystore channel on the engine; no UI needed.
     final root = await AndroidKeystore.storageDirectory();
     expect(root.path, endsWith('no_backup'));
     // A separate directory, so a real identity on the device is untouched.
@@ -49,7 +71,7 @@ void main() {
     expect(swapped, isA<Err<Uint8List?>>());
 
     dir.deleteSync(recursive: true);
-  });
+  }, skip: _phase.isNotEmpty);
 }
 
 bool _contains(List<int> haystack, List<int> needle) {
