@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-09 |
-| Fase activa | **F0.6** 🟡 (borrador de `docs/protocol/v1.md` y vectores listos; faltan revisiones y aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.6** 🟡 (revisión 2 de `docs/protocol/v1.md` con las dos revisiones integradas; falta la aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F0.6: revisión del borrador por `architect` y `security-reviewer` (la persona usuaria decide si se lanzan los agentes), aprobación del propietario y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
+| Siguiente tarea recomendada | 1) F0.6: verificación final de los revisores sobre la revisión 2, aprobación del propietario y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -24,13 +24,13 @@
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
-| F0.6 Protocolo v1 | 🟡 Borrador y vectores (2026-10-09); faltan revisiones y aprobación |
+| F0.6 Protocolo v1 | 🟡 Revisión 2 tras `architect` + `security-reviewer` (2026-10-09); falta la aprobación |
 | F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
-- **Tomadas:** ADR-0001…0008, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06) y DP-014 (2026-10-07) aprobadas por el propietario.
+- **Tomadas:** ADR-0001…0008, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
 - **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
   verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
 
@@ -61,6 +61,27 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-09 — F0.6: revisión del protocolo v1
+
+- **Objetivo:** revisar el borrador con `architect` y `security-reviewer` e integrar los hallazgos.
+- **Trabajo completado:** dos revisiones (sin críticos; 4 + 2 altos, 13 + 8 medios) integradas en la revisión 2 de
+  `docs/protocol/v1.md`; informe con trazabilidad en `docs/reviews/2026-10-09-protocolo-v1.md`; generador con Noise
+  KK/IKpsk1 propio validado contra los vectores oficiales, handshakes de extremo a extremo, ventana anti-replay,
+  media de tamaño constante y bordes; T-22…T-31; DP-015 y DP-016 aprobadas; AS-017…AS-019 y R-020 registrados.
+- **Archivos modificados:** `docs/protocol/v1.md`, `docs/reviews/2026-10-09-protocolo-v1.md`, `tool/protocol_vectors.py`,
+  `test/fixtures/protocol/v1/*.json`, `docs/{requirements,threat-model}.md`, `SECURITY.md`, `architecture.md`,
+  `docs/adr/{0006,0008}.md`, `ROADMAP.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** DP-015 (bloqueo indistinguible de "no disponible") y DP-016 (voz CBR sin huecos), del
+  propietario; sin respuesta de versión sin autenticar; efectos del handshake KK solo tras el primer `CONTROL`;
+  presupuestos de handshake separados para IP conocidas y desconocidas; vivacidad del emisor; cuotas por identidad.
+- **Problemas encontrados:** ninguno bloqueante.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** generador (autoprueba Noise contra cacophony, salida determinista); enlaces de la
+  documentación; `tool/check.sh guardrails` ✅.
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** aprobación del propietario.
 
 ### 2026-10-09 — F0.6: borrador del protocolo v1
 
