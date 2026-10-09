@@ -178,6 +178,17 @@ no pueden alcanzar a la vez y con certeza un acuerdo final (problema de los dos 
    `pending` con cliente modificado podría iniciar una sesión hacia A, que está `paired`; es aceptable porque esa
    persona ya confirmó el emparejamiento.
 
+## Erratas y cambios posteriores (2026-10-09, protocolo v1)
+
+- **Borrado de `pending`:** el diagrama dice "un `pending` propio se elimina" en `Failed`. Precisión: solo se borra
+  si llega `PAIR_ABORT`, un `h` distinto, la persona cancela o el fallo ocurre antes de persistirlo; si se pierde el
+  canal o vence un plazo con el `pending` ya persistido, se conserva para completarse en el siguiente contacto. Sin
+  esto, la asimetría `paired`/nada sería permanente (`docs/protocol/v1.md` §4.5).
+- **Bloqueados (DP-015):** "silencio criptográfico ante bloqueados" ya no se aplica. Un contacto bloqueado completa
+  el handshake KK y siempre ve `unavailable`; el silencio queda para extraños y contactos borrados, para que el
+  bloqueo no se distinga de "no disponible" (`docs/protocol/v1.md` §7.2).
+- **SAS:** 15 dígitos en cinco grupos (`docs/protocol/v1.md` §4.4).
+
 ## Criterios de salida de F0.5 (cumplidos el 2026-10-07)
 
 - [x] Elección documentada con licencia, estado de auditoría, mantenimiento y tamaño añadido.

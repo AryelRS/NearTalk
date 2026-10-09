@@ -132,7 +132,9 @@ ganancia.
 ## Decisión
 
 - libopus 1.6.1 desde fuente vía NDK/CMake (tarball oficial con SHA-256 fijado), 48 kHz mono, tramas de 20 ms,
-  `OPUS_APPLICATION_VOIP`, 24 kbps, complejidad 3. FEC en banda activado con `PACKET_LOSS_PERC` según la pérdida
+  `OPUS_APPLICATION_VOIP`, 24 kbps, complejidad 3, **tasa constante** (`OPUS_SET_VBR(0)`) con relleno hasta un
+  tamaño fijo y sin DTX en 1:1 (DP-016, 2026-10-09: el spike midió con VBR; el tamaño variable revela el contenido de
+  la voz cifrada). Medir calidad y batería con CBR en F1.7. FEC en banda activado con `PACKET_LOSS_PERC` según la pérdida
   observada: no cambió la inteligibilidad con pérdidas aisladas, pero recupera el 88–91 % de las tramas y solo gasta
   bits cuando se espera pérdida.
 - AAudio en C, sin Oboe: `minSdk` 29 cubre AAudio y los presets de captura.

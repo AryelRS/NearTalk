@@ -22,6 +22,8 @@ NearTalk está en **Fase 0** (sin versiones publicadas). Ninguna versión está 
 - **Audio efímero:** NearTalk no almacena ni reexpone audio recibido o emitido (spec §7). No puede impedir que
   un sistema comprometido o un dispositivo externo grabe el sonido.
 - **Red local no confiable:** voz y control van cifrados y autenticados extremo a extremo con bibliotecas auditadas.
+  Quien observa la red local sí ve metadatos: qué IP se comunican, cuándo, durante cuánto tiempo y a qué tasa nominal
+  (la voz va a tamaño constante para no revelar su contenido; `docs/protocol/v1.md` §14).
 - **Receptor soberano:** DND, bloqueos y cuotas se aplican en el dispositivo receptor; un emisor modificado no puede anularlos.
 - **Sin cuentas ni servidores obligatorios;** sin telemetría, analítica ni crash reporting de terceros.
 - **Modo público de emergencia:** canal abierto **sin confidencialidad**; cualquiera en el canal puede oír.

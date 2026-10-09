@@ -35,10 +35,10 @@ STRIDE aplicado + tabla de spec §14.
 | ID | Amenaza | Categoría | Mitigación | Estado |
 |---|---|---|---|---|
 | T-01 | Persona no autorizada en la misma Wi-Fi escucha o inyecta audio | I, T, S | Handshake autenticado mutuo + AEAD antes de cualquier audio (ADR-0006) | Diseño |
-| T-02 | Repetición de paquetes de control/voz capturados | T | Contadores + ventana anti-replay; claves por sesión | Diseño |
+| T-02 | Repetición de paquetes de control/voz capturados | T | Contadores + ventana anti-replay; claves por sesión; AD = cabecera completa y contador del emisor; contador estricto en TCP y ventana de 128 en UDP (`docs/protocol/v1.md` §5) | Diseño |
 | T-03 | Cliente modificado ignora DND o cuotas | E | Política y cuotas evaluadas solo en el receptor (INV-007) | Diseño |
 | T-04 | Contacto abusivo (spam de voz o Zumbidos) | DoS, acoso | Bloquear/silenciar desde pantalla y notificación; cuotas; DND sin bypass | Diseño |
-| T-05 | Rastreo de presencia por terceros en LAN | I | Nombre de servicio aleatorio por arranque, sin TXT; reconocimiento por handshake autenticado (OQ-004, ADR-0007). Siguen visibles la IP y la MAC aleatorizada por red: riesgo residual | Diseño (verificado en F0.2) |
+| T-05 | Rastreo de presencia por terceros en LAN | I | Nombre de servicio aleatorio por arranque, sin TXT; reconocimiento por handshake autenticado (OQ-004, ADR-0007). Siguen visibles la IP y la MAC aleatorizada por red: riesgo residual; las sondas de presencia y el barrido NSD también son tráfico observable (T-30) | Diseño (verificado en F0.2) |
 | T-06 | Dispositivo extraviado | I | Clave envuelta por Keystore; sin backups; revocación y re-emparejamiento | Diseño |
 | T-07 | Suplantación en emparejamiento (QR fotografiado, MITM) | S | `pairing_nonce` de un solo uso como PSK de IKpsk1, expiración obligatoria, SAS ≥ 48 bits comparado entre pantallas (ADR-0006 C3–C4). Quien fotografía el QR tiene lo mismo que el invitado legítimo: la comparación humana del SAS es la última defensa (T-21) | Diseño |
 | T-08 | Fuga de audio o claves por logs, crash dumps, cachés, backups | I | ADR-0005, logging sanitizado, `allowBackup=false`, sin SDKs de crash | Parcial (F0.0) |
@@ -52,9 +52,19 @@ STRIDE aplicado + tabla de spec §14.
 | T-16 | Dependencia comprometida (supply chain) | T | Política de dependencias, `pubspec.lock` versionado, revisión de cambios, Dependabot | Parcial (F0.0) |
 | T-17 | Interrupción en situación sensible (sonar en mal momento) | — | DND sin bypass, respeto a DND del sistema y llamadas, control de pantalla bloqueada | Diseño |
 | T-18 | Notificación en pantalla bloqueada revela con quién hablas | I | `VISIBILITY_PRIVATE` + versión pública genérica (OQ-009) | Abierto |
-| T-19 | Inundación o repetición del mensaje 1 del handshake (CPU, batería, acciones repetibles) | DoS, T | Límite de tasa por origen y global antes de cualquier DH; carga del mensaje 1 no confiable; ninguna acción visible hasta el primer paquete de transporte válido (ADR-0006 C2) | Diseño |
+| T-19 | Inundación o repetición del mensaje 1 del handshake (CPU, batería, acciones repetibles) | DoS, T | Límite de tasa por origen y global antes de cualquier DH; carga del mensaje 1 no confiable; ninguna acción visible hasta el primer paquete de transporte válido (ADR-0006 C2); los límites no deben convertirse en DoS: presupuestos separados para IP conocidas y desconocidas (T-23) | Diseño |
 | T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); mitigación parcial con destrucción explícita y memoria nativa `sodium_malloc` para claves de larga vida (puertas de ADR-0006) | Aceptado |
 | T-21 | Atacante con la foto del QR que intenta igualar el SAS en un ataque de intermediario | S | SAS ≥ 48 bits derivado con HKDF, QR de un solo uso con expiración corta, comparación obligatoria entre pantallas físicas (ADR-0006 C4) | Diseño |
+| T-22 | Mensaje 1 de KK capturado y repetido: corta canales, envenena la dirección cacheada o revela si alguien sigue siendo contacto (extiende T-19) | T, DoS | Efectos solo tras el primer `CONTROL` válido del iniciador; memoria de las últimas 256 `e` (`docs/protocol/v1.md` §7.2) | Diseño |
+| T-23 | Agotar los presupuestos de handshake o las conexiones a medio abrir desde la LAN (DoS de recepción y emparejamiento) | DoS | Presupuestos separados para IP conocidas y desconocidas; 2 conexiones a medio abrir por IP con expulsión; solo cuentan los mensajes 1 de emparejamiento que verifican la PSK (§4.3, §11) | Diseño |
+| T-24 | Respuesta de versión sin autenticar usada para bloquear contactos o empujar a instalar un APK falso | DoS, S | No existe: versión desconocida → silencio; la incompatibilidad solo se comunica por canal autenticado o por el QR (§13) | Diseño |
+| T-25 | Inferir el bloqueo o la política del receptor por el comportamiento del protocolo (OQ-003) | I | DP-015: el bloqueado completa el handshake y siempre ve `unavailable`; residual: la espera de `ask` frente a un rechazo inmediato | Diseño |
+| T-26 | Tamaño y cadencia de la voz cifrada revelan idioma o frases (VBR, DTX) | I | DP-016: CBR con relleno a tamaño fijo, sin huecos ni DTX en 1:1 (§6.3) | Diseño |
+| T-27 | Contacto abusivo mediante solicitudes de transmisión o Zumbidos en bucle (extiende T-04) | DoS, acoso | Cuotas por identidad en el receptor, evaluadas en cada mensaje (§8.2, §11) | Diseño |
+| T-28 | Entrada hostil de un contacto autenticado: paquetes Opus manipulados, `frame_seq` absurdos, inundación UDP | T, DoS | Validación antes de decodificar, tamaño fijo, 150 datagramas/s, socket UDP solo durante una transmisión aceptada (§6.3) | Diseño |
+| T-29 | QR manipulado o dirección cacheada que dirige conexiones fuera de la red local | T | Solo IP privadas o de enlace local en el QR; solo se conecta a subredes de interfaces propias (§4.2, §7.1) | Diseño |
+| T-30 | Sondas de presencia: revelan a cada contacto que la app está abierta y a un observador el conjunto de contactos en línea; instancia NSD hostil en el barrido (extiende T-05) | I | Solo contactos visibles, escalonadas, 1 cada 30 s; 1 handshake por contacto cada 10 s en el respondedor; barrido ≤ 16 instancias. Riesgo residual declarado | Aceptado en parte |
+| T-31 | Foto del QR: adelantarse al invitado, bloquear o consumir el QR; `device_id` y nombre no ligados al SAS (extiende T-07, T-11, T-21) | S | Un canal por QR con detección y aviso; contactos indexados por clave pública; plazos por paso; comparar los 15 dígitos del SAS (§4) | Diseño |
 
 ## 4. Controles por área
 
@@ -64,6 +74,8 @@ STRIDE aplicado + tabla de spec §14.
 - **Comunicaciones:** E2E sobre cualquier transporte; en LAN no se usa TLS (AS-010); hacia Internet (F3) TLS 1.3
   además de E2E; nunca HTTP en claro (`usesCleartextTraffic="false"` cuando exista código HTTP; los sockets locales no dependen
   de ese ajuste y siempre van cifrados por E2E).
+- **Versionado:** no hay respuesta de versión sin autenticar; la incompatibilidad solo se comunica por un canal
+  autenticado o por el QR (`docs/protocol/v1.md` §13, T-24).
 - **Validación de entradas:** `design.md` §14.
 - **Autenticación/autorización:** `architecture.md` §10.
 - **Logging seguro:** `architecture.md` §12; prohibido registrar audio, claves, nonces, payloads, QR, claves
@@ -121,4 +133,6 @@ Categorías MASVS v2 cubiertas: STORAGE, CRYPTO, AUTH, NETWORK, PLATFORM, CODE, 
 ## 8. Pendientes de seguridad
 
 OQ-005/006 (canal público), OQ-009 (notificaciones), OQ-010 (nombres), puertas de ADR-0006 antes de promover la
-cripto a `lib/core/crypto` (F1.2), revisión externa del protocolo antes de v1.0.
+cripto a `lib/core/crypto` (F1.2), medición del coste de los handshakes con 50 contactos y calibración de los
+presupuestos (F1.6, C2), reproducción de todos los vectores de `test/fixtures/protocol/v1/` (F1.2/F1.6), despertar
+por TCP (R-020) y revisión externa del protocolo antes de v1.0.

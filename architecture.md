@@ -171,9 +171,11 @@ Qué se persiste (y solo esto; ADR-0005):
 | Dato | Sensibilidad | Dónde |
 |---|---|---|
 | Clave privada de identidad | Crítica | Cifrada con clave no exportable del Android Keystore (AS-005) |
-| Contactos: clave pública, alias, política por contacto, favorito, bloqueo | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
+| Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
+| Emparejamientos `pending` (`device_id`, clave pública, nombre, `h`, fecha) y marca `ack_h` (`docs/protocol/v1.md` §4.5) | Alta | Mismo almacén; caducan a los 7 días |
+| Última dirección conocida de cada contacto (IPv4 y puerto; `docs/protocol/v1.md` §7.1) | Media | Mismo almacén; se borra con el contacto o al recibir `UNPAIR` |
 | Ajustes: estado de recepción preferido, `maxTransmissionSeconds` (60, ADR-0015), salida de audio, `allow_mobile_data` (`false` por defecto, DP-011) | Media | Mismo almacén |
-| Contadores de cuota de Zumbido | Baja | **Memoria** (se reinician al reiniciar el proceso; aceptable) |
+| Contadores de cuota (Zumbido, solicitudes), memoria de efímeras, caché de instancias NSD | Baja | **Memoria** (se reinician al reiniciar el proceso; aceptable) |
 
 Nunca se persiste: PCM, frames Opus, jitter buffers, claves de sesión, nonces, historial de sesiones,
 registros de quién habló ni contenidos de Zumbidos.
@@ -189,8 +191,8 @@ No hay APIs remotas en v0.1. La "API" de NearTalk es su **protocolo entre pares*
 
 - Especificación: [`docs/protocol/v1.md`](docs/protocol/v1.md); vectores en `test/fixtures/protocol/v1/`
   (generados por `tool/protocol_vectors.py`).
-- Toda trama y datagrama empieza por `version | kind` (NFR-004); el resto va cifrado con AEAD y la cabecera en claro
-  como dato asociado.
+- Toda trama y datagrama empieza por `version | kind` (NFR-004). Los mensajes de handshake son mensajes Noise; las
+  tramas de control y los datagramas de media van cifrados con AEAD y la cabecera en claro como dato asociado.
 - Versión mayor desconocida o incompatible → rechazo explícito y seguro con código de error; nunca "mejor esfuerzo" (NFR-006).
 - Validación estricta de entrada: longitudes máximas, tipos conocidos, contador monótono (anti-replay).
 - Sesiones PTT de v0.1 estrictamente 1:1, identificadas por `session_id` para admitir multiparte en F2 (ADR-0015).

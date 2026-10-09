@@ -152,7 +152,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] Matriz de evaluación (licencia, auditoría, mantenimiento, tamaño, F-Droid) — ADR-0006.
   - [x] Handshake + AEAD + anti-replay con vectores oficiales — `spikes/crypto/` (5/5 vectores, host).
   - [x] Medir costes en dispositivo de referencia (handshake 1,9 ms, frame 6 µs; 5/5 vectores en ARM64).
-  - [x] Diseñar flujo de emparejamiento (DP-006): máquina de estados en ADR-0006; IKpsk2 con el secreto del QR. Formato de SAS → F0.6.
+  - [x] Diseñar flujo de emparejamiento (DP-006): máquina de estados en ADR-0006; IKpsk1 con el secreto del QR. Formato de SAS → F0.6 (15 dígitos, `docs/protocol/v1.md` §4.4).
   - [x] Revisión `security-reviewer` (2026-10-07): sin hallazgos altos; condiciones C1–C6 en ADR-0006; informe en `docs/reviews/`.
 - **Criterios de aceptación:** los de ADR-0006.
 - **Pruebas:** vectores de prueba; entradas manipuladas rechazadas.
@@ -169,7 +169,8 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Tareas:**
   - [x] Redactar especificación y diagramas de estado (`docs/protocol/v1.md`, borrador 2026-10-09).
   - [x] Definir vectores (válidos e inválidos): `test/fixtures/protocol/v1/`, generados por `tool/protocol_vectors.py`.
-  - [ ] Revisión `architect` + `security-reviewer`.
+  - [x] Revisión `architect` + `security-reviewer` (2026-10-09; [informe](docs/reviews/2026-10-09-protocolo-v1.md)); hallazgos integrados en la revisión 2.
+  - [ ] Aprobación del propietario y versión `0.0.2`.
 - **Criterios de aceptación:** un implementador puede escribir el codec sin preguntar; cubre NFR-004/006.
 - **Pruebas:** revisión cruzada; vectores consistentes.
 - **Riesgos:** R-006.
