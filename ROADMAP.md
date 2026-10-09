@@ -15,7 +15,7 @@
 | F0.1 | Cierre de decisiones de producto ✅ | F0.0 | — |
 | F0.2 | Spike: descubrimiento LAN y canal de control ✅ | F0.0 | — |
 | F0.3 | Spike: audio Opus en vivo y latencia ✅ | F0.2 | — |
-| F0.4 | Spike: recepción en segundo plano | F0.3 | — |
+| F0.4 | Spike: recepción en segundo plano ✅ | F0.3 | — |
 | F0.5 | Spike: criptografía y emparejamiento ✅ | F0.0 | — |
 | F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
 | F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
@@ -132,7 +132,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
   - [x] Engine cacheado en `Application` + servicio que lo mantiene (`spikes/background/`, 2026-10-07).
   - [x] Prueba de 30 min bloqueado y app fuera de recientes: 18/19 sesiones ≤ 1 s en HONOR y Redmi (ADR-0002).
   - [x] Muerte de proceso y reinicio conservador (2–2,4 s; sin reanudar audio; 30 min de penalización tras dos caídas).
-  - [ ] Medición de batería 8 h en `AVAILABLE`.
+  - [x] Noche en `AVAILABLE`: la app gasta ~0,02 % por 8 h (HONOR); MIUI (`OneKeyClean`) y MagicOS (`iAware LowMem`) matan el servicio → degradación en F1.8 (ADR-0002).
   - [x] Descubrimiento y visibilidad NSD con pantalla apagada: sí en API 33, no fiable en API 31 aun con
         `MulticastLock` → unicast a la última IP conocida (ADR-0007). Falta un dispositivo sin servicios de Google.
   - [x] Probar al menos un fabricante con ahorro agresivo: Redmi/MIUI, deslizado a mano, 7/7 sesiones.
@@ -261,10 +261,10 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 
 ### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004)
 
-- **Alcance:** servicio según F0.4, notificación con `No molestar` y `Desconectar` (`PendingIntent` inmutables), visibilidad en pantalla bloqueada (OQ-009), DND del sistema (OQ-011), degradación segura comunicada (spec §12).
+- **Alcance:** servicio según F0.4, notificación con `No molestar` y `Desconectar` (`PendingIntent` inmutables), visibilidad en pantalla bloqueada (OQ-009), DND del sistema (OQ-011), degradación segura comunicada (spec §12): detectar al abrir la app que el sistema la detuvo (`ApplicationExitInfo`, API 30+) y guiar a las exenciones de cada fabricante (ADR-0002).
 - **Dependencias:** F1.7.
 - **Criterios de aceptación:** desconectar en un toque desde la notificación; recepción con pantalla bloqueada donde el dispositivo lo sostiene; mensaje claro donde no.
-- **Pruebas:** dispositivos de ≥ 2 fabricantes.
+- **Pruebas:** dispositivos de ≥ 2 fabricantes; una noche completa por fabricante con las exenciones de la guía aplicadas (MIUI y MagicOS mataron el servicio sin ellas en F0.4).
 - **Riesgos:** R-001, R-003, R-004.
 
 ### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0

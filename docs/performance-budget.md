@@ -53,7 +53,7 @@ entre sesiones.
 |---|---|
 | CPU media en `AVAILABLE`, pantalla apagada, sin sesiones | < 2 % |
 | CPU durante transmisión o recepción | < 15 % de un núcleo |
-| Batería en `AVAILABLE` 8 h nocturnas | ≤ 4 % (a calibrar en F0.4) |
+| Batería atribuida a la app en `AVAILABLE`, 8 h nocturnas | ≤ 1 % (F0.4: ~0,02 % en HONOR; el dispositivo solo, sin la app, ya gasta ~5 % en el Redmi, así que no se mide la caída total) |
 | Batería en `OFFLINE` | Indistinguible de la app cerrada (sin servicio, sin sockets) |
 | Tráfico periódico propio en `AVAILABLE` (balizas, keepalives) | Ninguno: la presencia la mantiene el mDNS del sistema (ADR-0007; una baliza de 1 Hz costó ~13 mAh/h en F0.2) |
 
