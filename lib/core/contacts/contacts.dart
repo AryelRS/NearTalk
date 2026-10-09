@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/storage/secure_store.dart';
+
+/// `pending` until both sides committed the pairing (protocol v1 §4.5).
+enum PairingStatus { pending, paired }
+
+/// A contact is a static public key verified by SAS (protocol v1 §4.1).
+@immutable
+final class Contact {
+  const Contact({
+    required this.publicKey,
+    required this.deviceId,
+    required this.alias,
+    required this.pairingHash,
+    required this.status,
+    required this.since,
+    this.awaitingAck = false,
+    this.policy = const ContactPolicy(),
+  });
+
+  /// The index: device_id and alias never identify a contact.
+  final Uint8List publicKey;
+  final Uint8List deviceId;
+
+  /// Local name, initialized from the peer's sanitized display name (OQ-010).
+  final String alias;
+
+  /// `h` of the pairing, kept to recognize a repeated `PAIR_COMMIT` (§4.5).
+  final Uint8List pairingHash;
+  final PairingStatus status;
+
+  /// When the pairing was persisted; a `pending` one expires after 7 days.
+  final DateTime since;
+
+  /// The `ack_h` mark: our `PAIR_COMMIT` still waits for its ACK (§4.5).
+  final bool awaitingAck;
+  final ContactPolicy policy;
+
+  Contact copyWith({
+    Uint8List? deviceId,
+    String? alias,
+    Uint8List? pairingHash,
+    PairingStatus? status,
+    DateTime? since,
+    bool? awaitingAck,
+    ContactPolicy? policy,
+  }) => Contact(
+    publicKey: publicKey,
+    deviceId: deviceId ?? this.deviceId,
+    alias: alias ?? this.alias,
+    pairingHash: pairingHash ?? this.pairingHash,
+    status: status ?? this.status,
+    since: since ?? this.since,
+    awaitingAck: awaitingAck ?? this.awaitingAck,
+    policy: policy ?? this.policy,
+  );
+
+  Map<String, Object?> _toJson() => {
+    'publicKey': base64.encode(publicKey),
+    'deviceId': base64.encode(deviceId),
+    'alias': alias,
+    'pairingHash': base64.encode(pairingHash),
+    'status': status.name,
+    'since': since.toUtc().toIso8601String(),
+    'awaitingAck': awaitingAck,
+    'policy': {
+      'liveVoice': policy.liveVoice.name,
+      'lockedScreen': policy.lockedScreen.name,
+      'buzz': policy.buzz.name,
+      'outputRoute': policy.outputRoute.name,
+      'favorite': policy.favorite,
+      'blocked': policy.blocked,
+    },
+  };
+
+  static Contact _fromJson(Map<String, dynamic> j) {
+    final p = j['policy'] as Map<String, dynamic>;
+    return Contact(
+      publicKey: base64.decode(j['publicKey'] as String),
+      deviceId: base64.decode(j['deviceId'] as String),
+      alias: j['alias'] as String,
+      pairingHash: base64.decode(j['pairingHash'] as String),
+      status: PairingStatus.values.byName(j['status'] as String),
+      since: DateTime.parse(j['since'] as String),
+      awaitingAck: j['awaitingAck'] as bool,
+      policy: ContactPolicy(
+        liveVoice: LiveVoice.values.byName(p['liveVoice'] as String),
+        lockedScreen: LockedScreenOutput.values.byName(
+          p['lockedScreen'] as String,
+        ),
+        buzz: BuzzPermission.values.byName(p['buzz'] as String),
+        outputRoute: OutputRoute.values.byName(p['outputRoute'] as String),
+        favorite: p['favorite'] as bool,
+        blocked: p['blocked'] as bool,
+      ),
+    );
+  }
+}
+
+/// The contacts document (`architecture.md` §8). [load] once; afterwards
+/// [contacts] is the current list and every change is persisted.
+final class ContactsRepository {
+  ContactsRepository(this._store, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  final SecureStore _store;
+  final DateTime Function() _now;
+  final _contacts = ValueNotifier<List<Contact>>(const []);
+
+  static const _document = 'contacts';
+  static const _schemaVersion = 1;
+
+  /// At most this many `pending` pairings at once (§4.5).
+  static const maxPending = 8;
+  static const pendingLifetime = Duration(days: 7);
+
+  ValueListenable<List<Contact>> get contacts => _contacts;
+
+  int get pendingCount =>
+      _contacts.value.where((c) => c.status == PairingStatus.pending).length;
+
+  /// Reads the document and drops `pending` pairings older than 7 days.
+  Future<Result<void>> load() async {
+    switch (await _store.readJson(_document, schemaVersion: _schemaVersion)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(value: null):
+        _contacts.value = const [];
+        return const Ok(null);
+      case Ok(value: final doc?):
+        final List<Contact> all;
+        try {
+          all = [
+            for (final c in doc['contacts'] as List)
+              Contact._fromJson(c as Map<String, dynamic>),
+          ];
+        } on Object {
+          return const Err(StorageFailure()); // a document we cannot trust
+        }
+        final now = _now();
+        final kept = all
+            .where(
+              (c) =>
+                  c.status == PairingStatus.paired ||
+                  now.difference(c.since) < pendingLifetime,
+            )
+            .toList();
+        _contacts.value = List.unmodifiable(kept);
+        return kept.length == all.length ? const Ok(null) : _persist();
+    }
+  }
+
+  Contact? find(Uint8List publicKey) {
+    for (final c in _contacts.value) {
+      if (listEquals(c.publicKey, publicKey)) return c;
+    }
+    return null;
+  }
+
+  /// Adds [contact] or replaces the one with the same public key.
+  Future<Result<void>> save(Contact contact) {
+    _contacts.value = List.unmodifiable([
+      for (final c in _contacts.value)
+        if (!listEquals(c.publicKey, contact.publicKey)) c,
+      contact,
+    ]);
+    return _persist();
+  }
+
+  Future<Result<void>> remove(Uint8List publicKey) {
+    _contacts.value = List.unmodifiable([
+      for (final c in _contacts.value)
+        if (!listEquals(c.publicKey, publicKey)) c,
+    ]);
+    return _persist();
+  }
+
+  Future<Result<void>> _persist() => _store.writeJson(
+    _document,
+    schemaVersion: _schemaVersion,
+    document: {
+      'contacts': [for (final c in _contacts.value) c._toJson()],
+    },
+  );
+}
