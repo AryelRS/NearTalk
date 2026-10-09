@@ -120,6 +120,11 @@ cuando el SDK lo permita.
 
   Criterios cumplidos con margen: handshake < 50 ms (×26) y frame < 0,5 ms (×83).
 
+- **Producto (F1.2, 2026-10-09, Redmi Note 9S, profile):** handshake KK por los dos lados con derivación de claves,
+  13–15 ms en caliente (38 ms en frío). Sigue dentro del criterio, pero es unas 7 veces el del spike: cada clave
+  transitoria del handshake vive en su propio `sodium_malloc` (M-06). Antes de que F1.6 pruebe candidatos (C2), las
+  claves transitorias pasan a una zona protegida por handshake (TD-006).
+
 ### Puertas antes de promover código a `lib/core/crypto`
 
 M-04 (`acceptAndMark` atómico; el tope de nonce ya está corregido en el spike), M-05 (validar longitudes exactas en

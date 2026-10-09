@@ -3,5 +3,12 @@
 package org.neartalk.neartalk
 
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    // Moves to the Application with the application-scoped engine (ADR-0002, F1.5).
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        KeystoreChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+    }
+}

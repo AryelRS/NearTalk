@@ -18,7 +18,7 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | ADR | Título | Estado | Cierre previsto |
 |---|---|---|---|
 | [0001](0001-flutter-ui-framework.md) | Flutter como framework de la aplicación | Accepted | — |
-| [0002](0002-dart-core-native-edges.md) | Núcleo en Dart, bordes nativos y un engine de ámbito de aplicación | Accepted (validación pendiente F0.4) | F0.4 |
+| [0002](0002-dart-core-native-edges.md) | Núcleo en Dart, bordes nativos y un engine de ámbito de aplicación | Accepted (validado en F0.4) | — |
 | [0003](0003-material3-minimal-design-gpu-rule.md) | Material 3 + diseño minimalista + prohibición de efectos GPU costosos | Accepted | — |
 | [0004](0004-mvvm-manual-di-navigator.md) | MVVM con `ChangeNotifier`, DI manual y `Navigator` | Accepted | — |
 | [0005](0005-zero-audio-persistence.md) | Persistencia cero de audio y política de datos locales | Accepted | — |
@@ -32,3 +32,4 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0013](0013-licensing-and-dco.md) | Licencias GPL-3.0-or-later / MPL-2.0 y contribuciones con DCO | Accepted | — |
 | [0014](0014-locked-screen-notify-only.md) | `notify_only` como comportamiento por defecto con pantalla bloqueada | Accepted | — |
 | [0015](0015-ptt-session-scope-v0-1.md) | Sesión PTT de v0.1: estrictamente 1:1 y límite de 60 s | Accepted | — |
+| [0016](0016-local-store-keystore-wrapped.md) | Almacén local de documentos cifrados con el Android Keystore | Accepted | — |

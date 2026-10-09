@@ -125,7 +125,7 @@ Antes de añadir una dependencia (pub, Gradle, nativa), el PR DEBE responder:
   pueden recuperarse. Son proyectos independientes, nunca importados desde `lib/` ni sujetos a `tool/check.sh`.
 - **Conventional Commits** en inglés: `<tipo>(<ámbito>): <resumen imperativo ≤ 72>`.
   Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
-  Ámbitos: `policy`, `session`, `protocol`, `crypto`, `transport`, `audio`, `ui`, `theme`, `l10n`, `android`, `adr`, `deps`, `tooling`.
+  Ámbitos: `policy`, `session`, `protocol`, `crypto`, `identity`, `storage`, `transport`, `audio`, `ui`, `theme`, `l10n`, `android`, `adr`, `deps`, `tooling`.
   Cambio incompatible: `!` tras el ámbito y pie `BREAKING CHANGE: …`.
 - Commits pequeños y coherentes; cada commit compila y pasa `tool/check.sh guardrails`. Un commit = un objetivo:
   no mezclar cambios no relacionados; solo se registra un conjunto lógico y funcional terminado.

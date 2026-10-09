@@ -200,19 +200,27 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Onboarding (modelo de privacidad) → Home vacía; rutas tipadas en `lib/app/routes.dart`.
   - [x] Tests: todos los `UiState`, movimiento reducido, navegación, 4 tamaños × texto 1x/2x, guías de accesibilidad claro/oscuro.
   - [ ] Revisión visual en el laboratorio (teléfono pequeño, tablet, TalkBack) y revisión `design-system`.
-  - `AppDependencies` se pospone a F1.2 (primera dependencia real); recordar que el onboarding se muestra en cada arranque hasta que F1.2 persista ajustes.
+  - `AppDependencies` se pospone a F1.3 (primera dependencia que usa la UI); el onboarding se muestra en cada arranque hasta que F1.3 persista que se vio.
 - **Completada cuando:** criterios cumplidos y revisión `design-system`.
 
-### F1.2 — Identidad local y almacenamiento seguro (FR-001 parcial)
+### F1.2 — Identidad local y almacenamiento seguro (FR-001 parcial) ✅
 
 - **Objetivo:** cada instalación tiene identidad persistente protegida.
 - **Alcance:** generación de claves (ADR-0006), envoltura con Keystore (AS-005), almacén local de contactos/ajustes con `schemaVersion` y escritura atómica (decisión de tecnología aquí, ADR si es estructural). Integrar `sodium` 4.0.4 con versión exacta, verificación del SHA-256 del tarball y `TMPDIR` automático en `tool/check.sh` (R-018). Cumplir las puertas de promoción de ADR-0006 para el código que se mueva a `lib/core/crypto`.
 - **Dependencias:** F0.5, F1.1.
 - **Criterios de aceptación:** la identidad sobrevive a reinicios; no aparece en backups; la privada nunca sale sin cifrar.
-- **Pruebas:** unit (repositorio con `KeyStore` en memoria); dispositivo (reinicio, `adb backup` vacío).
+- **Pruebas:** unit (repositorio con `Keystore` en memoria); dispositivo (reinicio, `adb backup` vacío).
 - **Riesgos:** R-006.
 - **Documentación requerida:** `architecture.md` §8, ADR si aplica.
-- **Completada cuando:** revisión `security-reviewer`.
+- **Tareas:**
+  - [x] `sodium` 4.0.4 exacto, SHA-256 de libsodium y `TMPDIR` automático en `tool/check.sh`.
+  - [x] `lib/core/crypto` con las puertas de ADR-0006 (Noise KK/IKpsk1, claves por canal, ventana) y los vectores de
+    Noise, handshake, claves, SAS y tramas.
+  - [x] Identidad y almacén envuelto por el Keystore (ADR-0016, Accepted).
+  - [x] Validación en el Redmi Note 9S: Keystore real, reinicio del proceso, copia de seguridad rechazada, vector de
+    sesión en ARM.
+  - [x] Revisiones `security-reviewer` ([informe](docs/reviews/2026-10-09-seguridad-f1.2.md)) y `code-reviewer`.
+- **Completada cuando:** revisión `security-reviewer`. ✅ 2026-10-09.
 
 ### F1.3 — Emparejamiento QR mutuo (FR-001)
 

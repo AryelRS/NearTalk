@@ -49,11 +49,11 @@ STRIDE aplicado + tabla de spec §14.
 | T-13 | Saturación o suplantación en canal público | DoS, S | Límite de duración, backoff, sin identidad atribuida (OQ-005/006) | Abierto |
 | T-14 | Relay curioso (F3) | I | E2E; relay solo ve metadatos mínimos | Futuro |
 | T-15 | Consumo de datos móviles sin permiso | — | Consentimiento independiente, desactivado por defecto (DP-011) | Diseño |
-| T-16 | Dependencia comprometida (supply chain) | T | Política de dependencias, `pubspec.lock` versionado, revisión de cambios, Dependabot | Parcial (F0.0) |
+| T-16 | Dependencia comprometida (supply chain) | T | Política de dependencias, `pubspec.lock` versionado, revisión de cambios, Dependabot. `sodium` 4.0.4 y `ffi` 2.2.0 a versión exacta; SHA-256 del código fuente de libsodium verificado por `tool/check.sh` (firma minisign comprobada el 2026-10-09); sin avisos OSV para las versiones fijadas (2026-10-09) | Mitigado en F1.2; falta aplicar la verificación en el job de release (F1.9) |
 | T-17 | Interrupción en situación sensible (sonar en mal momento) | — | DND sin bypass, respeto a DND del sistema y llamadas, control de pantalla bloqueada | Diseño |
 | T-18 | Notificación en pantalla bloqueada revela con quién hablas | I | `VISIBILITY_PRIVATE` + versión pública genérica (OQ-009) | Abierto |
 | T-19 | Inundación o repetición del mensaje 1 del handshake (CPU, batería, acciones repetibles) | DoS, T | Límite de tasa por origen y global antes de cualquier DH; carga del mensaje 1 no confiable; ninguna acción visible hasta el primer paquete de transporte válido (ADR-0006 C2); los límites no deben convertirse en DoS: presupuestos separados para IP conocidas y desconocidas (T-23) | Diseño |
-| T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); mitigación parcial con destrucción explícita y memoria nativa `sodium_malloc` para claves de larga vida (puertas de ADR-0006) | Aceptado |
+| T-20 | Material de claves residual en el heap de Dart tras la sesión | I | Riesgo residual aceptado ante un sistema comprometido (spec §7); `SecretKey` en `sodium_malloc` para la identidad y los secretos de handshake y de sesión (`lib/core/crypto/sodium.dart`, F1.2); `test/core/crypto/heap_test.dart` comprueba en Linux que ninguna clave de sesión queda en el heap de Dart. Quedan copias que no se pueden borrar con garantía: el texto en claro del almacén local en el códec del canal de plataforma (Kotlin y Dart) y la copia temporal al crear la identidad (ADR-0016) | Aceptado |
 | T-21 | Atacante con la foto del QR que intenta igualar el SAS en un ataque de intermediario | S | SAS ≥ 48 bits derivado con HKDF, QR de un solo uso con expiración corta, comparación obligatoria entre pantallas físicas (ADR-0006 C4) | Diseño |
 | T-22 | Mensaje 1 de KK capturado y repetido: corta canales, envenena la dirección cacheada o revela si alguien sigue siendo contacto (extiende T-19) | T, DoS | Efectos solo tras el primer `CONTROL` válido del iniciador; memoria de las últimas 256 `e` que coincidieron con un contacto; el límite de canales por contacto se cuenta en el primer `CONTROL`, así que una repetición no gasta el turno (`docs/protocol/v1.md` §7.2) | Diseño |
 | T-23 | Agotar los presupuestos de handshake o las conexiones a medio abrir desde la LAN (DoS de recepción y emparejamiento) | DoS | Presupuestos separados para IP conocidas y desconocidas; 2 conexiones a medio abrir por IP con expulsión; solo cuentan los mensajes 1 de emparejamiento que verifican la PSK (§4.3, §11). Residual: con un QR activo, un atacante con ≥ 20 IP en la LAN agota el presupuesto de IP desconocidas e impide el emparejamiento (se genera otro QR); un contacto que cambió de IP compite en ese presupuesto | Aceptado en parte |
@@ -65,12 +65,19 @@ STRIDE aplicado + tabla de spec §14.
 | T-29 | QR manipulado o dirección cacheada que dirige conexiones fuera de la red local | T | Solo IP privadas o de enlace local en el QR; solo se conecta a subredes de interfaces propias (§4.2, §7.1) | Diseño |
 | T-30 | Sondas de presencia: revelan a cada contacto que la app está abierta y a un observador el conjunto de contactos en línea; instancia NSD hostil en el barrido (extiende T-05) | I | Solo contactos visibles, escalonadas, 1 cada 30 s; 3 canales por contacto cada 10 s en el respondedor; barrido ≤ 16 instancias, 4 a la vez, primero las ya asociadas al contacto. Riesgo residual declarado | Aceptado en parte |
 | T-31 | Foto del QR: adelantarse al invitado, bloquear o consumir el QR; `device_id` y nombre no ligados al SAS (extiende T-07, T-11, T-21) | S | Un canal por QR con detección y aviso; contactos indexados por clave pública; plazos por paso; comparar los 15 dígitos del SAS (§4) | Diseño |
+| T-32 | Código con el UID de la app, o root con el dispositivo ya desbloqueado una vez, descifra el almacén local: la clave del Keystore no exige autenticación ni `setUnlockedDeviceRequired`, porque la app recibe con la pantalla bloqueada (extiende T-06) | I | La clave no es extraíble del Keystore, aunque sí utilizable; protegen el cifrado de archivos del sistema y el bloqueo de pantalla (ADR-0016) | Aceptado |
+| T-33 | Restaurar una versión anterior válida de un documento local (p. ej., deshacer un bloqueo) | T | Ninguna: el dato asociado es el nombre, sin contador; requiere escribir en el almacenamiento privado de la app (fuera del modelo, spec §7). Revisar en F1.4 si el bloqueo necesita integridad propia | Aceptado |
+| T-34 | Clave del Keystore perdida, invalidada por el fabricante o confundida con un fallo transitorio: identidad y contactos ilegibles, o la persona destruye su identidad por un fallo pasajero | DoS | `StorageFailure` sin regeneración; `unwrap` nunca crea la clave (F1.2); F1.3 distingue fallo permanente de transitorio antes de ofrecer empezar de cero, con confirmación | Abierto (F1.3) |
+| T-35 | Otra app captura la voz reproducida con `AudioPlaybackCapture` (grabación de pantalla con el consentimiento de la persona), que Android permite por defecto desde la API 29 | I | `android:allowAudioPlaybackCapture="false"` en el manifest (encontrado en la validación de F1.2 con `dumpsys package`); en F1.7, comprobar que la ruta de media lo respeta | Mitigado (F1.2) |
 
 ## 4. Controles por área
 
 - **Criptografía:** solo bibliotecas auditadas; ninguna primitiva propia; patrones estándar; vectores de prueba
-  oficiales; nonces nunca reutilizados; claves de sesión efímeras (ADR-0006).
-- **Almacenamiento:** clasificación de `architecture.md` §8; identidad envuelta por Keystore; escritura atómica.
+  oficiales; nonces nunca reutilizados; claves de sesión efímeras (ADR-0006). Las primitivas con contador explícito
+  (`aeadSeal`, `aeadOpen`, `hkdf`) y los ganchos de test solo se usan dentro de `lib/core/crypto` (guardrail 7 de
+  `tool/check.sh`); claves y contadores nunca se escriben a disco (guardrail 3).
+- **Almacenamiento:** clasificación de `architecture.md` §8; documentos en `noBackupFilesDir` envueltos con AES-256-GCM del
+  Keystore y el nombre del documento como dato asociado; escritura atómica (ADR-0016).
 - **Comunicaciones:** E2E sobre cualquier transporte; en LAN no se usa TLS (AS-010); hacia Internet (F3) TLS 1.3
   además de E2E; nunca HTTP en claro (`usesCleartextTraffic="false"` cuando exista código HTTP; los sockets locales no dependen
   de ese ajuste y siempre van cifrados por E2E).
@@ -132,7 +139,7 @@ Categorías MASVS v2 cubiertas: STORAGE, CRYPTO, AUTH, NETWORK, PLATFORM, CODE, 
 
 ## 8. Pendientes de seguridad
 
-OQ-005/006 (canal público), OQ-009 (notificaciones), OQ-010 (nombres), puertas de ADR-0006 antes de promover la
-cripto a `lib/core/crypto` (F1.2), medición del coste de los handshakes con 50 contactos y calibración de los
-presupuestos (F1.6, C2), reproducción de todos los vectores de `test/fixtures/protocol/v1/` (F1.2/F1.6), despertar
-por TCP (R-020) y revisión externa del protocolo antes de v1.0.
+OQ-005/006 (canal público), OQ-009 (notificaciones), OQ-010 (nombres), medición del coste de los handshakes con 50
+contactos y calibración de los presupuestos (F1.6, C2), reproducción de `control.json`, `qr.json` y `prologue.json`
+(F1.3/F1.6, con funciones de prólogo propias), distinción de fallos del Keystore (T-34, F1.3), despertar por TCP
+(R-020) y revisión externa del protocolo antes de v1.0.

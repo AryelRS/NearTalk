@@ -38,6 +38,12 @@ final class PermissionFailure extends Failure {
   final bool permanently;
 }
 
+/// The encrypted local store cannot be read or written: a lost Keystore key,
+/// a corrupted file or a full disk (ADR-0016).
+final class StorageFailure extends Failure {
+  const StorageFailure();
+}
+
 /// Anything else that is recoverable by retrying. Never carries payloads or
 /// identifiers, so it is always safe to log (architecture.md §12).
 final class UnexpectedFailure extends Failure {

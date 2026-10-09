@@ -358,7 +358,7 @@ enum TransportKind { lan, hotspot, wifiDirect, wifiAware, internet }
 | `Transport` | Enviar/recibir paquetes y descubrir pares | `LocalTransport` (LAN/hotspot), `InMemoryTransport` (tests); `RelayTransport` en F3 | Sí |
 | `AudioService` | Captura/reproducción/Opus nativos (vía `core/platform`) | Nativo + falso (tests) | Sí |
 | `SecureChannel` | Handshake y AEAD sobre la biblioteca de ADR-0006 | 1 (+ vectores) | No |
-| `KeyStore` | Generar/guardar identidad envuelta por Keystore | Nativo + memoria (tests) | Sí |
+| `Keystore` | Envolver y desenvolver documentos locales (`wrap`/`unwrap`, ADR-0016) | Nativo + memoria (tests) | Sí |
 
 ### 13.3 Repositorios y casos de uso
 

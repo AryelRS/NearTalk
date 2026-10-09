@@ -104,4 +104,7 @@ flutter build apk --debug       # comprobar compilación Android
 flutter gen-l10n                # regenerar localizaciones (también ocurre en pub get/run)
 ```
 
+Si la ruta tiene espacios, `flutter test`, `run` y `build` necesitan `TMPDIR="$HOME/.cache/neartalk-tmp"` (R-018;
+`tool/check.sh` lo pone solo). Pruebas en dispositivo: `docs/testing.md` §7.4.
+
 Entorno verificado: Flutter 3.44.8 (stable), Dart 3.12.2, Android `compileSdk`/`targetSdk` 36, `minSdk` 29 (ADR-0010).

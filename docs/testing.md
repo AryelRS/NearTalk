@@ -7,7 +7,7 @@
 - La lógica del producto vive en el núcleo Dart puro para probarse rápido en host (ADR-0002).
 - Cada invariante tiene al menos una prueba que falla si se rompe.
 - Se prueba comportamiento, no implementación. Sin mocks de lo que es puro: se usa el objeto real.
-- Dobles de prueba solo en fronteras de plataforma (`Transport`, `AudioService`, `KeyStore`) y relojes inyectables.
+- Dobles de prueba solo en fronteras de plataforma (`Transport`, `AudioService`, `Keystore`) y relojes inyectables.
 - Un bug corregido deja una prueba de regresión.
 
 ## 2. Pirámide
@@ -128,6 +128,34 @@ ganancia digital añadida; tonos de prueba a −30 dBFS o menos. Ante un pitido,
 4. Inspección de persistencia: `adb shell run-as <package> find . -type f -newer <marca>` tras las sesiones;
    revisar `adb logcat` filtrado por el proceso.
 5. Anotar dispositivos, versión de Android, red y resultados en `PROJECT_STATUS.md` (y en el ADR si fijan una decisión).
+
+### 7.4 Pruebas de integración en un dispositivo
+
+`integration_test/` usa el Keystore, libsodium y los canales reales. Con `TMPDIR="$HOME/.cache/neartalk-tmp"` (R-018)
+y un solo dispositivo conectado:
+
+```bash
+flutter test integration_test/crypto_test.dart -d <serie>     # vector de sesión con libsodium en ARM
+flutter test integration_test/identity_test.dart -d <serie>
+# Reinicio real del proceso. `flutter test` desinstala la app al terminar (borra los datos y la clave del
+# Keystore), así que estas fases usan `flutter run`, que reinstala conservando los datos; el resultado sale en
+# `adb logcat -s flutter`.
+flutter run --no-resident -t integration_test/identity_test.dart -d <serie> --dart-define=RESTART_PHASE=create
+adb shell am force-stop <package>       # o reiniciar el teléfono
+flutter run --no-resident -t integration_test/identity_test.dart -d <serie> --dart-define=RESTART_PHASE=verify
+adb shell bmgr backupnow <package>      # con la app instalada: debe rechazarla (ADR-0016)
+```
+
+- `crypto_test.dart` reproduce en el dispositivo el handshake de sesión, las claves, la primera trama y el SAS de
+  `handshake.json`, copiados en el test porque el dispositivo no lee los fixtures del host: si
+  `tool/protocol_vectors.py` los regenera, hay que actualizarlos. También mide el coste de un handshake KK (línea
+  `NTCRYPTO` del log; en profile, con `flutter run --profile --no-resident -t integration_test/crypto_test.dart`).
+- `identity_test.dart` (F1.2) crea la identidad en un subdirectorio propio y la recarga con instancias nuevas.
+  Comprueba que la clave privada no está en claro en el disco y que un documento manipulado o renombrado falla; al
+  terminar borra su directorio.
+- Con `RESTART_PHASE`, la fase `create` guarda la clave pública esperada y `verify` comprueba que la identidad
+  sobrevive al reinicio. Entre las dos, `adb shell run-as <package> ls -la no_backup` debe mostrar archivos
+  `-rw-------`, sin texto legible.
 
 ## 8. Pruebas de rendimiento
 
