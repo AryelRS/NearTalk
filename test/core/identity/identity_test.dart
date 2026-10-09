@@ -54,11 +54,12 @@ void main() {
     final original = await load(repository());
     final file = File('${dir.path}/identity.bin');
     final blob = file.readAsBytesSync();
-    file.writeAsBytesSync(Uint8List.fromList(blob)..last ^= 1);
+    final tampered = Uint8List.fromList(blob)..last ^= 1;
+    file.writeAsBytesSync(tampered);
     final result = await repository().loadOrCreate();
     expect(result, isA<Err<Identity>>());
     expect((result as Err).failure, isA<StorageFailure>());
-    expect(file.readAsBytesSync(), isNot(blob), reason: 'left as it was');
+    expect(file.readAsBytesSync(), tampered, reason: 'left as it was');
 
     file.writeAsBytesSync(blob);
     expect((await load(repository())).publicKey, original.publicKey);

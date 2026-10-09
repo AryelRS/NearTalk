@@ -35,7 +35,7 @@ int _maskedHex(Object? hexKey) {
 List<int> _scanDartHeap(List<int> targets) {
   final counts = List.filled(targets.length, 0);
   final mem = File('/proc/self/mem').openSync();
-  var mappings = 0;
+  var mappings = 0, scanned = 0;
   for (final line in File('/proc/self/maps').readAsLinesSync()) {
     if (!line.contains('dart-heap')) continue;
     final range = line.split(' ').first.split('-');
@@ -47,6 +47,7 @@ List<int> _scanDartHeap(List<int> targets) {
       try {
         mem.setPositionSync(start);
         final view = ByteData.sublistView(mem.readSync(n));
+        scanned += view.lengthInBytes;
         for (var i = 0; i + 8 <= view.lengthInBytes; i += 4) {
           final word = view.getUint64(i, Endian.little) ^ _mask;
           for (var t = 0; t < targets.length; t++) {
@@ -61,6 +62,7 @@ List<int> _scanDartHeap(List<int> targets) {
   }
   mem.closeSync();
   expect(mappings, isPositive, reason: 'no Dart heap mapping to scan');
+  expect(scanned, greaterThan(1 << 20), reason: 'too little heap was readable');
   return counts;
 }
 

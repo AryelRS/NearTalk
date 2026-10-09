@@ -46,6 +46,7 @@ void main() {
   test('invalid control frames are refused', () {
     for (final f in frames['invalid_tcp'] as List) {
       final v = f as Map<String, dynamic>;
+      // Length-prefix and first-frame cases belong to the framing layer (F1.6).
       if (v['tcp_bytes'] == null || v['expected_counter'] == null) continue;
       final opener = ControlOpener(secret(frames['key']));
       expect(opener.open(unframe(v['tcp_bytes']), _control), isNull);

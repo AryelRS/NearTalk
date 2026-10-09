@@ -26,12 +26,9 @@ void main() {
     final root = await AndroidKeystore.storageDirectory();
     final dir = Directory('${root.path}/restart_check');
     final expected = File('${dir.path}/expected_public_key');
-    final result = await IdentityRepository(
-      SecureStore(dir, const AndroidKeystore()),
-    ).loadOrCreate();
-    final identity = (result as Ok<Identity>).value;
+    if (_phase == 'create' && dir.existsSync()) dir.deleteSync(recursive: true);
+    final identity = await _load(dir);
     if (_phase == 'create') {
-      expect(expected.existsSync(), isFalse, reason: 'start from a clean dir');
       expected.writeAsBytesSync(identity.publicKey); // public: fine in clear
     } else {
       expect(identity.publicKey, expected.readAsBytesSync());
@@ -43,14 +40,14 @@ void main() {
     // MainActivity registers the Keystore channel on the engine; no UI needed.
     final root = await AndroidKeystore.storageDirectory();
     expect(root.path, endsWith('no_backup'));
-    // A separate directory, so a real identity on the device is untouched.
+    // Its own directory, independent of anything else the app stores.
     final dir = Directory('${root.path}/integration_test');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     IdentityRepository repository() =>
         IdentityRepository(SecureStore(dir, const AndroidKeystore()));
 
-    final first = (await repository().loadOrCreate() as Ok<Identity>).value;
-    final again = (await repository().loadOrCreate() as Ok<Identity>).value;
+    final first = await _load(dir);
+    final again = await _load(dir);
     expect(again.publicKey, first.publicKey);
     expect(again.deviceId, first.deviceId);
 
@@ -73,6 +70,13 @@ void main() {
     dir.deleteSync(recursive: true);
   }, skip: _phase.isNotEmpty);
 }
+
+Future<Identity> _load(Directory dir) async => switch (await IdentityRepository(
+  SecureStore(dir, const AndroidKeystore()),
+).loadOrCreate()) {
+  Ok(:final value) => value,
+  Err(:final failure) => fail('identity not loaded: $failure'),
+};
 
 bool _contains(List<int> haystack, List<int> needle) {
   for (var i = 0; i + needle.length <= haystack.length; i++) {

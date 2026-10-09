@@ -3,8 +3,7 @@
 // session handshake of test/fixtures/protocol/v1/handshake.json, embedded
 // here because a device cannot read the host's fixtures.
 // Run: flutter test integration_test/crypto_test.dart
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:neartalk/core/crypto/channel.dart';
@@ -71,5 +70,37 @@ void main() {
       ),
       '778865027482537',
     );
+  });
+
+  testWidgets('cost of a KK handshake with key derivation', (tester) async {
+    final a = SecretKey.random(), b = SecretKey.random();
+    final pa = x25519PublicKey(a), pb = x25519PublicKey(b);
+    const rounds = 50;
+    final watch = Stopwatch()..start();
+    for (var n = 0; n < rounds; n++) {
+      final i = Handshake.kk(
+        initiator: true,
+        prologue: const [],
+        localStatic: a,
+        remoteStatic: pb,
+      );
+      final r = Handshake.kk(
+        initiator: false,
+        prologue: const [],
+        localStatic: b,
+        remoteStatic: pa,
+      );
+      r.readMessage(i.writeMessage());
+      i.readMessage(r.writeMessage());
+      for (final hs in [i, r]) {
+        final keys = deriveChannelKeys(hs.finish(), media: true);
+        keys.controlI2R.destroy();
+        keys.controlR2I.destroy();
+        keys.mediaI2R!.destroy();
+      }
+    }
+    final ms = watch.elapsedMicroseconds / rounds / 1000;
+    debugPrint('NTCRYPTO kk_both_sides_ms=${ms.toStringAsFixed(2)}');
+    expect(ms, lessThan(50), reason: 'ADR-0006 budget');
   });
 }
