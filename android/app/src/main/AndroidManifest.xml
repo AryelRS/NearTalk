@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Every permission needs a row in docs/threat-model.md §5 before it is
-         added here. INTERNET (local sockets) arrives with the F0.2 spike. -->
+         added here. -->
+    <!-- Local TCP sockets for pairing and sessions (Android requires it for LAN too). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="NearTalk"
         android:name="${applicationName}"

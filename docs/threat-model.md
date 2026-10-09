@@ -98,7 +98,7 @@ contexto, explicando el beneficio (spec §12).
 
 | Permiso | Para qué | Fase | Cuándo se pide |
 |---|---|---|---|
-| `INTERNET` | Sockets locales (Android lo exige también para LAN) | F1.5 | Instalación (normal) |
+| `INTERNET` | Sockets locales (Android lo exige también para LAN); el emparejamiento ya abre TCP | F1.3 | Instalación (normal) |
 | `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Detectar red local y transporte | F1.5 | Instalación (normal) |
 | `CHANGE_WIFI_MULTICAST_STATE` | `MulticastLock` para mDNS/NSD, solo si F0.4 demuestra que hace falta en API 29–32 (en API ≥ 33 lo toma `NsdService`; ADR-0007) | F1.5, condicional | Instalación (normal) |
 | `RECORD_AUDIO` | Hablar | F1.7 | Primer PTT |
