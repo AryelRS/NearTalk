@@ -30,6 +30,9 @@ enum _Phase { running, complete, finished, failed }
 /// after the end, throws [CryptoFailure], wipes the state and leaves the
 /// handshake failed (ADR-0006 B-02): use a new one per connection. Writing out
 /// of turn is a bug and throws [StateError], also wiping the state.
+///
+/// The caller owns the static key and the psk: the handshake reads them but
+/// never destroys them. It owns and wipes everything else.
 final class Handshake {
   /// Session between two contacts: both static keys are known (§7.2).
   Handshake.kk({
@@ -135,7 +138,9 @@ final class Handshake {
     return out.toBytes();
   });
 
-  /// Reads the peer's next message and returns its payload.
+  /// Reads the peer's next message and returns its payload. NearTalk payloads
+  /// are empty (protocol v1 §4.3, §7.2): the protocol layer refuses others by
+  /// their fixed frame length.
   Uint8List readMessage(List<int> message) => _guard(() {
     if (message.length > maxNoiseMessage) throw const CryptoFailure();
     // A message out of order is the peer's fault, not a bug.

@@ -37,6 +37,9 @@ final class CryptoFailure implements Exception {
 /// A secret in guarded native memory from `sodium_malloc` (M-06), never in
 /// the Dart heap. [destroy] wipes and frees it; a finalizer does the same for
 /// a key dropped without [destroy].
+// ponytail: one sodium_malloc per key, transient Noise keys included; a KK
+// handshake costs 13-15 ms on the Redmi instead of 1.9 ms. Before F1.6 tries
+// candidates (C2), move transient keys to one guarded arena per handshake.
 final class SecretKey implements Finalizable {
   SecretKey._(this.length) : _ptr = _secureAlloc(length) {
     _finalizer.attach(this, _ptr.cast(), detach: this);
