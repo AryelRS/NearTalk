@@ -3,6 +3,9 @@
 package org.neartalk.neartalk
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -12,7 +15,8 @@ import java.net.NetworkInterface
 /**
  * Device facts Dart cannot read on its own: the IPv4 networks of the Wi-Fi and
  * hotspot interfaces with their prefix length (protocol v1 §4.3, §7.1), and
- * FLAG_SECURE for the screen that shows the pairing QR (ADR-0006 C3).
+ * FLAG_SECURE for the screen that shows the pairing QR (ADR-0006 C3), and the
+ * app's system settings for permissions denied for good.
  */
 object DeviceChannel {
     private const val CHANNEL = "org.neartalk/device"
@@ -30,6 +34,14 @@ object DeviceChannel {
                     } else {
                         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
+                    result.success(null)
+                }
+                "openAppSettings" -> {
+                    // A permission denied for good can only be granted there.
+                    activity.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", activity.packageName, null)),
+                    )
                     result.success(null)
                 }
                 else -> result.notImplemented()

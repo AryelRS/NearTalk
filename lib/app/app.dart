@@ -1,12 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/app/routes.dart';
 import 'package:neartalk/app/theme/app_theme.dart';
+import 'package:neartalk/core/result.dart';
+import 'package:neartalk/features/recovery/ui/recovery_screen.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 
-class NearTalkApp extends StatelessWidget {
-  const NearTalkApp({super.key});
+class NearTalkApp extends StatefulWidget {
+  const NearTalkApp({super.key, required this.open, required this.startOver});
+
+  /// Opens the local store (`main.dart` wires the Android Keystore).
+  final Future<Result<AppDependencies>> Function() open;
+
+  /// Deletes every document and the Keystore key (T-34).
+  final Future<void> Function() startOver;
+
+  @override
+  State<NearTalkApp> createState() => _NearTalkAppState();
+}
+
+class _NearTalkAppState extends State<NearTalkApp> {
+  late Future<Result<AppDependencies>> _opening = widget.open();
+
+  void _retry() {
+    setState(() {
+      _opening = widget.open();
+    });
+  }
+
+  Future<void> _startOver() async {
+    await widget.startOver();
+    _retry();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +43,25 @@ class NearTalkApp extends StatelessWidget {
       darkTheme: AppTheme.dark,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Routes.initial(),
+      home: FutureBuilder(
+        future: _opening,
+        // While a retry runs, the previous result is stale: show nothing.
+        builder: (context, snapshot) =>
+            switch (snapshot.connectionState == ConnectionState.done
+            ? snapshot.data
+            : null) {
+              // The splash screen covers this frame or two.
+              null => const Scaffold(),
+              Ok(:final value) => Routes.initial(value),
+              Err(:final failure) => RecoveryScreen(
+                failure: failure is StorageFailure
+                    ? failure
+                    : const StorageFailure(),
+                onRetry: _retry,
+                onStartOver: _startOver,
+              ),
+            },
+      ),
     );
   }
 }

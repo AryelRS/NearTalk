@@ -35,6 +35,10 @@ abstract final class Device {
   /// Keeps the window out of screenshots and recents (FLAG_SECURE).
   static Future<void> setSecure(bool secure) =>
       _channel.invokeMethod('setSecure', secure);
+
+  /// The app's page in the system settings (permissions denied for good).
+  static Future<void> openAppSettings() =>
+      _channel.invokeMethod('openAppSettings');
 }
 
 /// Whether [target] is a host of one of [networks]: same subnet, and not its
