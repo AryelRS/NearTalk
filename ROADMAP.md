@@ -17,7 +17,7 @@
 | F0.3 | Spike: audio Opus en vivo y latencia ✅ | F0.2 | — |
 | F0.4 | Spike: recepción en segundo plano ✅ | F0.3 | — |
 | F0.5 | Spike: criptografía y emparejamiento ✅ | F0.0 | — |
-| F0.6 | Especificación del protocolo v1 | F0.2–F0.5 | 0.0.2 |
+| F0.6 | Especificación del protocolo v1 ✅ | F0.2–F0.5 | 0.0.2 |
 | F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
 | F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
 | F1.3 | Emparejamiento QR mutuo | F1.2, F0.6 | — |
@@ -160,7 +160,7 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Documentación requerida:** ADR-0006, `docs/threat-model.md`.
 - **Completada cuando:** ADR-0006 Accepted. ✅ 2026-10-07.
 
-### F0.6 — Especificación del protocolo v1
+### F0.6 — Especificación del protocolo v1 ✅
 
 - **Objetivo:** wire format versionado y máquinas de estado escritas antes del código de producción (spec §18 F0.3).
 - **Alcance:** sobre común, mensajes de control (handshake, solicitud/aceptación/rechazo/cierre de sesión, Zumbido, presencia), frames de voz, códigos de error, timeouts, versionado, límites.
@@ -169,13 +169,13 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Tareas:**
   - [x] Redactar especificación y diagramas de estado (`docs/protocol/v1.md`, borrador 2026-10-09).
   - [x] Definir vectores (válidos e inválidos): `test/fixtures/protocol/v1/`, generados por `tool/protocol_vectors.py`.
-  - [x] Revisión `architect` + `security-reviewer` (2026-10-09; [informe](docs/reviews/2026-10-09-protocolo-v1.md)); hallazgos integrados en la revisión 2.
-  - [ ] Aprobación del propietario y versión `0.0.2`.
+  - [x] Revisión `architect` + `security-reviewer` (2026-10-09; [informe](docs/reviews/2026-10-09-protocolo-v1.md)); hallazgos integrados en la revisión 2; su verificación, en la revisión 3.
+  - [x] Aprobación del propietario y versión `0.0.2` (2026-10-09).
 - **Criterios de aceptación:** un implementador puede escribir el codec sin preguntar; cubre NFR-004/006.
 - **Pruebas:** revisión cruzada; vectores consistentes.
 - **Riesgos:** R-006.
 - **Documentación requerida:** `docs/protocol/v1.md`, `architecture.md` §9.
-- **Completada cuando:** especificación aprobada y versión `0.0.2`.
+- **Completada cuando:** especificación aprobada y versión `0.0.2`. ✅ 2026-10-09.
 
 ---
 

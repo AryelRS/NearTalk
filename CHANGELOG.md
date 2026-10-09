@@ -8,6 +8,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-10-09
+
+Fase 0 cerrada: base, decisiones de producto, spikes y protocolo v1 aprobado. No distribuible.
+
 ### Added
 
 - Base del repositorio (F0.0): análisis de la especificación y registros de supuestos, preguntas abiertas,

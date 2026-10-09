@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-09 |
-| Fase activa | **F0.6** 🟡 (revisión 3 de `docs/protocol/v1.md` con las dos revisiones y su verificación integradas; falta la aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
-| Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
+| Fase activa | **Fase 1** (Fase 0 cerrada; protocolo v1 aprobado el 2026-10-09) · F1.2 lista para empezar · F1.1 🟡 y núcleo de F1.4 hechos |
+| Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F0.6: aprobación del propietario de la revisión 3 y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
+| Siguiente tarea recomendada | 1) F1.2: núcleo cripto desde `git checkout e75395f -- spikes/crypto`, con las puertas de ADR-0006 y reproduciendo todos los vectores de `test/fixtures/protocol/v1/`. 2) Revisión visual de F1.1 en dispositivos. 3) Antes de F1.5: medir el despertar por TCP (R-020). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -24,15 +24,15 @@
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
-| F0.6 Protocolo v1 | 🟡 Revisión 3 tras `architect` + `security-reviewer` y su verificación (2026-10-09); falta la aprobación |
-| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
+| F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
+| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 lista |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
 - **Tomadas:** ADR-0001…0008, ADR-0010…0015 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
-- **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ-001…OQ-013 salvo OQ-007 (resuelta); OQ-004 con diseño decidido y
-  verificado, cierre formal en F0.6. Detalle en `docs/requirements.md`.
+- **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-001, OQ-003, OQ-005, OQ-006, OQ-008…OQ-011 y OQ-013 (resueltas: OQ-002, OQ-004, OQ-007 y
+  OQ-012). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
 
@@ -61,6 +61,28 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-09 — F0.6 cerrada: protocolo v1 aprobado
+
+- **Objetivo:** integrar la verificación de los revisores sobre la revisión 2 y cerrar F0.6.
+- **Trabajo completado:** `architect` y `security-reviewer` verificaron la revisión 2 (H-01…H-03 cerrados, sin altos
+  nuevos); sus hallazgos medios y bajos van en la revisión 3: media sin autenticar no cuenta como violación, cuotas
+  solo para `AskReceiver`/`NotifyOnly`, precedencia de `STATUS`, `h` persistido en `paired`, 3 canales por contacto
+  cada 10 s, memoria de `e` solo de coincidencias, `UNPAIR` en secuencia, calendario NSD y QR. Vectores con mensajes
+  1 rechazados y `counts_as_violation`. El propietario aprobó la revisión 3; versión `0.0.2`; Fase 0 cerrada.
+- **Archivos modificados:** `docs/protocol/v1.md`, `docs/reviews/2026-10-09-protocolo-v1.md`,
+  `tool/protocol_vectors.py`, `test/fixtures/protocol/v1/{handshake,frames}.json`, `architecture.md`,
+  `docs/{requirements,threat-model,testing,release}.md`, `.claude/agents/architect.md`, `pubspec.yaml`, `ROADMAP.md`,
+  `CHANGELOG.md`, `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** aprobación del protocolo v1 (propietario); AS-020 (cuotas de solicitudes, 10/min y
+  60/10 min, valores iniciales); AS-021 (significado de NFR-006 sin respuesta de versión sin autenticar).
+- **Problemas encontrados:** ninguno.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** generador (autoprueba Noise, salida determinista en dos ejecuciones); `tool/check.sh` ✅
+  (49 tests).
+- **Estado de las pruebas:** ✅
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-09 — F0.6: revisión del protocolo v1
 

@@ -90,7 +90,7 @@ Todo se integró en la revisión 3 de `docs/protocol/v1.md`:
 
 ## Pendiente
 
-- Aprobación del propietario y versión `0.0.2` (F0.6).
+- ~~Aprobación del propietario y versión `0.0.2` (F0.6)~~: aprobado el 2026-10-09 (revisión 3).
 - F1.6: calibrar los presupuestos de §11 midiendo con 50 contactos (C2); reproducir todos los vectores.
 - Antes de F1.5: medir el despertar por TCP (R-020).
 - F1.7: calidad y batería con CBR (DP-016).
