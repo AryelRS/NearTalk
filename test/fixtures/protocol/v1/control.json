@@ -3,242 +3,303 @@
   "generator": "tool/protocol_vectors.py",
   "valid": [
     {
-      "name": "STATUS",
-      "fields": {
-        "state": 0
-      },
+      "note": "STATUS available",
       "plaintext": "0100"
     },
     {
-      "name": "STATUS",
-      "fields": {
-        "state": 1
-      },
+      "note": "STATUS do_not_disturb",
       "plaintext": "0101"
     },
     {
-      "name": "TX_REQUEST",
-      "fields": {
-        "session_id": 169552957,
-        "codec": 1,
-        "frame_ms": 20,
-        "bitrate_kbps": 24,
-        "flags": 1
-      },
+      "note": "STATUS unavailable",
+      "plaintext": "0102"
+    },
+    {
+      "note": "TX_REQUEST 20 ms, 24 kb/s, FEC",
       "plaintext": "020a1b2c3d01141801"
     },
     {
-      "name": "TX_ACCEPT",
-      "fields": {
-        "session_id": 169552957,
-        "rx_index": 12648430,
-        "media_port": 47111
-      },
+      "note": "TX_REQUEST bounds 10 ms, 6 kb/s",
+      "plaintext": "020a1b2c3d010a0600"
+    },
+    {
+      "note": "TX_REQUEST bounds 40 ms, 64 kb/s",
+      "plaintext": "020a1b2c3d01284000"
+    },
+    {
+      "note": "TX_REQUEST reserved flag bits are ignored (FEC on)",
+      "plaintext": "020a1b2c3d011418ff"
+    },
+    {
+      "note": "TX_ACCEPT",
       "plaintext": "030a1b2c3d00c0ffeeb807"
     },
     {
-      "name": "TX_REJECT",
-      "fields": {
-        "session_id": 169552957
-      },
+      "note": "TX_ACCEPT media_port 65535",
+      "plaintext": "030a1b2c3d00000001ffff"
+    },
+    {
+      "note": "TX_REJECT",
       "plaintext": "040a1b2c3d"
     },
     {
-      "name": "TX_END",
-      "fields": {
-        "session_id": 169552957,
-        "last_frame_seq": 149,
-        "reason": 0
-      },
-      "plaintext": "050a1b2c3d0000009500"
+      "note": "TX_END released, 150 frames",
+      "plaintext": "050a1b2c3d0000009600"
     },
     {
-      "name": "TX_STOP",
-      "fields": {
-        "session_id": 169552957
-      },
+      "note": "TX_END cancelled, no frames",
+      "plaintext": "050a1b2c3d0000000002"
+    },
+    {
+      "note": "TX_STOP",
       "plaintext": "060a1b2c3d"
     },
     {
-      "name": "BUZZ",
-      "fields": {
-        "buzz_id": 7
-      },
-      "plaintext": "0700000007"
+      "note": "UNPAIR",
+      "plaintext": "07"
     },
     {
-      "name": "UNPAIR",
-      "fields": {},
-      "plaintext": "08"
+      "note": "CLOSE idle",
+      "plaintext": "0800"
     },
     {
-      "name": "CLOSE",
-      "fields": {
-        "reason": 0
-      },
-      "plaintext": "0900"
+      "note": "CLOSE pairing done",
+      "plaintext": "0803"
     },
     {
-      "name": "ERROR",
-      "fields": {
-        "code": 3,
-        "ref_msg_type": 2
-      },
-      "plaintext": "0a0302"
+      "note": "ERROR unexpected_message about TX_REQUEST",
+      "plaintext": "090302"
     },
     {
-      "name": "RX_REPORT",
-      "fields": {
-        "session_id": 169552957,
-        "loss_permille": 85,
-        "jitter_ms": 12
-      },
-      "plaintext": "870a1b2c3d0055000c"
+      "note": "ERROR malformed about an empty plaintext",
+      "plaintext": "090100"
     },
     {
-      "name": "PAIR_HELLO",
-      "fields": {
-        "device_id": "000102030405060708090a0b0c0d0e0f",
-        "display_name": "Ana María"
-      },
+      "note": "RX_REPORT",
+      "plaintext": "870a1b2c3d0055"
+    },
+    {
+      "note": "RX_REPORT loss 1000",
+      "plaintext": "870a1b2c3d03e8"
+    },
+    {
+      "note": "BUZZ",
+      "plaintext": "88"
+    },
+    {
+      "note": "PAIR_HELLO",
       "plaintext": "20000102030405060708090a0b0c0d0e0f0a416e61204d6172c3ad61"
     },
     {
-      "name": "PAIR_HELLO",
-      "fields": {
-        "device_id": "000102030405060708090a0b0c0d0e0f",
-        "display_name": ""
-      },
+      "note": "PAIR_HELLO empty name",
       "plaintext": "20000102030405060708090a0b0c0d0e0f00"
     },
     {
-      "name": "PAIR_CONFIRM",
-      "fields": {
-        "h": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
-      },
+      "note": "PAIR_HELLO 32 code points in 64 bytes",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f40c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1"
+    },
+    {
+      "note": "PAIR_CONFIRM",
       "plaintext": "21c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
     },
     {
-      "name": "PAIR_COMMIT",
-      "fields": {
-        "h": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
-      },
+      "note": "PAIR_COMMIT",
       "plaintext": "22c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
     },
     {
-      "name": "PAIR_COMMIT_ACK",
-      "fields": {
-        "h": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
-      },
+      "note": "PAIR_COMMIT_ACK",
       "plaintext": "23c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
     },
     {
-      "name": "PAIR_ABORT",
-      "fields": {},
+      "note": "PAIR_ABORT",
       "plaintext": "24"
     }
   ],
   "ignorable": [
     {
-      "reason": "unknown type with the high bit set: drop and continue",
-      "plaintext": "900102"
+      "note": "unknown type with the high bit set: drop and continue",
+      "plaintext": "900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "note": "reserved VERSIONS (0x89): v1 ignores it",
+      "plaintext": "890101"
     }
   ],
   "invalid": [
     {
-      "reason": "empty",
+      "note": "empty plaintext",
       "plaintext": "",
       "error": "malformed"
     },
     {
-      "reason": "STATUS state 3",
+      "note": "msg_type 0x00",
+      "plaintext": "00",
+      "error": "unsupported_message"
+    },
+    {
+      "note": "unknown type 0x30",
+      "plaintext": "3001",
+      "error": "unsupported_message"
+    },
+    {
+      "note": "STATUS without body",
+      "plaintext": "01",
+      "error": "malformed"
+    },
+    {
+      "note": "STATUS state 3",
       "plaintext": "0103",
       "error": "malformed"
     },
     {
-      "reason": "STATUS trailing byte",
+      "note": "STATUS trailing byte",
       "plaintext": "010000",
       "error": "malformed"
     },
     {
-      "reason": "TX_REQUEST codec 2",
+      "note": "TX_REQUEST codec 0",
+      "plaintext": "020a1b2c3d00141801",
+      "error": "malformed"
+    },
+    {
+      "note": "TX_REQUEST codec 2",
       "plaintext": "020a1b2c3d02141801",
       "error": "malformed"
     },
     {
-      "reason": "TX_REQUEST frame_ms 30",
+      "note": "TX_REQUEST frame_ms 30",
       "plaintext": "020a1b2c3d011e1801",
       "error": "malformed"
     },
     {
-      "reason": "TX_REQUEST bitrate 5",
+      "note": "TX_REQUEST bitrate 5",
       "plaintext": "020a1b2c3d01140501",
       "error": "malformed"
     },
     {
-      "reason": "TX_REQUEST reserved flag",
-      "plaintext": "020a1b2c3d01141803",
+      "note": "TX_REQUEST bitrate 65",
+      "plaintext": "020a1b2c3d01144101",
       "error": "malformed"
     },
     {
-      "reason": "TX_ACCEPT media_port 0",
+      "note": "TX_ACCEPT media_port 0",
       "plaintext": "030a1b2c3d000000010000",
       "error": "malformed"
     },
     {
-      "reason": "TX_END reason 4",
-      "plaintext": "050a1b2c3d0000000004",
-      "error": "malformed"
-    },
-    {
-      "reason": "TX_REJECT truncated",
+      "note": "TX_REJECT truncated",
       "plaintext": "040a1b2c",
       "error": "malformed"
     },
     {
-      "reason": "CLOSE reason 3",
-      "plaintext": "0903",
+      "note": "TX_END reason 4",
+      "plaintext": "050a1b2c3d0000000004",
       "error": "malformed"
     },
     {
-      "reason": "ERROR code 0",
-      "plaintext": "0a0002",
+      "note": "UNPAIR with a body",
+      "plaintext": "0700",
       "error": "malformed"
     },
     {
-      "reason": "RX_REPORT loss above 1000",
-      "plaintext": "870a1b2c3d03e90000",
+      "note": "CLOSE reason 4",
+      "plaintext": "0804",
       "error": "malformed"
     },
     {
-      "reason": "PAIR_HELLO name of 65 bytes",
-      "plaintext": "20000102030405060708090a0b0c0d0e0f416161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161",
+      "note": "ERROR code 0",
+      "plaintext": "090002",
       "error": "malformed"
     },
     {
-      "reason": "PAIR_HELLO length beyond body",
+      "note": "ERROR code 6",
+      "plaintext": "090602",
+      "error": "malformed"
+    },
+    {
+      "note": "RX_REPORT loss 1001",
+      "plaintext": "870a1b2c3d03e9",
+      "error": "malformed"
+    },
+    {
+      "note": "BUZZ with a body",
+      "plaintext": "8800",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO 65 bytes",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f41c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b161",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO 33 code points",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f21616161616161616161616161616161616161616161616161616161616161616161",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO length beyond body",
       "plaintext": "20000102030405060708090a0b0c0d0e0f05616263",
       "error": "malformed"
     },
     {
-      "reason": "PAIR_HELLO invalid UTF-8",
+      "note": "PAIR_HELLO overlong NUL (C0 80)",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0361c080",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO surrogate (ED A0 80)",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0461eda080",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO invalid UTF-8",
       "plaintext": "20000102030405060708090a0b0c0d0e0f02fffe",
       "error": "malformed"
     },
     {
-      "reason": "PAIR_HELLO NUL character",
+      "note": "PAIR_HELLO NUL",
       "plaintext": "20000102030405060708090a0b0c0d0e0f03610062",
       "error": "malformed"
     },
     {
-      "reason": "PAIR_CONFIRM short h",
+      "note": "PAIR_HELLO C0 control BEL",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f03610762",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO C1 control NEL",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0461c28562",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO right-to-left override",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0561e280ae62",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO zero-width space",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0561e2808b62",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO byte order mark",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f04efbbbf61",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_HELLO line separator",
+      "plaintext": "20000102030405060708090a0b0c0d0e0f0561e280a862",
+      "error": "malformed"
+    },
+    {
+      "note": "PAIR_CONFIRM short h",
       "plaintext": "21c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
       "error": "malformed"
     },
     {
-      "reason": "unknown type 0x30",
-      "plaintext": "3001",
-      "error": "unsupported_message"
+      "note": "PAIR_ABORT with a body",
+      "plaintext": "2400",
+      "error": "malformed"
     }
   ]
 }

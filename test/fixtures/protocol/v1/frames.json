@@ -2,6 +2,7 @@
   "spec": "docs/protocol/v1.md",
   "generator": "tool/protocol_vectors.py",
   "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "note": "The same key is used for CONTROL and MEDIA here only to keep the vectors short.",
   "control": [
     {
       "counter": 0,
@@ -11,63 +12,217 @@
     },
     {
       "counter": 1,
-      "plaintext": "050a1b2c3d0000009500",
-      "frame": "0110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09",
-      "tcp_bytes": "00240110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09"
-    }
-  ],
-  "media": [
+      "plaintext": "050a1b2c3d0000009600",
+      "frame": "0110000000000000000173e39e91d3ade6d993622d994381c4ec45b1288769ea86dd127c",
+      "tcp_bytes": "00240110000000000000000173e39e91d3ade6d993622d994381c4ec45b1288769ea86dd127c"
+    },
     {
-      "rx_index": 12648430,
-      "counter": 42,
-      "session_id": 169552957,
-      "frame_seq": 7,
-      "frame_ms": 20,
-      "opus": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c",
-      "datagram": "012000c0ffee000000000000002a49a580b3639c944359f767157d13f0af5a0bf9ebe499f13acbeb175cfb9f4f3f0081979d32e7466bff6e6bc2732f87a5e5e5d8e139f1d50a222df97fc09e7a1919a94b3f1b970a1fe3552773024fd2d53f3f7a4e8c"
+      "note": "two frames back to back in one TCP read",
+      "tcp_bytes": "001c01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c400240110000000000000000173e39e91d3ade6d993622d994381c4ec45b1288769ea86dd127c"
     }
   ],
-  "invalid": [
+  "media": {
+    "negotiated": {
+      "session_id": 169552957,
+      "rx_index": 12648430,
+      "frame_ms": 20,
+      "bitrate_kbps": 24,
+      "S": 60
+    },
+    "note": "Each invalid datagram is checked on its own, from the state left by the two code 0/3 valid ones.",
+    "valid": [
+      {
+        "note": "code 0",
+        "counter": 42,
+        "frame_seq": 7,
+        "opus": "480b30557a9fc4e913385d82a7ccf11b40658aafd4f923486d92b7dc062b50759abfe40e33587da2c7ec163b6085aacff41e43688db2d701264b7095",
+        "datagram": "012000c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
+      },
+      {
+        "note": "code 3, one frame, Opus padding",
+        "counter": 43,
+        "frame_seq": 8,
+        "opus": "4b410a03203d5a7794b1ceeb0d2a4764819ebbd8f51734516e8ba8c5e204213e5b7895b2cfec0e2b4865829fbcd9f618355200000000000000000000",
+        "datagram": "012000c0ffee000000000000002b78ea11e33684203ad16e30fb64a610a0c8a65345158c2eb3bc4d1d9c888603550a077efcd358811e2283af667fe33c9ed3c4f02299b21a634880bdab6eb26022f849bd62c10d6d86efe4af5285c24892f5568652"
+      },
+      {
+        "note": "largest datagram: 64 kb/s, 40 ms, S = 320",
+        "datagram": "0120000000010000000000000000bbed810f1e1642209ba71d2a9e78828339aa8805ec79d551a19de6fe7096373a18cc6f963602e42237123099f23d191c193efc150c29f47673e55496cfed8aba7555f5102dca0ac579c92bef2b1cdaeb1d9149abbd22b82357cf2859484d362e90ede4983a9e3cabcc01e1d6176a84bfd78dde6a1b8317a5901fa3f2e6e7a20c3031a058b69df98f1f93dd918fbebe15ce83cde2e0e86a054dbc279dadec6f8f86352b6b21137a5ec4551fa38d50e00f9d6744a9cdbd637d6b761aa693d61d5b1de8bd0d2478df069e568a1628527b2c79449a425eb7300a3c4a0901d50f3331ed7d0b22992b6aff949acb0c3f0e8a31ab59a43be29ce9f2b190b4dcf07442e0b40ae7d1dfe735b2c6355963579d55a7b276185a39864fdf993defbe7e11c08bd5267d718d8b9a07b91626ec728f6180a3d902901d8a743bfaeb7ffd69abd7c19cea5011eac160c81562277f053d79b4077fe47e97db14d1"
+      }
+    ],
+    "invalid": [
+      {
+        "reason": "opus shorter than S (not constant size)",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2ce21ae487190e9520c6b1db6fc4592f4d"
+      },
+      {
+        "reason": "opus longer than S",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc00d7621765c0250eb6366fef58a81fc907e"
+      },
+      {
+        "reason": "stereo TOC",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbfa869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc0d747996ac82cbe16b8423afa15f4dba4"
+      },
+      {
+        "reason": "two frames (code 1)",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbff869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc003a20220d757668a0fa961d37658d07e"
+      },
+      {
+        "reason": "40 ms packet in a 20 ms transmission",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8bbe6869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc031dff3948d801d485aa99c9592620a3d"
+      },
+      {
+        "reason": "session_id of another transmission",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0284c5fbf8bbfe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc0dff774fac96ac2d2c1cea37ff0967b04"
+      },
+      {
+        "reason": "frame_seq more than 100 past the last accepted (8)",
+        "plane": "udp",
+        "datagram": "012000c0ffee000000000000003243ca0287c5fbf8dffe869a7a46fee63e1a8fae0cb976ebdff69107fc206f07b2473ffc9aa4d102c6529d4ba480431b09dbe8122892c783168d800adff3aa0c366f9a2cc08086d4987070858278e30e2e36575a9d"
+      },
+      {
+        "reason": "header altered (AD)",
+        "plane": "udp",
+        "datagram": "012000c0ffef000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
+      },
+      {
+        "reason": "counter 2^48",
+        "plane": "udp",
+        "datagram": "012000c0ffee0001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "reason": "version 2",
+        "plane": "udp",
+        "datagram": "022000c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
+      },
+      {
+        "reason": "unknown kind 0x21",
+        "plane": "udp",
+        "datagram": "012100c0ffee000000000000002a49a580b3639c944305fd554303893241413aae624f580e2e9b9f8fe03b737a60750a3a5a28d1080145f0adef6452dc200a20e4f1755951eae602882479199b2f07db019123598fe95672c2bd7cca9220b60a1822"
+      },
+      {
+        "reason": "longer than 358 bytes",
+        "plane": "udp",
+        "datagram": "0120000000010000000000000000bbed810f1e1642209ba71d2a9e78828339aa8805ec79d551a19de6fe7096373a18cc6f963602e42237123099f23d191c193efc150c29f47673e55496cfed8aba7555f5102dca0ac579c92bef2b1cdaeb1d9149abbd22b82357cf2859484d362e90ede4983a9e3cabcc01e1d6176a84bfd78dde6a1b8317a5901fa3f2e6e7a20c3031a058b69df98f1f93dd918fbebe15ce83cde2e0e86a054dbc279dadec6f8f86352b6b21137a5ec4551fa38d50e00f9d6744a9cdbd637d6b761aa693d61d5b1de8bd0d2478df069e568a1628527b2c79449a425eb7300a3c4a0901d50f3331ed7d0b22992b6aff949acb0c3f0e8a31ab59a43be29ce9f2b190b4dcf07442e0b40ae7d1dfe735b2c6355963579d55a7b276185a39864fdf993defbe7e11c08bd5267d718d8b9a07b91626ec728f6180a3d902901d8a743bfaeb7ffd69abd7c19cea5011eac160c81562277f053d79b4077fe47e97db14d100"
+      }
+    ],
+    "replay_window": {
+      "size": 128,
+      "sequence": [
+        {
+          "counter": 0,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 1,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 2,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 200,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 72,
+          "authentic": true,
+          "expected": "reject"
+        },
+        {
+          "counter": 73,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 199,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 200,
+          "authentic": true,
+          "expected": "reject"
+        },
+        {
+          "counter": 201,
+          "authentic": false,
+          "expected": "reject"
+        },
+        {
+          "counter": 201,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 281474976710655,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 281474976710528,
+          "authentic": true,
+          "expected": "accept"
+        },
+        {
+          "counter": 281474976710527,
+          "authentic": true,
+          "expected": "reject"
+        }
+      ]
+    }
+  },
+  "invalid_tcp": [
     {
       "reason": "tag altered",
-      "plane": "tcp",
       "expected_counter": 0,
-      "frame": "01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c5"
+      "tcp_bytes": "001c01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c5"
     },
     {
       "reason": "counter skips ahead",
-      "plane": "tcp",
       "expected_counter": 0,
-      "frame": "0110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09"
+      "tcp_bytes": "00240110000000000000000173e39e91d3ade6d993622d994381c4ec45b1288769ea86dd127c"
     },
     {
-      "reason": "header altered (AD)",
-      "plane": "udp",
-      "datagram": "012000c0ffef000000000000002a49a580b3639c944359f767157d13f0af5a0bf9ebe499f13acbeb175cfb9f4f3f0081979d32e7466bff6e6bc2732f87a5e5e5d8e139f1d50a222df97fc09e7a1919a94b3f1b970a1fe3552773024fd2d53f3f7a4e8c"
+      "reason": "length prefix 1 (below the 2-byte header)",
+      "tcp_prefix": "0001"
     },
     {
-      "reason": "counter 2^48",
-      "plane": "udp",
-      "datagram": "01200000000100010000000000000000000000000000000000000000000000000000000000000000"
+      "reason": "length prefix 0",
+      "tcp_prefix": "0000"
     },
     {
-      "reason": "datagram above 439 bytes",
-      "plane": "udp",
-      "datagram": "0120000000010000000000000000bbed810f1e164220c7ac2d7fe4e7466a2a92d5874bb5244ae1f86c51a46f1472755ed84a3029b457adadd497c16564beded2ea2e6cac5eb987fb17fe425f5dbb531e8585971503eb2ab1b62dcc0decb09d348344a41cdbabfa1ddf780e26a69b4ae9cdd649068149c030b7adb7af6eabeed35dc2d6710be4f69413271cc3eb62a3897d5f9acc8f14df76d2a5d6c01ddd2394f1836643baf052f84e131e346da8ca44bdd0c119550abdcbdc4b9f67bc8e3bacb4b3f2d9ead3b88e38e1ff47ab8018c2f279bdc63c0bac01f6b7eeb96e1626c0338cadaa726db0fbdf01f0455ca554a3030fcb5cf63e728afe5640aa43dfb364c6bc4e4d1fd2f4fa3b6829776aadc69d5b30d4d760c859f1b0706fc0d7007e87031a5c0ce00b601ea7d3eca61c8dfe7608eb326f9434e16b842b9e995ae02673cd6403c91cb6483c7edb22db427b43e37e42925ca22f0eaece218a9dec475df96935bb074dfd627c13e199285333e2b530b5f9d52fadc3597bc0ad5d73be8f0e10a971ff543e42caef4f7f5a3a23177ec3455f299b0f639434c603a13bd5d1f89a0303c44255def83cda34c352726c6fdf32c00a65f506b2"
-    },
-    {
-      "reason": "TCP length 513",
-      "plane": "tcp",
+      "reason": "length prefix 513",
       "tcp_prefix": "0201"
     },
     {
-      "reason": "TCP length 0",
-      "plane": "tcp",
-      "tcp_prefix": "0000"
+      "reason": "HS_SESSION_1 of 49 bytes",
+      "tcp_bytes": "003101030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "reason": "first frame with version 2: close without replying",
+      "tcp_bytes": "00320203000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "reason": "unknown kind 0x7F: close without replying",
+      "tcp_bytes": "0002017f"
     }
   ],
-  "version_unsupported": {
-    "received_first_frame": "0203000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "reply_tcp_bytes": "0004017f0101"
-  }
+  "valid_tcp": [
+    {
+      "note": "length prefix 512 is the maximum",
+      "tcp_prefix": "0200"
+    }
+  ]
 }

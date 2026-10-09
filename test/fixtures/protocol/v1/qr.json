@@ -3,9 +3,12 @@
   "generator": "tool/protocol_vectors.py",
   "valid": [
     {
+      "note": "typical",
+      "payload": "4e545001000102030405060708090a0b0c0d0e0f7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f135c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c0078b80602c0a803070adca786",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg",
       "fields": {
         "device_id": "000102030405060708090a0b0c0d0e0f",
-        "s_pub": "9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
+        "s_pub": "7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
         "psk": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
         "expires_in": 120,
         "port": 47110,
@@ -13,59 +16,109 @@
           "192.168.3.7",
           "10.220.167.134"
         ]
-      },
-      "payload": "4e545001000102030405060708090a0b0c0d0e0f9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c0078b80602c0a803070adca786",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg"
+      }
+    },
+    {
+      "note": "bounds: 30 s, port 65535, 172.16/12 edges and link-local",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAB7__wOsEAABrB___qn-AQE"
+    },
+    {
+      "note": "bounds: 300 s, port 1, four addresses",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcASwAAQQKAAABCgAAAsCoAAHAqP_-"
     }
   ],
   "invalid": [
     {
       "reason": "prefix",
-      "text": "neartalx:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg"
+      "text": "neartalx:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg"
     },
     {
-      "reason": "base64url padding",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg="
+      "reason": "padding",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg="
     },
     {
-      "reason": "not base64url",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynh+"
+      "reason": "character outside base64url",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynh+"
     },
     {
-      "reason": "version 2",
-      "text": "neartalk:TlRQAgABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqAMH"
+      "reason": "non-canonical base64url",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhh"
+    },
+    {
+      "reason": "version 2 (show \"update NearTalk\")",
+      "text": "neartalk:TlRQAgABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqAMH"
     },
     {
       "reason": "truncated",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtyn"
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtyn"
     },
     {
       "reason": "trailing byte",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhgA"
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhgA"
     },
     {
       "reason": "no address",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgA"
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgA"
     },
     {
       "reason": "five addresses",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgUKAAABCgAAAQoAAAEKAAABCgAAAQ"
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgUKAAABCgAAAQoAAAEKAAABCgAAAQ"
     },
     {
-      "reason": "public address",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgEICAgI"
+      "reason": "expires_in 29",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAB24BgHAqAMH"
     },
     {
-      "reason": "expires_in below 30",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAB24BgHAqAMH"
-    },
-    {
-      "reason": "expires_in above 600",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAlm4BgHAqAMH"
+      "reason": "expires_in 301",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAS24BgHAqAMH"
     },
     {
       "reason": "port 0",
-      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHgAAAHAqAMH"
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHgAAAHAqAMH"
+    },
+    {
+      "reason": "low-order s_pub u=0",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqAMH"
+    },
+    {
+      "reason": "low-order s_pub u=1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqAMH"
+    },
+    {
+      "reason": "address 8.8.8.8",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgEICAgI"
+    },
+    {
+      "reason": "address 127.0.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgF_AAAB"
+    },
+    {
+      "reason": "address 0.0.0.0",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgEAAAAA"
+    },
+    {
+      "reason": "address 172.15.255.255",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgGsD___"
+    },
+    {
+      "reason": "address 172.32.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgGsIAAB"
+    },
+    {
+      "reason": "address 192.169.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqQAB"
+    },
+    {
+      "reason": "address 169.255.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgGp_wAB"
+    },
+    {
+      "reason": "address 100.64.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgFkQAAB"
+    },
+    {
+      "reason": "address 224.0.0.1",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg97TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E1xcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHgAAAB"
     }
   ]
 }
