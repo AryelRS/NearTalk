@@ -92,7 +92,7 @@ bloqueados y con batería. Motivos de salida según `dumpsys activity exit-info`
 
 | Dispositivo | Qué pasó |
 |---|---|
-| Redmi / MIUI | A los ~19 min, `OTHER KILLS BY SYSTEM` con descripción `OneKeyClean` (limpiador de MIUI) mató el proceso con el servicio en primer plano activo; el sistema **no** lo reinició |
+| Redmi / MIUI | A los ~19 min, `OTHER KILLS BY SYSTEM` con descripción `OneKeyClean` (limpiador de MIUI) mató el proceso con el servicio en primer plano activo, tras **deslizarla fuera de recientes** (sin "limpiar todo"); el sistema **no** lo reinició. Esa misma tarde, el mismo gesto no la había matado: MIUI no es consistente |
 | HONOR / MagicOS | El deslizamiento manual no lo mató. A las 6 h 25 min `iAwareR[LowMem](fg-service)` lo mató; `START_STICKY` lo reinició, volvió a morir al minuto y a reiniciarse, vivió 21,7 h más y murió por tercera vez sin volver |
 
 - **Supervivencia:** en los dos fabricantes, el servicio en primer plano no basta para pasar la noche sin exenciones
@@ -107,7 +107,7 @@ bloqueados y con batería. Motivos de salida según `dumpsys activity exit-info`
 ahorro de cada fabricante, y se trata como degradación segura (spec §12) en F1.8: detectar al abrir la app que el
 sistema la detuvo (`ApplicationExitInfo` en API 30+; en API 29, la última hora de vida que el servicio anotó),
 decírselo al usuario con la hora, guiarle a las exenciones de su fabricante (inicio automático, ahorro de batería sin
-restricciones, bloquear en recientes) y validar esa guía con una noche completa por fabricante. Android 14+ (tipos de
+restricciones y, en MIUI, bloquear la app en recientes, porque deslizarla puede matarla) y validar esa guía con una noche completa por fabricante. Android 14+ (tipos de
 servicio en primer plano, R-003) sigue sin dispositivo en el laboratorio.
 
 ## Spike

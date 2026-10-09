@@ -76,8 +76,9 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 - **Decisiones tomadas:** el presupuesto de batería en `AVAILABLE` mide lo atribuido a la app (≤ 1 % por 8 h), no la
   caída total (el Redmi solo ya gasta ~5 % por 8 h).
 - **Problemas encontrados:** la noche no fue una medición limpia de 8 h (la HONOR tuvo 6 h de pantalla en su ventana y
-  la app del Redmi murió pronto); logcat rotó, así que la causa salió de `exit-info`. Queda por saber si el
-  `OneKeyClean` del Redmi lo provocó el botón "limpiar todo" de recientes o la limpieza automática al bloquear.
+  la app del Redmi murió pronto); logcat rotó, así que la causa salió de `exit-info`. El `OneKeyClean`
+  del Redmi lo provocó un simple deslizamiento fuera de recientes (confirmado por la persona usuaria), aunque esa tarde
+  el mismo gesto no la había matado: la guía de F1.8 pedirá bloquear la app en recientes.
 - **Deuda técnica introducida:** ninguna.
 - **Pruebas ejecutadas:** `tool/check.sh` ✅ (49 tests).
 - **Estado de las pruebas:** ✅
