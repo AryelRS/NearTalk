@@ -90,7 +90,7 @@ Longitudes validadas en el parser del QR. `FLAG_SECURE` en la pantalla del QR.
 
 **C4 — SAS (M-07).** SAS de **≥ 48 bits** derivado con HKDF del hash del handshake con etiqueta
 `"NearTalk SAS v1"` (nunca truncando `h` directamente). La UI exige comparar con la otra pantalla física; ambas
-fallan si el otro lado nunca completó. Formato visible en F0.6.
+fallan si el otro lado nunca completó. Formato: 15 dígitos en cinco grupos de tres (`docs/protocol/v1.md` §4.4).
 
 **C5 — Prologue y contexto (B-03).** El prologue incluye una etiqueta de contexto (`pairing`/`session`), la versión
 del protocolo y, en emparejamiento, el hash del `pairing_payload`.

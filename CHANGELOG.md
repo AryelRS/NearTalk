@@ -34,6 +34,12 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Sistema de estados de UI (`UiState`, `StateView`) accesible y con movimiento reducido; registro sanitizado de errores.
 - Motor de política del receptor para voz en vivo (`decideVoice`), con pruebas exhaustivas de bloqueo y No molestar.
 
+### Protocol
+
+- Especificación del protocolo v1 en borrador (`docs/protocol/v1.md`): emparejamiento Noise IKpsk1 con SAS de 15
+  dígitos, canal de sesión Noise KK por TCP, voz Opus cifrada por UDP, `notify_only`, ambos sentidos a la vez,
+  Zumbido, desemparejamiento, límites, errores y versionado; vectores de prueba en `test/fixtures/protocol/v1/`.
+
 ### Changed
 
 - Versión mínima de Android: API 29 (Android 10).

@@ -187,14 +187,15 @@ registros de quién habló ni contenidos de Zumbidos.
 
 No hay APIs remotas en v0.1. La "API" de NearTalk es su **protocolo entre pares**:
 
-- Todo mensaje de control y audio lleva `protocol_version` (NFR-004) en un sobre común:
-  `version | tipo | id de sesión | contador | carga cifrada`.
+- Especificación: [`docs/protocol/v1.md`](docs/protocol/v1.md); vectores en `test/fixtures/protocol/v1/`
+  (generados por `tool/protocol_vectors.py`).
+- Toda trama y datagrama empieza por `version | kind` (NFR-004); el resto va cifrado con AEAD y la cabecera en claro
+  como dato asociado.
 - Versión mayor desconocida o incompatible → rechazo explícito y seguro con código de error; nunca "mejor esfuerzo" (NFR-006).
 - Validación estricta de entrada: longitudes máximas, tipos conocidos, contador monótono (anti-replay).
 - Sesiones PTT de v0.1 estrictamente 1:1, identificadas por `session_id` para admitir multiparte en F2 (ADR-0015).
-- Separación de planos (propuesta, ADR-0007): **control** fiable (handshake, solicitud/aceptación/cierre de
-  sesión, Zumbidos, presencia) y **media** no fiable (frames de voz).
-- La especificación del wire format y sus vectores de prueba se escriben en F0.6 (`docs/protocol/`).
+- Separación de planos (ADR-0007): **control** por TCP (handshake, solicitud/aceptación/cierre de transmisión,
+  Zumbidos, estado) y **media** por UDP (frames de voz), en canales salientes con claves por canal.
 - Futuro relay (F3): mismo protocolo E2E encapsulado; el relay solo ve metadatos mínimos de enrutamiento.
 
 ## 10. Autenticación y autorización

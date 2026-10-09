@@ -167,8 +167,8 @@ F0.2/F0.5 pueden avanzar en paralelo. DP-002 (`applicationId` definitivo) sigue 
 - **Entregables:** `docs/protocol/v1.md` (sesiones 1:1, ADR-0015; emparejamiento, ADR-0006; semántica de `notify_only`, OQ-002); vectores de prueba en `test/fixtures/protocol/`; OQ-012 resuelta.
 - **Dependencias:** F0.2–F0.5.
 - **Tareas:**
-  - [ ] Redactar especificación y diagramas de estado.
-  - [ ] Definir vectores (válidos e inválidos).
+  - [x] Redactar especificación y diagramas de estado (`docs/protocol/v1.md`, borrador 2026-10-09).
+  - [x] Definir vectores (válidos e inválidos): `test/fixtures/protocol/v1/`, generados por `tool/protocol_vectors.py`.
   - [ ] Revisión `architect` + `security-reviewer`.
 - **Criterios de aceptación:** un implementador puede escribir el codec sin preguntar; cubre NFR-004/006.
 - **Pruebas:** revisión cruzada; vectores consistentes.

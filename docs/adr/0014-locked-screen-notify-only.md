@@ -17,7 +17,8 @@ transmisión entrante y **no reproduce** audio automáticamente. `speaker` (repr
 se activa por contacto, de forma explícita, tras explicar quién podrá sonar y cómo desactivarlo (spec §13).
 `block` descarta sin notificar.
 
-Semántica propuesta para `notify_only` (se valida y cierra en F0.6/F2.1, OQ-002):
+Semántica de `notify_only` (mecanismo de protocolo cerrado en F0.6: el receptor responde `TX_ACCEPT` y descarta los
+frames antes de decodificar, `docs/protocol/v1.md` §8.2; la prueba en dispositivo queda para F2.1, OQ-002):
 
 1. Llega una solicitud de sesión de un contacto permitido mientras la pantalla está bloqueada.
 2. Se muestra una notificación **en vivo** ("Un contacto quiere hablar"; el nombre solo con la pantalla
