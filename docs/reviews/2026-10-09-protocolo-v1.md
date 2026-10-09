@@ -10,7 +10,8 @@
     criptográfica (HKDF por canal y dirección, AD = cabecera, contadores, prólogos, SAS) es correcta.
 - **Resultado:** todos los hallazgos se integraron en la revisión 2 de `docs/protocol/v1.md` y en los vectores. Dos
   medios eran decisiones de producto: el propietario aprobó **DP-015** (bloqueo indistinguible) y **DP-016** (voz a
-  tasa constante).
+  tasa constante). La verificación de la revisión 2 dejó hallazgos medios y bajos, integrados en la revisión 3
+  (sección final).
 
 ## Comprobaciones de los revisores
 
@@ -57,6 +58,35 @@
 | B2 | Silencio ante bloqueados distinguible | Resuelto por DP-015 |
 | B3 | Referencias obsoletas | `ROADMAP.md` (IKpsk1), `architecture.md` §9, T-02 |
 | B4 | Deriva de los fixtures | Sin cambio: el generador es determinista; añadir la comprobación a CI requiere `python3-cryptography` (opcional) |
+
+## Verificación de la revisión 2
+
+Ambos revisores verificaron la revisión 2 (commits `c66332a`…`21e5cd8`):
+
+- `architect`: A1–A4 y M1–M13 resueltos; los vectores coinciden byte a byte con el texto. Aprobable tras N1–N5.
+- `security-reviewer`: H-01, H-02 y H-03 cerrados; ningún hallazgo alto. Aprobable tras N-1 y, a ser posible,
+  N-2 a N-4.
+
+Todo se integró en la revisión 3 de `docs/protocol/v1.md`:
+
+| Hallazgo | Problema | Resolución |
+|---|---|---|
+| N1, N-1 | Los descartes de media sin autenticar contaban para cortar la transmisión: DoS desde la LAN con el `rx_index` en claro | Solo los fallos tras el AEAD son violaciones; 150/s solo para autenticados; 2000/s por `rx_index` sin autenticar solo descarta (§6.3, §11); T-28; `counts_as_violation` en `frames.json` |
+| N2, N-6, N8 | Las cuotas de `TX_REQUEST` cortaban una conversación normal; orden cuotas/política distinto de `architecture.md` §10 | Cuentan solo `AskReceiver` y `NotifyOnly`, 10/min y 60/10 min (AS-020); cuotas tras `decideVoice`, como en §10 (§8.2) |
+| N3 | `PAIR_COMMIT` repetido a un contacto ya `paired` sin `ack_h` entraba en bucle | El registro `paired` conserva `h`; §9.2 admite `PAIR_COMMIT`/`ACK` con ese `h` (§4.5); `architecture.md` §8 |
+| N4, N-5 | `STATUS` revelaba la pantalla bloqueada y no tenía precedencia | Lista ordenada igual que `decideVoice`; pantalla bloqueada, ocupación y cuotas solo con `TX_REJECT` (§9.1) |
+| N5, N-3 | 1 handshake por contacto cada 10 s anulaba el reintento de `Connecting` | 3 canales cada 10 s (§7.2, §11) |
+| N-2 | La memoria de `e` admitía basura y una repetición gastaba el turno | Solo se recuerdan `e` que coinciden con un contacto o verifican `psk`; el turno se cuenta en el primer `CONTROL` (§4.3, §7.2); T-22 |
+| N-4 | `UNPAIR` faltaba en las reglas de secuencia | Añadido para el iniciador y durante una transmisión (§9.2) |
+| N6, N-8 | Calendario de NSD y del QR con varias direcciones sin definir; instancias falsas desplazaban a la real | NSD 4 a la vez, primero las asociadas al contacto y luego al azar (§7.1); QR a 0/300/700/1000 ms (§4.3) |
+| N7 | "Completar más tarde" sin disparador; más de 8 `pending` sin definir | En el siguiente canal con el contacto, tras el primer `STATUS`, nunca en segundo plano; con 8, falla antes de persistir (§4.5) |
+| N9 | Referencias al antiguo rechazo con código de error | `architecture.md` §9 y §19, `docs/testing.md`, `docs/release.md` §5; AS-021 |
+| L1 | `device_id` "no se usa" pero se compara | Solo para rechazar colisiones (§4.1) |
+| L2 | `PAIR_ABORT` ante un bloqueado era distinguible | Sin respuesta; vence el plazo del SAS (§4.5) |
+| L3, N-7 | Cancelar el QR y el emparejamiento en curso; aviso silencioso | Cancelar el QR no aborta un emparejamiento tras `PAIR_HELLO`; aviso también al callar un mensaje 1 verificado o al agotar los 5 (§4.3) |
+| L4, L5, L7 | Valor inicial de `frame_seq`; inicio de `RX_REPORT`; cuerpo de `VERSIONS` | 0; desde `TX_ACCEPT`; reservado (§6.3, §8, §9.1) |
+| L6 | Vectores | Mensajes 1 rechazados (`psk` equivocada, extraño), `rx_index` desconocido, duplicado, nota de Opus no decodificable |
+| N-9 | Residuales y redacción | Residual de T-23 (≥ 20 IP agotan el presupuesto con QR activo); contador 2^48 − 1 reservado a `CLOSE` en control (§5.3); `rx_index` único entre canales vivos (§6.3) |
 
 ## Pendiente
 
