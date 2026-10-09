@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 
 # R-018: sodium's build hook extracts libsodium to TMPDIR and renames it next to
 # the build when the repo path has spaces; rename fails across filesystems, so
-# keep TMPDIR on the repo's filesystem.
+# TMPDIR must be on the repo's filesystem. ponytail: assumes $HOME/.cache shares
+# it; set NEARTALK_KEEP_TMPDIR and your own TMPDIR if the repo is on another mount.
 if [[ $PWD == *' '* && -z ${NEARTALK_KEEP_TMPDIR:-} ]]; then
   export TMPDIR="$HOME/.cache/neartalk-tmp"
   mkdir -p "$TMPDIR"
@@ -75,8 +76,9 @@ done < <(find lib test integration_test android/app/src tool packages -type f \(
 # 6. The libsodium source that sodium's build hook compiles is the signed
 # upstream release (ADR-0006 B-06; the hook does not check the signature).
 libsodium_sha256=d7554ece208ff9a49b27ec9c82fd2c88058655fb8fbed2eebea6011048a24dfd
+# Only %20 is decoded from the file:// URI; pub cache paths have no other escapes.
 sodium_root=$(grep -A1 '"name": "sodium"' .dart_tool/package_config.json 2>/dev/null |
-  sed -n 's|.*"rootUri": "file://\(.*\)",|\1|p')
+  sed -n 's|.*"rootUri": "file://\(.*\)",|\1|p' | sed 's/%20/ /g' || true)
 if [[ -z $sodium_root ]]; then
   fail 'sodium package not resolved (run: flutter pub get)'
 else
@@ -88,7 +90,7 @@ fi
 # senders go through FrameSealer (ADR-0006 C1.1); test hooks never reach lib/.
 while IFS= read -r hit; do
   fail "crypto primitive outside lib/core/crypto (ADR-0006 C1.1): $hit"
-done < <(find_code '\b(aeadSeal|aeadOpen|hkdf)\(' lib | grep -v '^lib/core/crypto/' || true)
+done < <(find_code '\b(aeadSeal|aeadOpen|hkdf)\b' lib | grep -v '^lib/core/crypto/' || true)
 while IFS= read -r hit; do
   fail "test-only crypto hook used in lib/ (ADR-0006 B-04): $hit"
 done < <(find_code '\.(debugUseEphemeral|debugSkipTo)\(' lib)
