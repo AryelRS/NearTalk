@@ -188,6 +188,8 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | AS-017 | La captura del emisor puede abrirse al pulsar PTT, antes de `TX_ACCEPT`, para cumplir pulsar → Hablando ≤ 500 ms; ninguna muestra se encola ni se envía antes de aceptar y la captura se cierra si no hay aceptación en 2 s. Matiza "no se captura audio hasta aceptar" de OQ-001 y el orden de spec §6. | Revisión F0.6 (M6) | F1.7 |
 | AS-018 | La "sesión criptográfica" es el canal (claves por canal, ≤ 10 min, se destruyen al cerrarlo), no cada pulsación: es la "sesión corta" de spec §11. | Revisión F0.6 (M12) | F1.6 |
 | AS-019 | El nombre visible no va en el QR (spec §11 lo marca opcional): viaja cifrado en `PAIR_HELLO`, para que una foto del QR no lo revele. | Protocolo v1 | F1.3 |
+| AS-020 | Cuotas por contacto de solicitudes de transmisión (spec §8 solo las define para el Zumbido): cuentan solo las resueltas como `AskReceiver` o `NotifyOnly`, que reclaman atención; 10 por minuto y 60 cada 10 min. `AcceptVoice` no cuenta, para no cortar una conversación normal. Valores iniciales a calibrar con uso real. | Verificación F0.6 (N2) | F1.4 |
+| AS-021 | "Fallan explícita y seguramente" (NFR-006) significa: la incompatibilidad se muestra al escanear el QR o por `VERSIONS` dentro de un canal autenticado; una trama con versión desconocida recibe silencio, porque una respuesta sin autenticar permitiría bloquear contactos o empujar a instalar un APK falso. | Revisión F0.6 (H-01) | F1.6 |
 
 ## 6. Registro: Open Questions
 

@@ -12,7 +12,7 @@ y las secciones relevantes de `NearTalk_Project_Spec.md`.
 ## Responsabilidades
 - Mantener `architecture.md` coherente con el código y los ADRs.
 - Escribir ADRs (`docs/adr/0000-template.md`) para decisiones difíciles de revertir; actualizar el índice.
-- Diseñar y documentar el protocolo (`docs/protocol/`), con versionado y rechazo explícito de incompatibles.
+- Diseñar y documentar el protocolo (`docs/protocol/`), con versionado y fallo explícito y autenticado ante incompatibles.
 - Planificar y documentar spikes (`spikes/`, desechables) con criterios de salida medibles.
 - Mantener los registros AS/OQ/DP/INC/R de `docs/requirements.md`.
 

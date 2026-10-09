@@ -28,7 +28,7 @@
 | Bloqueo con precedencia (spec §5) | `blocked: true` rechaza todo, sin importar estado ni favoritos |
 | Cuotas de Zumbido (spec §8) | 3 en ráfaga aceptados, 4º descartado en ventana de 60 s; enfriamiento 45 s; ≤ 10 por 10 min; reloj falso |
 | Anti-replay | Paquete repetido, fuera de ventana o con contador menor → descartado |
-| Versión incompatible (NFR-006) | Versión mayor desconocida → rechazo explícito con código |
+| Versión incompatible (NFR-006, AS-021) | Trama con versión desconocida → silencio a hora fija, sin respuesta sin autenticar; QR con `version` ≠ 1 → aviso de app incompatible (`docs/protocol/v1.md` §13, `qr.json`) |
 | No persistencia (INV-001) | Guardrail estático + test de inspección del directorio de datos tras N sesiones (F1.9) |
 | Sin UI de reproducción (INV-002) | Widget test: ninguna pantalla contiene acciones/textos prohibidos |
 | Límite de duración (AS-006) | El receptor corta al superar su límite aunque el emisor no lo haga |

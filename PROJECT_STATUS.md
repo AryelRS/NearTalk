@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-09 |
-| Fase activa | **F0.6** 🟡 (revisión 2 de `docs/protocol/v1.md` con las dos revisiones integradas; falta la aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
+| Fase activa | **F0.6** 🟡 (revisión 3 de `docs/protocol/v1.md` con las dos revisiones y su verificación integradas; falta la aprobación) · F1.2 desbloqueada · F1.1 🟡 y núcleo de F1.4 hechos |
 | Versión | 0.0.1+1 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (49 tests) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F0.6: verificación final de los revisores sobre la revisión 2, aprobación del propietario y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
+| Siguiente tarea recomendada | 1) F0.6: aprobación del propietario de la revisión 3 y versión `0.0.2`. 2) En paralelo, F1.2 (núcleo cripto desde `git checkout e75395f -- spikes/crypto`, puertas de ADR-0006). 3) Revisión visual de F1.1 en dispositivos. |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -24,7 +24,7 @@
 | F0.3 Spike audio | ✅ Completada (2026-10-07): ADR-0008 Accepted; DP-014 aprobada; ADR-0009 con el rechazo en llamada verificado |
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
-| F0.6 Protocolo v1 | 🟡 Revisión 2 tras `architect` + `security-reviewer` (2026-10-09); falta la aprobación |
+| F0.6 Protocolo v1 | 🟡 Revisión 3 tras `architect` + `security-reviewer` y su verificación (2026-10-09); falta la aprobación |
 | F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.4: `decideVoice` hecho; F1.2 desbloqueada |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 

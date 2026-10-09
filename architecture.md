@@ -171,7 +171,7 @@ Qué se persiste (y solo esto; ADR-0005):
 | Dato | Sensibilidad | Dónde |
 |---|---|---|
 | Clave privada de identidad | Crítica | Cifrada con clave no exportable del Android Keystore (AS-005) |
-| Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
+| Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo, `h` del emparejamiento (`docs/protocol/v1.md` §4.5) | Alta (grafo social) | Almacén local cifrado (tecnología a decidir en F1.2) |
 | Emparejamientos `pending` (`device_id`, clave pública, nombre, `h`, fecha) y marca `ack_h` (`docs/protocol/v1.md` §4.5) | Alta | Mismo almacén; caducan a los 7 días |
 | Última dirección conocida de cada contacto (IPv4 y puerto; `docs/protocol/v1.md` §7.1) | Media | Mismo almacén; se borra con el contacto o al recibir `UNPAIR` |
 | Ajustes: estado de recepción preferido, `maxTransmissionSeconds` (60, ADR-0015), salida de audio, `allow_mobile_data` (`false` por defecto, DP-011) | Media | Mismo almacén |
@@ -193,7 +193,9 @@ No hay APIs remotas en v0.1. La "API" de NearTalk es su **protocolo entre pares*
   (generados por `tool/protocol_vectors.py`).
 - Toda trama y datagrama empieza por `version | kind` (NFR-004). Los mensajes de handshake son mensajes Noise; las
   tramas de control y los datagramas de media van cifrados con AEAD y la cabecera en claro como dato asociado.
-- Versión mayor desconocida o incompatible → rechazo explícito y seguro con código de error; nunca "mejor esfuerzo" (NFR-006).
+- Versión desconocida → silencio, porque una respuesta sin autenticar serviría para bloquear contactos o empujar a
+  instalar un APK falso. La incompatibilidad se comunica de forma explícita solo al escanear el QR o dentro de un canal
+  autenticado (`VERSIONS`); nunca "mejor esfuerzo" (NFR-006, AS-021, `docs/protocol/v1.md` §13).
 - Validación estricta de entrada: longitudes máximas, tipos conocidos, contador monótono (anti-replay).
 - Sesiones PTT de v0.1 estrictamente 1:1, identificadas por `session_id` para admitir multiparte en F2 (ADR-0015).
 - Separación de planos (ADR-0007): **control** por TCP (handshake, solicitud/aceptación/cierre de transmisión,
@@ -226,7 +228,8 @@ Orden de evaluación (el primero que rechaza gana):
 6. Permiso específico del evento (`live_voice`, `buzz`) → aplicar.
 7. Pantalla bloqueada → aplicar `locked_screen_output` (por defecto `notify_only`: notificar sin reproducir, ADR-0014);
    con `speaker`, `allow` reproduce y `ask_or_block` se convierte en notificación (no se puede preguntar en la pantalla de bloqueo).
-8. Cuotas (Zumbido, duración) → descartar excedentes.
+8. Cuotas (Zumbido; solicitudes resueltas como `AskReceiver` o `NotifyOnly`, `docs/protocol/v1.md` §8.2; duración)
+   → descartar excedentes.
 
 Al emisor solo se le comunica `No disponible` genérico (OQ-003); el motivo interno queda en el receptor.
 En modo público no hay contactos: se aplican estado de recepción, silencio local, cuotas de turno y duración.
@@ -303,7 +306,7 @@ NearTalk escala en **capacidades**, no en usuarios de un servidor:
 - Transportes nuevos se añaden como implementaciones de `Transport` (`LocalTransport` en F1; `RelayTransport` en
   F3) sin tocar sesión ni política (ADR-0002, DP-008).
 - El concepto de canal (`channel_id` versionado) sirve a emergencia (F2) y a familia/trabajo (F3).
-- El protocolo evoluciona por versión con rechazo explícito de incompatibles.
+- El protocolo evoluciona por versión; la incompatibilidad se comunica solo por el QR o por un canal autenticado.
 - Escala de datos local pequeña (AS-016): sin bases de datos complejas mientras no haga falta.
 
 ## 20. Mantenibilidad y continuidad

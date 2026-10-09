@@ -59,7 +59,8 @@ Formato [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/), en es
 ## 5. Compatibilidad y cambios incompatibles
 
 - **Protocolo:** cada mensaje lleva versión (NFR-004). Antes de 1.0 solo se garantiza la versión actual; los pares
-  con versión distinta ven un error explícito ("Actualiza NearTalk en ambos teléfonos") (NFR-006). Desde 1.0: la
+  con versión distinta ven un error explícito ("Actualiza NearTalk en ambos teléfonos") al escanear el QR o, entre
+  contactos, por `VERSIONS` dentro del canal autenticado; nunca por una respuesta sin autenticar (NFR-006, AS-021). Desde 1.0: la
   app acepta su versión mayor y la anterior durante al menos un MINOR.
 - **Datos locales:** migraciones hacia delante, siempre (§6).
 - **UI/ajustes:** cambiar el significado de un ajuste es BREAKING y requiere migración del valor.

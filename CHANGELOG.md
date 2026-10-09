@@ -36,7 +36,7 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Protocol
 
-- Especificación del protocolo v1 (`docs/protocol/v1.md`, revisión 2 tras la revisión de arquitectura y seguridad):
+- Especificación del protocolo v1 (`docs/protocol/v1.md`, revisión 3 tras la revisión de arquitectura y seguridad y su verificación):
   emparejamiento Noise IKpsk1 con SAS de 15 dígitos, canal de sesión Noise KK por TCP, voz Opus cifrada por UDP a
   tamaño constante, `notify_only`, ambos sentidos a la vez, bloqueo indistinguible de "no disponible", Zumbido,
   desemparejamiento, cuotas, límites, errores y versionado; vectores de prueba (incluidos handshakes de extremo a
