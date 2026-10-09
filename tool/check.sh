@@ -15,6 +15,13 @@ if [[ $PWD == *' '* && -z ${NEARTALK_KEEP_TMPDIR:-} ]]; then
   mkdir -p "$TMPDIR"
 fi
 
+# Guardrail 6 reads the resolved packages: refresh them after a branch switch or
+# a pubspec change, as `flutter analyze` would only do later.
+config=.dart_tool/package_config.json
+if [[ ! -f $config || pubspec.yaml -nt $config || pubspec.lock -nt $config ]]; then
+  flutter pub get >/dev/null
+fi
+
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
