@@ -298,17 +298,100 @@ void main() {
       );
     });
 
-    test('finish wipes the ephemeral key; out-of-turn calls are bugs', () {
+    test('reads out of order fail closed; writes out of turn are bugs', () {
+      final (i, _, _, _) = _kkPair();
+      expect(() => i.readMessage(Uint8List(48)), throwsA(isA<CryptoFailure>()));
+      expect(i.writeMessage, throwsA(isA<CryptoFailure>()), reason: 'failed');
+
+      final (i2, r2, _, _) = _kkPair();
+      expect(r2.writeMessage, throwsStateError);
+      expect(
+        () => r2.readMessage(i2.writeMessage()),
+        throwsA(isA<CryptoFailure>()),
+        reason: 'a bug also leaves it failed',
+      );
+
+      final (i3, r3, _, _) = _kkPair();
+      final m1 = i3.writeMessage();
+      r3.readMessage(m1);
+      expect(() => r3.readMessage(m1), throwsA(isA<CryptoFailure>()));
+    });
+
+    test('finish wipes the ephemeral key; nothing is read after it', () {
       final (i, r, _, _) = _kkPair();
       final e = SecretKey.random();
       i.debugUseEphemeral(e);
-      expect(() => i.readMessage(Uint8List(48)), throwsStateError);
       expect(() => i.debugUseEphemeral(SecretKey.random()), throwsStateError);
-      r.readMessage(i.writeMessage());
+      final m1 = i.writeMessage();
+      r.readMessage(m1);
       i.readMessage(r.writeMessage());
       i.finish();
       expect(e.isDestroyed, isTrue);
       expect(i.writeMessage, throwsStateError);
+      expect(() => i.readMessage(m1), throwsA(isA<CryptoFailure>()));
+    });
+
+    test('abandon after the last message leaves nothing to finish', () {
+      final (i, r, _, _) = _kkPair();
+      r.readMessage(i.writeMessage());
+      i.readMessage(r.writeMessage());
+      expect(i.isComplete, isTrue);
+      i.abandon();
+      expect(i.finish, throwsStateError);
+    });
+
+    test('a tampered message 2 fails, in KK and in IKpsk1', () {
+      final (i, r, _, _) = _kkPair();
+      r.readMessage(i.writeMessage());
+      final m2 = r.writeMessage()..[40] ^= 1;
+      expect(() => i.readMessage(m2), throwsA(isA<CryptoFailure>()));
+
+      final inviter = SecretKey.random(), psk = SecretKey.random();
+      final invitee = Handshake.pairingInvitee(
+        prologue: const [7],
+        localStatic: SecretKey.random(),
+        inviterStatic: x25519PublicKey(inviter),
+        psk: psk,
+      );
+      final host = Handshake.pairingInviter(
+        prologue: const [7],
+        localStatic: inviter,
+        psk: psk,
+      );
+      host.readMessage(invitee.writeMessage());
+      final p2 = host.writeMessage()..[10] ^= 1;
+      expect(() => invitee.readMessage(p2), throwsA(isA<CryptoFailure>()));
+    });
+
+    test('pairing with another prologue (QR) fails (C5)', () {
+      final inviter = SecretKey.random(), psk = SecretKey.random();
+      final invitee = Handshake.pairingInvitee(
+        prologue: const [1],
+        localStatic: SecretKey.random(),
+        inviterStatic: x25519PublicKey(inviter),
+        psk: psk,
+      );
+      final host = Handshake.pairingInviter(
+        prologue: const [2],
+        localStatic: inviter,
+        psk: psk,
+      );
+      expect(
+        () => host.readMessage(invitee.writeMessage()),
+        throwsA(isA<CryptoFailure>()),
+      );
+    });
+
+    test('a static key of the wrong length is a bug', () {
+      expect(
+        () => Handshake.kk(
+          initiator: true,
+          prologue: const [],
+          localStatic: SecretKey.random(),
+          remoteStatic: Uint8List(31),
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }

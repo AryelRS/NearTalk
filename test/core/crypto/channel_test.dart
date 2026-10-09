@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -120,5 +121,43 @@ void main() {
     final key = SecretKey.random();
     expect(ControlOpener(key).open(Uint8List(_control + 15), _control), isNull);
     expect(MediaOpener(key).open(Uint8List(3), _media), isNull);
+  });
+
+  test('control: a repeat or a forgery never moves the counter', () {
+    final key = SecretKey.random();
+    final sealer = FrameSealer(SecretKey.take(key.copyBytes()));
+    final opener = ControlOpener(key);
+    final f0 = sealer.seal([1, 0x10], [1]);
+    final f1 = sealer.seal([1, 0x10], [2]);
+    final forged = Uint8List.fromList(f0)..last ^= 1;
+    expect(opener.open(forged, _control), isNull);
+    expect(opener.open(f1, _control), isNull, reason: 'counter 1 before 0');
+    expect(opener.open(f0, _control), [1]);
+    expect(opener.open(f0, _control), isNull, reason: 'repeat');
+    expect(opener.open(f1, _control), [2]);
+  });
+
+  test('counters at 2^48 or with the top bit set are refused', () {
+    final key = SecretKey.random();
+    for (final high in [0x00010000, 0x80000000, 0xFFFFFFFF]) {
+      final frame = Uint8List(_media + tagLength + 1)
+        ..setAll(0, [1, 0x20])
+        ..buffer.asByteData().setUint32(6, high);
+      expect(MediaOpener(key).open(frame, _media), isNull);
+      expect(ControlOpener(key).open(frame, _media), isNull);
+    }
+  });
+
+  test('destroyed openers throw instead of opening', () {
+    final frame = FrameSealer(SecretKey.random()).seal([1, 0x10], [1]);
+    final control = ControlOpener(SecretKey.random())..destroy();
+    final media = MediaOpener(SecretKey.random())..destroy();
+    expect(() => control.open(frame, _control), throwsStateError);
+    expect(() => media.open(frame, _control), throwsStateError);
+  });
+
+  test('keys cannot be sent to another isolate (C1.3)', () async {
+    final key = SecretKey.random();
+    await expectLater(Isolate.run(() => key.length), throwsArgumentError);
   });
 }

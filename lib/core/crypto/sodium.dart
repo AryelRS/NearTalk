@@ -73,8 +73,8 @@ final class SecretKey implements Finalizable {
   /// A new key with [count] bytes of this one from [offset].
   SecretKey sub(int offset, int count) {
     RangeError.checkValidRange(offset, offset + count, length);
-    return SecretKey._(count)
-      .._bytes.setAll(0, _bytes.sublist(offset, offset + count));
+    // Native to native: a `sublist` would leave a copy in the Dart heap.
+    return SecretKey._(count).._bytes.setRange(0, count, _bytes, offset);
   }
 
   /// A copy in the Dart heap, only to wrap the key for storage or to compare
@@ -141,10 +141,11 @@ Uint8List sha256(List<int> data) => _withCopy(
 
 Uint8List x25519PublicKey(SecretKey privateKey) {
   _checkKey(privateKey, 'X25519 private key');
-  return _output(
-    keyLength,
-    (out) => _sodium.crypto_scalarmult_curve25519_base(out, privateKey._live),
-  );
+  return _output(keyLength, (out) {
+    if (_sodium.crypto_scalarmult_curve25519_base(out, privateKey._live) != 0) {
+      throw const CryptoFailure();
+    }
+  });
 }
 
 /// X25519. Throws [CryptoFailure] for a low-order [publicKey] (libsodium
@@ -179,7 +180,7 @@ SecretKey hkdf(
   RangeError.checkValueInInterval(length, 1, 255 * keyLength, 'length');
   final prk = SecretKey._(keyLength);
   try {
-    _sodium.crypto_kdf_hkdf_sha256_extract(
+    final extracted = _sodium.crypto_kdf_hkdf_sha256_extract(
       prk._live,
       salt?._live ?? nullptr,
       salt?.length ?? 0,
@@ -187,7 +188,7 @@ SecretKey hkdf(
       ikm.length,
     );
     final out = SecretKey._(length);
-    _withCopy(
+    final expanded = _withCopy(
       info,
       (ctx) => _sodium.crypto_kdf_hkdf_sha256_expand(
         out._live,
@@ -197,6 +198,10 @@ SecretKey hkdf(
         prk._live,
       ),
     );
+    if (extracted != 0 || expanded != 0) {
+      out.destroy();
+      throw const CryptoFailure();
+    }
     return out;
   } finally {
     prk.destroy();

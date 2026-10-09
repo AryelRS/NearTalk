@@ -84,6 +84,15 @@ else
     fail "libsodium source tarball does not match the pinned SHA-256 (ADR-0006 B-06): $sodium_root"
 fi
 
+# 7. Primitives with an explicit counter stay inside lib/core/crypto, so
+# senders go through FrameSealer (ADR-0006 C1.1); test hooks never reach lib/.
+while IFS= read -r hit; do
+  fail "crypto primitive outside lib/core/crypto (ADR-0006 C1.1): $hit"
+done < <(find_code '\b(aeadSeal|aeadOpen|hkdf)\(' lib | grep -v '^lib/core/crypto/' || true)
+while IFS= read -r hit; do
+  fail "test-only crypto hook used in lib/ (ADR-0006 B-04): $hit"
+done < <(find_code '\.(debugUseEphemeral|debugSkipTo)\(' lib)
+
 if [[ ${1:-all} != guardrails ]]; then
   echo '== format'
   dart format --output=none --set-exit-if-changed lib test integration_test ||

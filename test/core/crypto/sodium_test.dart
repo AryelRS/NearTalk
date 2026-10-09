@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 
+import 'fixtures.dart';
+
 void main() {
   test('SecretKey.take wipes the source; a destroyed key is never used', () {
     final source = Uint8List(32)..fillRange(0, 32, 7);
@@ -40,6 +42,29 @@ void main() {
     expect(aeadOpen(key, 6, const [1, 2], sealed), isNull);
     expect(aeadOpen(key, 5, const [1, 3], sealed), isNull);
     expect(aeadOpen(SecretKey.random(), 5, const [1, 2], sealed), isNull);
+  });
+
+  test('every low-order X25519 encoding is rejected', () {
+    const points = [
+      '0000000000000000000000000000000000000000000000000000000000000000',
+      '0100000000000000000000000000000000000000000000000000000000000000',
+      'e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800',
+      '5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157',
+      'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+      'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+      'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+    ];
+    final key = SecretKey.random();
+    for (final point in points) {
+      final u = hex(point);
+      expect(
+        () => x25519(key, u),
+        throwsA(isA<CryptoFailure>()),
+        reason: point,
+      );
+      final highBit = Uint8List.fromList(u)..[31] |= 0x80;
+      expect(() => x25519(key, highBit), throwsA(isA<CryptoFailure>()));
+    }
   });
 
   test('X25519 agrees and HKDF is deterministic', () {

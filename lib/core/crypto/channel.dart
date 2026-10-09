@@ -17,8 +17,9 @@ import 'package:neartalk/core/crypto/sodium.dart';
 /// Counters stay below 2^48 (§5.3).
 const maxCounter = 1 << 48;
 
-/// Keys of one channel. The responder never accepts media, so there is no
-/// responder-to-initiator media key; pairing channels derive no media key.
+/// Keys of one channel. Only the initiator sends media (protocol v1 §5.2), so
+/// there is no responder-to-initiator media key; pairing channels derive no
+/// media key.
 typedef ChannelKeys = ({
   SecretKey controlI2R,
   SecretKey controlR2I,

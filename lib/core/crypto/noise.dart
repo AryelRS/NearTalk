@@ -26,9 +26,10 @@ typedef HandshakeResult = ({
 
 enum _Phase { running, complete, finished, failed }
 
-/// One side of a handshake. Every bad message throws [CryptoFailure], wipes
-/// the state and leaves the handshake failed (ADR-0006 B-02): use a new one
-/// per connection.
+/// One side of a handshake. Every bad message, including one out of order or
+/// after the end, throws [CryptoFailure], wipes the state and leaves the
+/// handshake failed (ADR-0006 B-02): use a new one per connection. Writing out
+/// of turn is a bug and throws [StateError], also wiping the state.
 final class Handshake {
   /// Session between two contacts: both static keys are known (§7.2).
   Handshake.kk({
@@ -38,7 +39,7 @@ final class Handshake {
     required Uint8List remoteStatic,
   }) : _messages = _kk,
        _s = localStatic,
-       _rs = remoteStatic,
+       _rs = _checkedStatic(remoteStatic),
        _psk = null,
        _state = _SymmetricState('Noise_KK_25519_ChaChaPoly_SHA256') {
     _state.mixHash(prologue);
@@ -57,7 +58,7 @@ final class Handshake {
   }) : initiator = true,
        _messages = _ikPsk1,
        _s = localStatic,
-       _rs = inviterStatic,
+       _rs = _checkedStatic(inviterStatic),
        _state = _SymmetricState('Noise_IKpsk1_25519_ChaChaPoly_SHA256') {
     _state
       ..mixHash(prologue)
@@ -113,7 +114,7 @@ final class Handshake {
   /// The next handshake message carrying [payload] (empty in NearTalk, C2).
   Uint8List writeMessage([List<int> payload = const []]) => _guard(() {
     final out = BytesBuilder(copy: false);
-    for (final token in _turn(writing: true)) {
+    for (final token in _writeTurn()) {
       switch (token) {
         case 'e':
           final e = _e ??= SecretKey.random();
@@ -137,7 +138,11 @@ final class Handshake {
   /// Reads the peer's next message and returns its payload.
   Uint8List readMessage(List<int> message) => _guard(() {
     if (message.length > maxNoiseMessage) throw const CryptoFailure();
-    final tokens = _turn(writing: false);
+    // A message out of order is the peer's fault, not a bug.
+    if (_phase != _Phase.running || _index.isEven == initiator) {
+      throw const CryptoFailure();
+    }
+    final tokens = _messages[_index];
     var offset = 0;
     List<int> take(int n) {
       if (offset + n > message.length) throw const CryptoFailure();
@@ -191,17 +196,24 @@ final class Handshake {
     if (_phase == _Phase.failed) throw const CryptoFailure();
     try {
       return step();
-    } on CryptoFailure {
+    } catch (_) {
       abandon();
       rethrow;
     }
   }
 
-  List<String> _turn({required bool writing}) {
-    if (_phase != _Phase.running) throw StateError('handshake already done');
-    if (writing != (_index.isEven == initiator)) {
-      throw StateError('not our turn');
+  static Uint8List _checkedStatic(Uint8List key) {
+    if (key.length != keyLength) {
+      throw ArgumentError(
+        'a static key is $keyLength bytes, not ${key.length}',
+      );
     }
+    return key;
+  }
+
+  List<String> _writeTurn() {
+    if (_phase != _Phase.running) throw StateError('handshake already done');
+    if (_index.isEven != initiator) throw StateError('not our turn');
     return _messages[_index];
   }
 
