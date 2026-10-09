@@ -131,16 +131,29 @@ ganancia digital añadida; tonos de prueba a −30 dBFS o menos. Ante un pitido,
 
 ### 7.4 Pruebas de integración en un dispositivo
 
-`integration_test/` usa el Keystore y los canales reales. Con un solo dispositivo conectado:
+`integration_test/` usa el Keystore, libsodium y los canales reales. Con `TMPDIR="$HOME/.cache/neartalk-tmp"` (R-018)
+y un solo dispositivo conectado:
 
 ```bash
-TMPDIR="$HOME/.cache/neartalk-tmp" flutter test integration_test/identity_test.dart -d <serie>
-adb shell bmgr backupnow <package>      # debe rechazarla: la app no participa en copias (ADR-0016)
+flutter test integration_test/crypto_test.dart -d <serie>     # vector de sesión con libsodium en ARM
+flutter test integration_test/identity_test.dart -d <serie>
+# Reinicio real del proceso. `flutter test` desinstala la app al terminar (borra los datos y la clave del
+# Keystore), así que estas fases usan `flutter run`, que reinstala conservando los datos; el resultado sale en
+# `adb logcat -s flutter`.
+flutter run --no-resident -t integration_test/identity_test.dart -d <serie> --dart-define=RESTART_PHASE=create
+adb shell am force-stop <package>       # o reiniciar el teléfono
+flutter run --no-resident -t integration_test/identity_test.dart -d <serie> --dart-define=RESTART_PHASE=verify
+adb shell bmgr backupnow <package>      # con la app instalada: debe rechazarla (ADR-0016)
 ```
 
-`identity_test.dart` (F1.2) crea la identidad en un subdirectorio propio, la recarga con instancias nuevas (lo que ve
-un reinicio del proceso), comprueba que la clave privada no está en claro en el disco y que un documento manipulado
-o renombrado falla; al terminar borra su directorio.
+- `crypto_test.dart` reproduce en el dispositivo el handshake de sesión, las claves, la primera trama y el SAS de
+  `handshake.json`.
+- `identity_test.dart` (F1.2) crea la identidad en un subdirectorio propio y la recarga con instancias nuevas.
+  Comprueba que la clave privada no está en claro en el disco y que un documento manipulado o renombrado falla; al
+  terminar borra su directorio.
+- Con `RESTART_PHASE`, la fase `create` guarda la clave pública esperada y `verify` comprueba que la identidad
+  sobrevive al reinicio. Entre las dos, `adb shell run-as <package> ls -la no_backup` debe mostrar archivos
+  `-rw-------`, sin texto legible.
 
 ## 8. Pruebas de rendimiento
 

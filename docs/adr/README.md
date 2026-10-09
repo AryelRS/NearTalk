@@ -32,4 +32,4 @@ Registro de decisiones arquitectónicas de NearTalk. Formato: [`0000-template.md
 | [0013](0013-licensing-and-dco.md) | Licencias GPL-3.0-or-later / MPL-2.0 y contribuciones con DCO | Accepted | — |
 | [0014](0014-locked-screen-notify-only.md) | `notify_only` como comportamiento por defecto con pantalla bloqueada | Accepted | — |
 | [0015](0015-ptt-session-scope-v0-1.md) | Sesión PTT de v0.1: estrictamente 1:1 y límite de 60 s | Accepted | — |
-| [0016](0016-local-store-keystore-wrapped.md) | Almacén local de documentos cifrados con el Android Keystore | Proposed | F1.2 |
+| [0016](0016-local-store-keystore-wrapped.md) | Almacén local de documentos cifrados con el Android Keystore | Accepted | — |

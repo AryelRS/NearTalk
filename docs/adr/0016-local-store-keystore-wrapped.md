@@ -1,6 +1,7 @@
 # ADR-0016: Almacén local de documentos cifrados con el Android Keystore
 
-- **Estado:** Proposed (pendiente de la validación en dispositivo y de la revisión de `security-reviewer`, F1.2)
+- **Estado:** Accepted (2026-10-09), tras la revisión de `security-reviewer`
+  ([informe](../reviews/2026-10-09-seguridad-f1.2.md)) y la validación en el Redmi Note 9S
 - **Fecha:** 2026-10-09
 - **Decisores:** arquitectura (F1.2)
 - **Relacionado:** spec §11, §14, AS-005, AS-016, INC-007, ADR-0005, ADR-0006, `architecture.md` §8, T-20
@@ -49,8 +50,16 @@ contactos (AS-016). Nada de esto puede aparecer en copias de seguridad (ADR-0005
   documentos que cambian pocas veces.
 - Reescribir un documento entero en cada cambio es O(tamaño); con decenas de contactos es despreciable. Si la escala
   crece (F2–F3), se revisa con este ADR.
-- **Riesgo residual (T-20):** el texto en claro pasa brevemente por el heap de Kotlin y de Dart; se borra en cuanto se
-  usa, sin garantía frente a copias del recolector.
+- **Riesgo residual (T-20):** el texto en claro pasa por el heap de Kotlin y de Dart. Las copias propias se borran en
+  cuanto se usan, pero el códec del canal de plataforma guarda las suyas (`ByteBuffer` nativo y vista inmodificable en
+  Dart) hasta que el recolector las libera, y no se pueden borrar. Por eso el puerto Dart copia la respuesta: el
+  llamador recibe un búfer propio que sí puede borrar (lo encontró la prueba en dispositivo).
+- **Una lectura nunca crea la clave del Keystore** (revisión de seguridad F12-M2): si falta, la lectura falla. Solo
+  una escritura la genera, y solo si el alias no existe, para que un fallo transitorio no la sustituya (T-34).
+- **Las escrituras de un mismo documento se serializan** en `SecureStore` (F12-M3), así que nunca comparten el
+  archivo temporal.
+- **Otros riesgos aceptados:** código con el UID de la app puede usar la clave (T-32) y restaurar una versión antigua
+  de un documento (T-33).
 - Si el fabricante invalida la clave del Keystore (cambios del bloqueo de pantalla en algunos dispositivos), la
   identidad y los contactos quedan ilegibles: la app debe ofrecer empezar de cero (F1.3).
 
@@ -58,6 +67,11 @@ contactos (AS-016). Nada de esto puede aparecer en copias de seguridad (ADR-0005
 
 - [x] Tests unitarios con el Keystore en memoria: ida y vuelta, archivos cambiados de nombre o manipulados, Keystore
   roto, nombres que salen del directorio, identidad creada una vez y recargada, primera escritura fallida.
-- [ ] Prueba de integración en dispositivo (`integration_test/identity_test.dart`) con el Keystore real.
-- [ ] `bmgr` confirma que la app no participa en copias de seguridad.
-- [ ] Revisión de `security-reviewer`.
+- [x] Prueba de integración en el Redmi Note 9S (Android 12, MIUI) con el Keystore real
+  (`integration_test/identity_test.dart`).
+  - La primera ejecución encontró que el canal devuelve una vista inmodificable, que no se podía borrar; corregido.
+  - Reinicio real del proceso (`force-stop` y reinstalación conservando los datos): la identidad es la misma.
+  - El documento ocupa 77 bytes (12 de IV, 49 de identidad, 16 de etiqueta), con modo `-rw-------`.
+  - Sin texto legible en el documento y sin archivos en `files/`, `cache/` ni `shared_prefs/`.
+- [x] `bmgr backupnow` responde "Backup is not allowed"; `dumpsys package` no muestra `ALLOW_BACKUP`.
+- [x] Revisión de `security-reviewer`: sin críticos ni altos; medios y bajos corregidos (F12-M1…M3, B1…B7).

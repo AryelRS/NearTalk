@@ -12,7 +12,7 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 - Núcleo criptográfico (`lib/core/crypto`, F1.2): libsodium 1.0.21 mediante `sodium` 4.0.4, `Noise_KK` y
   `Noise_IKpsk1`, claves por canal, contadores del emisor y ventana anti-replay de 128; reproduce los vectores
-  oficiales de Noise y todos los del protocolo v1.
+  oficiales de Noise y los de handshake, claves, SAS y tramas del protocolo v1, en el host y en un dispositivo ARM.
 - Identidad local persistente (clave X25519 y `device_id`) en un almacén de documentos cifrados con el Android
   Keystore, con escritura atómica (ADR-0016).
 
