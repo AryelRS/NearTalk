@@ -6,6 +6,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# R-018: sodium's build hook extracts libsodium to TMPDIR and renames it next to
+# the build when the repo path has spaces; rename fails across filesystems, so
+# keep TMPDIR on the repo's filesystem.
+if [[ $PWD == *' '* && -z ${NEARTALK_KEEP_TMPDIR:-} ]]; then
+  export TMPDIR="$HOME/.cache/neartalk-tmp"
+  mkdir -p "$TMPDIR"
+fi
+
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
@@ -63,6 +71,18 @@ while IFS= read -r file; do
     fail "missing SPDX-License-Identifier header: $file"
 done < <(find lib test android/app/src tool packages -type f \( -name '*.dart' -o -name '*.kt' -o -name '*.sh' \) \
   -not -path '*/gen/*' 2>/dev/null)
+
+# 6. The libsodium source that sodium's build hook compiles is the signed
+# upstream release (ADR-0006 B-06; the hook does not check the signature).
+libsodium_sha256=d7554ece208ff9a49b27ec9c82fd2c88058655fb8fbed2eebea6011048a24dfd
+sodium_root=$(grep -A1 '"name": "sodium"' .dart_tool/package_config.json 2>/dev/null |
+  sed -n 's|.*"rootUri": "file://\(.*\)",|\1|p')
+if [[ -z $sodium_root ]]; then
+  fail 'sodium package not resolved (run: flutter pub get)'
+else
+  echo "$libsodium_sha256  $sodium_root/3rdparty/libsodium-1.0.21-stable.tar.gz" | sha256sum --check --status ||
+    fail "libsodium source tarball does not match the pinned SHA-256 (ADR-0006 B-06): $sodium_root"
+fi
 
 if [[ ${1:-all} != guardrails ]]; then
   echo '== format'
