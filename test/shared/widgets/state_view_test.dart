@@ -111,5 +111,9 @@ void main() {
       UiState<int>.fromFailure(const UnexpectedFailure('x')),
       isA<Failed<int>>(),
     );
+    expect(
+      UiState<int>.fromFailure(const StorageFailure()),
+      isA<Failed<int>>(),
+    );
   });
 }

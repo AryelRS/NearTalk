@@ -69,7 +69,7 @@ done < <(grep -rnEi -e '-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|(api
 while IFS= read -r file; do
   head -n 3 "$file" | grep -qE 'SPDX-License-Identifier: (GPL-3\.0-or-later|MPL-2\.0)' ||
     fail "missing SPDX-License-Identifier header: $file"
-done < <(find lib test android/app/src tool packages -type f \( -name '*.dart' -o -name '*.kt' -o -name '*.sh' \) \
+done < <(find lib test integration_test android/app/src tool packages -type f \( -name '*.dart' -o -name '*.kt' -o -name '*.sh' \) \
   -not -path '*/gen/*' 2>/dev/null)
 
 # 6. The libsodium source that sodium's build hook compiles is the signed
@@ -86,8 +86,8 @@ fi
 
 if [[ ${1:-all} != guardrails ]]; then
   echo '== format'
-  dart format --output=none --set-exit-if-changed lib test ||
-    fail 'dart format (fix with: dart format lib test)'
+  dart format --output=none --set-exit-if-changed lib test integration_test ||
+    fail 'dart format (fix with: dart format lib test integration_test)'
   echo '== analyze'
   flutter analyze || fail 'flutter analyze'
   echo '== test'
