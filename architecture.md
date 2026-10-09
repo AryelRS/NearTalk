@@ -132,7 +132,7 @@ Reglas (verificadas por `tool/check.sh` donde se indica):
 | Una feature no importa otra feature. Lo compartido sube a `core/` (lógica) o `shared/` (UI). | Automática |
 | `core/{audio,session,crypto,protocol,transport}` no usan APIs de almacenamiento. | Automática |
 | Solo `main.dart` construye servicios de ámbito de aplicación. | Revisión |
-| Solo `core/platform/` habla con canales de plataforma o FFI. | Revisión |
+| Solo `core/platform/` habla con canales de plataforma o FFI; excepción: `core/crypto/sodium.dart`, único archivo que toca libsodium (ADR-0006). | Revisión |
 | `spikes/` nunca se importa desde `lib/`. | Revisión |
 
 **Extracción a paquetes:** cuando `core/protocol` y `core/crypto` estabilicen (≥ F1.6) podrán moverse a
