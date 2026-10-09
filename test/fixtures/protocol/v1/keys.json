@@ -1,0 +1,26 @@
+{
+  "spec": "docs/protocol/v1.md",
+  "generator": "tool/protocol_vectors.py",
+  "derive": [
+    {
+      "k": "1111111111111111111111111111111122222222222222222222222222222222",
+      "h": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+      "k_control": "2428da8016823011a02c6c60ebc819bbd16fa87e1de5da890ededbb55a355584",
+      "k_media": "27981f132e08181516816166ca41eaeb94af2843b26b1f19e22f564b1bb020fd"
+    }
+  ],
+  "sas": [
+    {
+      "h": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+      "sas_bytes": "604ff0eb9b3b24f4",
+      "digits": "030445513549044",
+      "display": "030 445 513 549 044"
+    },
+    {
+      "h": "ca358758f6d27e6cf45272937977a748fd88391db679ceda7dc7bf1f005ee879",
+      "sas_bytes": "8d2a626bc7b4c183",
+      "digits": "050923421221251",
+      "display": "050 923 421 221 251"
+    }
+  ]
+}

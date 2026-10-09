@@ -1,0 +1,71 @@
+{
+  "spec": "docs/protocol/v1.md",
+  "generator": "tool/protocol_vectors.py",
+  "valid": [
+    {
+      "fields": {
+        "device_id": "000102030405060708090a0b0c0d0e0f",
+        "s_pub": "9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
+        "psk": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+        "expires_in": 120,
+        "port": 47110,
+        "addrs": [
+          "192.168.3.7",
+          "10.220.167.134"
+        ]
+      },
+      "payload": "4e545001000102030405060708090a0b0c0d0e0f9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c0078b80602c0a803070adca786",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg"
+    }
+  ],
+  "invalid": [
+    {
+      "reason": "prefix",
+      "text": "neartalx:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg"
+    },
+    {
+      "reason": "base64url padding",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhg="
+    },
+    {
+      "reason": "not base64url",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynh+"
+    },
+    {
+      "reason": "version 2",
+      "text": "neartalk:TlRQAgABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgHAqAMH"
+    },
+    {
+      "reason": "truncated",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtyn"
+    },
+    {
+      "reason": "trailing byte",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgLAqAMHCtynhgA"
+    },
+    {
+      "reason": "no address",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgA"
+    },
+    {
+      "reason": "five addresses",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgUKAAABCgAAAQoAAAEKAAABCgAAAQ"
+    },
+    {
+      "reason": "public address",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHi4BgEICAgI"
+    },
+    {
+      "reason": "expires_in below 30",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAB24BgHAqAMH"
+    },
+    {
+      "reason": "expires_in above 600",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAlm4BgHAqAMH"
+    },
+    {
+      "reason": "port 0",
+      "text": "neartalk:TlRQAQABAgMEBQYHCAkKCwwNDg-ampqampqampqampqampqampqampqampqampqampqamlxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcXFxcAHgAAAHAqAMH"
+    }
+  ]
+}

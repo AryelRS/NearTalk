@@ -1,0 +1,73 @@
+{
+  "spec": "docs/protocol/v1.md",
+  "generator": "tool/protocol_vectors.py",
+  "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+  "control": [
+    {
+      "counter": 0,
+      "plaintext": "0100",
+      "frame": "01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c4",
+      "tcp_bytes": "001c01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c4"
+    },
+    {
+      "counter": 1,
+      "plaintext": "050a1b2c3d0000009500",
+      "frame": "0110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09",
+      "tcp_bytes": "00240110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09"
+    }
+  ],
+  "media": [
+    {
+      "rx_index": 12648430,
+      "counter": 42,
+      "session_id": 169552957,
+      "frame_seq": 7,
+      "frame_ms": 20,
+      "opus": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c",
+      "datagram": "012000c0ffee000000000000002a49a580b3639c944359f767157d13f0af5a0bf9ebe499f13acbeb175cfb9f4f3f0081979d32e7466bff6e6bc2732f87a5e5e5d8e139f1d50a222df97fc09e7a1919a94b3f1b970a1fe3552773024fd2d53f3f7a4e8c"
+    }
+  ],
+  "invalid": [
+    {
+      "reason": "tag altered",
+      "plane": "tcp",
+      "expected_counter": 0,
+      "frame": "01100000000000000000b0f6b2e7c998e89826eb58c309b43f9263c5"
+    },
+    {
+      "reason": "counter skips ahead",
+      "plane": "tcp",
+      "expected_counter": 0,
+      "frame": "0110000000000000000173e39e91d3ade6d9906248919e01047d1ba0607aecd5279baf09"
+    },
+    {
+      "reason": "header altered (AD)",
+      "plane": "udp",
+      "datagram": "012000c0ffef000000000000002a49a580b3639c944359f767157d13f0af5a0bf9ebe499f13acbeb175cfb9f4f3f0081979d32e7466bff6e6bc2732f87a5e5e5d8e139f1d50a222df97fc09e7a1919a94b3f1b970a1fe3552773024fd2d53f3f7a4e8c"
+    },
+    {
+      "reason": "counter 2^48",
+      "plane": "udp",
+      "datagram": "01200000000100010000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "reason": "datagram above 439 bytes",
+      "plane": "udp",
+      "datagram": "0120000000010000000000000000bbed810f1e164220c7ac2d7fe4e7466a2a92d5874bb5244ae1f86c51a46f1472755ed84a3029b457adadd497c16564beded2ea2e6cac5eb987fb17fe425f5dbb531e8585971503eb2ab1b62dcc0decb09d348344a41cdbabfa1ddf780e26a69b4ae9cdd649068149c030b7adb7af6eabeed35dc2d6710be4f69413271cc3eb62a3897d5f9acc8f14df76d2a5d6c01ddd2394f1836643baf052f84e131e346da8ca44bdd0c119550abdcbdc4b9f67bc8e3bacb4b3f2d9ead3b88e38e1ff47ab8018c2f279bdc63c0bac01f6b7eeb96e1626c0338cadaa726db0fbdf01f0455ca554a3030fcb5cf63e728afe5640aa43dfb364c6bc4e4d1fd2f4fa3b6829776aadc69d5b30d4d760c859f1b0706fc0d7007e87031a5c0ce00b601ea7d3eca61c8dfe7608eb326f9434e16b842b9e995ae02673cd6403c91cb6483c7edb22db427b43e37e42925ca22f0eaece218a9dec475df96935bb074dfd627c13e199285333e2b530b5f9d52fadc3597bc0ad5d73be8f0e10a971ff543e42caef4f7f5a3a23177ec3455f299b0f639434c603a13bd5d1f89a0303c44255def83cda34c352726c6fdf32c00a65f506b2"
+    },
+    {
+      "reason": "TCP length 513",
+      "plane": "tcp",
+      "tcp_prefix": "0201"
+    },
+    {
+      "reason": "TCP length 0",
+      "plane": "tcp",
+      "tcp_prefix": "0000"
+    }
+  ],
+  "version_unsupported": {
+    "received_first_frame": "0203000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "reply_tcp_bytes": "0004017f0101"
+  }
+}
