@@ -19,6 +19,9 @@ dir=no_backup/driver
 export TMPDIR="${TMPDIR:-$HOME/.cache/neartalk-tmp}"
 mkdir -p "$TMPDIR"
 echo '== build the driver'
+# The sodium build hook cannot rebuild into an existing output directory (R-018):
+# after a build of another mode it fails with "Directory not empty".
+rm -rf .dart_tool/hooks_runner
 flutter build apk --debug -t integration_test/pairing_driver.dart >/dev/null
 
 on() { local serial=$1; shift; adb -s "$serial" "$@"; }
