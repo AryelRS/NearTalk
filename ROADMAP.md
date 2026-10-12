@@ -271,13 +271,23 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Dobles en memoria `MemoryPeerDiscovery` y `MemoryPresenceManager` para suites de tests herméticas y deterministas.
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
-### F1.6 — Canal seguro y sesión PTT, plano de control (FR-003 parcial)
+### F1.6 — Canal seguro y sesión PTT, plano de control (FR-003 parcial) ✅
 
 - **Alcance:** `SecureChannel` (Noise KK, reglas C1–C2 de ADR-0006: contador en el emisor, cabecera en el AD, mensaje 1 no confiable, límite de tasa antes de DH), codec de protocolo v1, `SessionManager` (solicitud, aceptación, rechazo, cierre, timeouts), integración con `PolicyEngine`, estados de UI `Conectando`/`No disponible`.
 - **Dependencias:** F1.4, F1.5.
 - **Criterios de aceptación:** sesiones aceptadas/rechazadas según política; anti-replay; versión incompatible rechazada explícitamente.
 - **Pruebas:** obligatorias de anti-replay y versión; vectores del protocolo.
 - **Riesgos:** R-006.
+- **Progreso:**
+  - [x] Máquina de estados de sesión PTT (`SessionManager`, `SessionState`: `SessionIdle`, `SessionConnecting`, `SessionTalking`, `SessionReceiving`, `SessionAsking`, `SessionUnavailable`) en `lib/core/session/session.dart`.
+  - [x] Implementación completa de `LanSessionManager` como iniciador y receptor con Noise KK sobre TCP, timeouts estandarizados (12 s en conexión, 3 s de vivacidad, 10 s para decisiones `AskReceiver`, límite máximo de transmisión configurable a 60 s según ADR-0015) y emisión periódica de `RxReport`.
+  - [x] Memoria efímera `EphemeralMemory` en RAM con poda TTL (10 min) y capacidad FIFO (256 claves) para prevenir repetición de clave efímera `e` (C2 de ADR-0006).
+  - [x] Cuotas de atención por identidad `IdentityQuotas` (máx 10/min, 60/10 min según AS-020) para solicitudes `AskReceiver` y `NotifyOnly`.
+  - [x] Cierre silencioso ante versiones incompatibles de cable (`version != 1`) y rechazo estricto anti-replay.
+  - [x] Integración con `PolicyEngine` para evaluación automática de políticas por contacto y rechazo indistinguible a no disponible (DP-015).
+  - [x] Dobles en memoria `MemorySessionManager` e inyección de dependencias en `AppDependencies`.
+  - [x] Suite de 10 pruebas unitarias y de integración en `test/core/session/session_test.dart` y validación completa del árbol con `tool/check.sh` (432 tests verdes).
+- **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
 ### F1.7 — Audio y PTT 1:1 de extremo a extremo (FR-003, FR-005)
 

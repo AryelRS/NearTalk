@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.6 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.7 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (422 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
-| Siguiente tarea recomendada | F1.6: canal seguro y sesión PTT, plano de control (FR-003 parcial, Noise KK, reglas C1-C2 de ADR-0006). |
+| Salud | `tool/check.sh` ✅ (432 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
+| Siguiente tarea recomendada | F1.7: audio y PTT 1:1 de extremo a extremo (`AudioService` nativo con AAudio/Oboe u Opus, `PttButton`, permiso de micrófono contextual, límite de 60 s, único camino de cierre). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; siguiente: F1.6 |
+| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; siguiente: F1.7 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -69,6 +69,46 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.6 cerrada: canal seguro y sesión PTT, plano de control
+
+- **Fase:** F1.6 (FR-003 parcial, Noise KK, reglas C1–C2 de ADR-0006, AS-020).
+- **Objetivo:** Implementación completa del plano de control PTT (`SessionManager`), máquina de estados (`SessionState`), canal seguro `Noise_KK` sobre TCP para intercambio de control (`TxRequest`, `TxAccept`, `TxReject`, `TxEnd`, `TxStop`, `RxReport`), protección de memoria efímera `EphemeralMemory` (C2), cuotas de atención por identidad `IdentityQuotas` (AS-020), anti-replay y gestión de timeouts.
+- **Trabajo completado:**
+  - `lib/core/session/session.dart`:
+    - Definición de estados `SessionState` (`SessionIdle`, `SessionConnecting`, `SessionTalking`, `SessionReceiving`, `SessionAsking`, `SessionUnavailable`).
+    - Estructura `EphemeralMemory` en memoria RAM con expiración TTL (10 min) y poda de capacidad FIFO (256 claves) para prevenir repetición de clave efímera `e` antes de DH (regla C2 de ADR-0006).
+    - `IdentityQuotas`: control de tasa por contacto limitando solicitudes `AskReceiver` y `NotifyOnly` a 10 por minuto y 60 cada 10 min (AS-020), sin limitar `AcceptVoice`.
+    - Contrato `SessionManager` extendiendo `PresenceManager` (retrocompatible).
+    - Implementación de producción `LanSessionManager` como servidor y cliente: escucha TCP, autenticación e intercambio de claves con `Noise_KK`, evaluación automática de políticas con `PolicyEngine`, respuesta con `TxAccept`, `TxReject`, emisión periódica de `RxReport` cada 1 s, timeouts de 12 s para respuesta, 3 s de vivacidad y límite configurable de transmisión (60 s por defecto, ADR-0015).
+    - Doble en memoria `MemorySessionManager` para pruebas unitarias de UI y tests herméticos.
+  - `lib/app/dependencies.dart`:
+    - Inyección de `session` (`SessionManager`) y getter retrocompatible `presence` en `AppDependencies`.
+  - `test/core/session/session_test.dart`:
+    - Suite completa con 10 pruebas cubriendo ciclo de vida PTT (solicitud -> aceptación -> transmisión -> fin), rechazo por bloqueo, aceptación con `notifyOnly`, rechazo por usuario en `AskReceiver`, anti-replay con rechazo silencioso de mensajes 1 repetidos, cierre silencioso ante versión de cable incompatible, y pruebas unitarias de `EphemeralMemory` e `IdentityQuotas`.
+  - `test/test_deps.dart` y `test/features/pairing/pairing_view_model_test.dart`:
+    - Adaptación a `MemorySessionManager()`.
+  - `tool/check.sh`: 100% verde (guardrails, formateo, análisis estático sin advertencias ni errores, 432 pruebas unitarias y de interfaz pasadas).
+- **Archivos modificados:**
+  - `lib/core/session/session.dart` (nuevo)
+  - `lib/app/dependencies.dart`
+  - `test/core/session/session_test.dart` (nuevo)
+  - `test/features/pairing/pairing_view_model_test.dart`, `test/test_deps.dart`
+  - `ROADMAP.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`
+- **Decisiones:**
+  - `mediaPort` en `TxAccept` utiliza el puerto de escucha del servidor local si el puerto de descubrimiento es efímero/0, garantizando conformidad con la validación de decodificación de `TxAccept` en `control.dart`.
+  - Las actualizaciones de endpoints en `ContactsRepository` se esperan de forma asíncrona dentro del flujo de canal para evitar accesos concurrentes a la base de datos de almacenamiento seguro.
+- **Problemas:**
+  - Ninguno pendiente.
+- **Deuda técnica introducida:**
+  - Ninguna.
+- **Pruebas ejecutadas:**
+  - `flutter test test/core/session/session_test.dart`: 10/10 pasadas.
+  - `tool/check.sh`: 432/432 tests pasados, formato, guardrails y análisis estático limpios.
+- **Siguiente tarea recomendada:**
+  - Fase F1.7: Audio y PTT 1:1 de extremo a extremo (`AudioService` nativo productivo con AAudio/Oboe u Opus, `PttButton`, permiso de micrófono contextual, límite de 60 s según ADR-0015).
+- **Bloqueos:**
+  - Ninguno.
 
 ### 2026-10-12 — F1.5 cerrada: descubrimiento LAN de pares emparejados y presencia privada
 
