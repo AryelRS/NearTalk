@@ -47,3 +47,25 @@ Services, lo que viola NFR-005 y bloquea F-Droid (ADR-0012).
 
 Escaneo en los 3 teléfonos y la tablet del laboratorio (`docs/testing.md` §7) con luz normal y baja: < 1 s en el
 caso típico; QR inválidos rechazados sin excepciones; tamaño añadido medido y anotado.
+
+### Resultados de F1.3 (2026-10-12)
+
+- [x] Escaneo en vivo entre el Redmi Note 9S y el HONOR ELN-W09, en ambos sentidos: el QR se leyó y los dos
+  teléfonos quedaron emparejados (a mano y con `tool/two_device_pairing.sh`). El tiempo de lectura no se midió con
+  cronómetro; los 3 teléfonos y la tablet del laboratorio siguen pendientes.
+- [x] QR inválidos, de otra versión y de un contacto bloqueado: rechazados sin excepciones (`qr.json`, pruebas del
+  ViewModel).
+- [x] **Manifest fusionado:** solo `INTERNET` y `CAMERA`. `camera`, `camera_android_camerax` y `media3` traen
+  `RECORD_AUDIO`, `READ/WRITE_EXTERNAL_STORAGE` y `ACCESS_NETWORK_STATE`, e `image_picker` un `FileProvider` y un
+  servicio de Play services: se eliminan con `tools:node="remove"`; la cámara es opcional (`required="false"`).
+  Sin referencias a GMS, Firebase ni ML Kit en el APK.
+- [x] **Guardrail 8** de `tool/check.sh`: solo los dos widgets importan `flutter_zxing` o `camera`; el paquete queda
+  fijado a la 3.1.0 (T-16).
+- [x] **El overlay propio del paquete usa `saveLayer`** (prohibido por `design.md` §8): se desactiva
+  (`showScannerOverlay: false`) y un borde plano lo sustituye; tampoco se usan su galería, su selector de cámara ni su
+  linterna (sin etiqueta para TalkBack).
+- [x] **Tamaño** (`flutter build apk --release --split-per-abi --target-platform android-arm64`, firmado con la clave
+  de depuración): **22,3 MB** (APK de arm64-v8a). Desglose sin comprimir en el APK: `libflutter.so` 11,6 MB,
+  `libapp.so` 5,7 MB, `libflutter_zxing.so` 2,6 MB, `classes.dex` 1,8 MB, `libsodium.so` 0,3 MB. `flutter_zxing` y
+  `camera` suman unos 2,6 MB, y el resultado supera el límite inicial de 20 MB (`docs/performance-budget.md` §7,
+  R-021).

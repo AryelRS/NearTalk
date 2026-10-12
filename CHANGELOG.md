@@ -17,6 +17,14 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Identidad local persistente (clave X25519 y `device_id`) en un almacén de documentos cifrados con el Android
   Keystore, con escritura atómica (ADR-0016). La UI empezará a usarla con el emparejamiento (F1.3).
 
+- Emparejamiento QR mutuo (F1.3, FR-001): una persona muestra su código y la otra lo escanea con la cámara (sin
+  Internet); las dos comparan los 15 dígitos del código de seguridad y confirman. Incluye el lector estricto del QR y
+  de los mensajes del protocolo v1, el transporte TCP con tramas, la pantalla de emparejamiento, la lista de
+  contactos, el alias local editable (OQ-010) y la pantalla de recuperación del almacén (empezar de cero solo si los
+  datos no se pueden recuperar, con confirmación).
+- Contactos y ajustes persistidos (`schemaVersion`); el onboarding se muestra una sola vez.
+- Prueba automática entre dos teléfonos reales (`tool/two_device_pairing.sh`).
+
 ### Security
 
 - `tool/check.sh` verifica el SHA-256 del código fuente de libsodium que compila el paquete `sodium` (la firma
@@ -24,10 +32,26 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Las claves viven en memoria `sodium_malloc` y se borran al destruirse; el almacén local queda fuera de las copias
   de seguridad (`noBackupFilesDir`).
 - Otras apps ya no pueden capturar el audio que reproduce NearTalk (`android:allowAudioPlaybackCapture="false"`).
+- Emparejamiento: `FLAG_SECURE` en todo el flujo; el QR se cancela al ocultar la app; un solo QR activo y aviso si otro
+  dispositivo lo usa; el anfitrión solo atiende orígenes de sus redes, con 2 conexiones a medio abrir por IP y 8 en
+  total con expulsión; una cola de 8 tramas por conexión; un bloqueado no recibe nada.
+- Los contactos y ajustes se muestran solo una vez guardados; el manifest solo declara `INTERNET` y `CAMERA`
+  (`flutter_zxing` 3.1.0 fijado; guardrail para que solo dos widgets lo importen).
 
 ### Data
 
 - Documento `identity` versionado: `schemaVersion` (1), clave privada y `device_id`, envuelto por el Keystore.
+- Documentos `contacts` y `settings` versionados (`schemaVersion` 1): contactos por clave pública con estado de
+  emparejamiento, `h`, marca `ack_h` y política; nombre propio y onboarding visto.
+
+### Protocol
+
+- Aclaración del emparejamiento (`docs/protocol/v1.md` §4.5): un `ERROR` del par o un mensaje inesperado cuentan como
+  aborto y borran el `pending`; sin cambio en el formato.
+
+### Changed
+
+- El APK release de arm64 mide 22,3 MB, por encima del límite inicial de 20 MB (R-021).
 
 ## [0.0.2] - 2026-10-09
 

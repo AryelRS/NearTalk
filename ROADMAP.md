@@ -20,7 +20,7 @@
 | F0.6 | Especificación del protocolo v1 ✅ | F0.2–F0.5 | 0.0.2 |
 | F1.1 | Shell de app y Design System base 🟡 | F0.1 | — |
 | F1.2 | Identidad local y almacenamiento seguro | F0.5, F1.1 | — |
-| F1.3 | Emparejamiento QR mutuo | F1.2, F0.6 | — |
+| F1.3 | Emparejamiento QR mutuo ✅ | F1.2, F0.6 | — |
 | F1.4 | Motor de política, estados de recepción, bloqueo 🟡 | F1.1 | — |
 | F1.5 | Descubrimiento LAN de pares emparejados | F1.3, F0.6 | — |
 | F1.6 | Canal seguro y sesión PTT (plano de control) | F1.4, F1.5 | — |
@@ -222,7 +222,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Revisiones `security-reviewer` ([informe](docs/reviews/2026-10-09-seguridad-f1.2.md)) y `code-reviewer`.
 - **Completada cuando:** revisión `security-reviewer`. ✅ 2026-10-09.
 
-### F1.3 — Emparejamiento QR mutuo (FR-001)
+### F1.3 — Emparejamiento QR mutuo (FR-001) ✅
 
 - **Alcance:** mostrar y escanear QR con `flutter_zxing` encapsulado en dos widgets (ADR-0011; `FLAG_SECURE` al mostrar), validar payload en `core`, canal de retorno, máquina de estados de emparejamiento mutuo (ADR-0006, DP-006), huella/SAS en ambos, política inicial conservadora con `notify_only` (spec §5, ADR-0014), alias saneado (OQ-010), guardrail de importación de `flutter_zxing`.
 - **Dependencias:** F1.2, F0.6.
@@ -230,6 +230,15 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 - **Pruebas:** unit del parser; widget del flujo; dos dispositivos.
 - **Riesgos:** R-010.
 - **Documentación requerida:** `docs/threat-model.md` (T-07, T-11), permiso `CAMERA`.
+- **Tareas:**
+  - [x] Lector del QR y de los mensajes del protocolo, con los vectores de `qr.json`, `prologue.json` y `control.json`.
+  - [x] Transporte TCP con tramas, motor de emparejamiento y máquina de estados mutua (SAS, `pending`, `ack_h`).
+  - [x] Widgets de QR con `flutter_zxing` (ADR-0011), `FLAG_SECURE`, guardrail de importación y manifest reducido.
+  - [x] Pantallas, lista de contactos, alias editable, onboarding persistido y recuperación del almacén (T-34).
+  - [x] Pruebas: sockets reales, widgets en 4 tamaños y con TalkBack, y dos teléfonos (`tool/two_device_pairing.sh`).
+  - [x] Revisiones `security-reviewer` y `code-reviewer` ([informe](docs/reviews/2026-10-12-revision-f1.3.md)).
+  - [ ] Pendiente de dispositivos: lectura de cada QR con la cámara en los 3 teléfonos y la tablet (ADR-0011).
+- **Completada cuando:** criterios cumplidos y revisiones sin hallazgos altos abiertos. ✅ 2026-10-12.
 
 ### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007) 🟡
 

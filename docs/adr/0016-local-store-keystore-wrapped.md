@@ -40,9 +40,14 @@ contactos (AS-016). Nada de esto puede aparecer en copias de seguridad (ADR-0005
 - **Fallos:** un documento que no se descifra (clave del Keystore perdida, archivo dañado o cambiado) se devuelve
   como `StorageFailure`, nunca se sustituye en silencio. Una identidad ilegible no se regenera sola: los contactos
   confían en su clave.
-- **Puente escrito a mano:** `KeystoreChannel.kt` es un `MethodChannel` con tres métodos, no un puente de Pigeon
-  (ADR-0002). Para tres métodos con bytes y cadenas, Pigeon añadiría una dependencia y código generado sin ganar
-  nada; se migra si el puente crece.
+- **Fallos permanentes y transitorios (F1.3, T-34):** el canal responde `key_lost` (clave ausente o invalidada),
+  `tampered` (el documento no autentica) o `unavailable`. `StorageFailure.permanent` es verdadero solo para los dos
+  primeros y para documentos con formato o esquema inesperado; solo entonces la pantalla de recuperación ofrece
+  «Empezar de cero», con confirmación. `Keystore.reset` borra la clave y `SecureStore.clear` los documentos
+  (`AppDependencies.startOver`). Un fallo transitorio solo ofrece reintentar.
+- **Puente escrito a mano:** `KeystoreChannel.kt` es un `MethodChannel` con cuatro métodos (`storageDir`, `wrap`,
+  `unwrap`, `reset`), no un puente de Pigeon (ADR-0002). Para cuatro métodos con bytes y cadenas, Pigeon añadiría una
+  dependencia y código generado sin ganar nada; se migra si el puente crece.
 - **Código:** `KeystoreChannel.kt` (cifrado en una cola de tareas en segundo plano), `lib/core/platform/keystore.dart`
   (puerto con una implementación en memoria para los tests), `lib/core/storage/secure_store.dart` e
   `lib/core/identity/identity.dart`. En memoria, la privada vive en `sodium_malloc` (ADR-0006 M-06).
@@ -64,7 +69,8 @@ contactos (AS-016). Nada de esto puede aparecer en copias de seguridad (ADR-0005
 - **Otros riesgos aceptados:** código con el UID de la app puede usar la clave (T-32) y restaurar una versión antigua
   de un documento (T-33).
 - Si el fabricante invalida la clave del Keystore (cambios del bloqueo de pantalla en algunos dispositivos), la
-  identidad y los contactos quedan ilegibles: la app debe ofrecer empezar de cero (F1.3).
+  identidad y los contactos quedan ilegibles: la app ofrece empezar de cero, con confirmación (F1.3). Residuos
+  registrados en TD-011.
 
 ## Validación
 

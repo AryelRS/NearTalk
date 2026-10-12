@@ -73,6 +73,12 @@ entre sesiones.
 | APK release por ABI (arm64-v8a) | ≤ 20 MB |
 | Crecimiento por dependencia nueva | Medido y anotado en el PR (`flutter build apk --analyze-size`) |
 
+Medido en F1.3 (2026-10-12): **22,3 MB** con `flutter_zxing`, `camera` y `sodium` (desglose en ADR-0011). El APK guarda
+las bibliotecas nativas sin comprimir (más rápido de instalar y de cargar): el motor de Flutter ya pesa 11,6 MB, así
+que el límite inicial de 20 MB, fijado antes de medir (AS-013), no se alcanza con el motor, el código de Dart y las dos
+bibliotecas nativas necesarias. Se recalibra en F1.9 o se comprime con el empaquetado clásico (R-021). El análisis
+`--analyze-size` agotó la memoria del equipo (código 137) y no se pudo repetir.
+
 ## 8. Imágenes
 
 - La UI no usa imágenes ráster salvo el icono de la app.

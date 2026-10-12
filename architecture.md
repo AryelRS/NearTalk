@@ -101,15 +101,17 @@ crean cuando llega su primera línea de código (nada de andamiaje vacío):
 ```text
 lib/
   main.dart                 # composition root (ADR-0004)
-  app/                      # MaterialApp, rutas, tema
+  app/                      # MaterialApp, rutas, tema, AppDependencies (DI manual)
     theme/                  # tokens, AppTheme, StatusColors (design.md §3–4)
   core/                     # núcleo de producto, sin widgets
     policy/  session/  protocol/  crypto/  transport/  identity/
+    pairing/  contacts/  settings/
     audio/                  # API Dart del motor de audio nativo
     platform/               # bindings generados (Pigeon) y FFI
     storage/  logging/
   features/                 # una carpeta por capacidad de producto
     <feature>/ui/           # <feature>_screen.dart, <feature>_view_model.dart, widgets/
+                            # F1.3: home, onboarding, pairing, recovery
     <feature>/data/         # <feature>_repository.dart (solo si la feature lo necesita)
   shared/                   # widgets y utilidades de UI reutilizables (Design System)
   l10n/                     # ARB + código generado (gen/)
@@ -133,6 +135,7 @@ Reglas (verificadas por `tool/check.sh` donde se indica):
 | `core/{audio,session,crypto,protocol,transport}` no usan APIs de almacenamiento. | Automática |
 | Solo `main.dart` construye servicios de ámbito de aplicación. | Revisión |
 | Solo `core/platform/` habla con canales de plataforma o FFI; excepción: `core/crypto/sodium.dart`, único archivo que toca libsodium (ADR-0006). | Revisión |
+| Solo `features/pairing/ui/widgets/qr_{scanner,code}_view.dart` importan `flutter_zxing` o `camera` (ADR-0011). | Automática (guardrail 8) |
 | `spikes/` nunca se importa desde `lib/`. | Revisión |
 
 **Extracción a paquetes:** cuando `core/protocol` y `core/crypto` estabilicen (≥ F1.6) podrán moverse a
@@ -239,7 +242,9 @@ En modo público no hay contactos: se aplican estado de recepción, silencio loc
 
 - **Errores esperados** (red, permisos, política, protocolo) se devuelven como valores: `Result<T>` sellado
   (`Ok`/`Err`, `lib/core/result.dart`) con una jerarquía sellada `Failure`. Existen `NetworkFailure`,
-  `PermissionFailure`, `StorageFailure` (almacén local ilegible, ADR-0016) y `UnexpectedFailure`; las demás (p. ej.
+  `PermissionFailure`, `StorageFailure` (almacén local ilegible, con `permanent` para decidir si se ofrece empezar de
+  cero, ADR-0016), `InvalidQrFailure` (código escaneado que no es una invitación, o de otra versión) y
+  `UnexpectedFailure`; las demás (p. ej.
   par inalcanzable, rechazo de política, protocolo incompatible, timeout) se añaden con el primer código que las
   produzca.
 - **Excepción en `core/crypto`** (ADR-0006 B-02): ante entrada del par, un handshake lanza la única `CryptoFailure` y

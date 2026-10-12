@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-09 |
-| Fase activa | **Fase 1** · F1.2 ✅ (2026-10-09) · F1.1 🟡 y núcleo de F1.4 hechos · siguiente: F1.3 |
+| Última actualización | 2026-10-12 |
+| Fase activa | **Fase 1** · F1.2 ✅ (2026-10-09) · F1.3 ✅ (2026-10-12) · F1.1 🟡 y núcleo de F1.4 hechos · siguiente: F1.4 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (99 tests; pruebas de integración en dispositivo en `integration_test/`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F1.3: emparejamiento QR (parser con `qr.json`, prólogos con `prologue.json`, `AppDependencies`, distinguir fallos del Keystore, T-34). 2) Revisión visual de F1.1 en dispositivos. 3) Antes de F1.5: medir el despertar por TCP (R-020). 4) Antes de F1.6: TD-006. |
+| Salud | `tool/check.sh` ✅ (387 tests; pruebas en dispositivo en `integration_test/` y `tool/two_device_pairing.sh`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
+| Siguiente tarea recomendada | 1) F1.4: motor de política con bloqueo y revocación sobre la lista de contactos (puerta de F13-M3 ya cumplida; T-38). 2) Revisión visual de F1.1 y de las pantallas de F1.3 en dispositivos, incluida la lectura de cada QR con la cámara de los 3 teléfonos y la tablet. 3) Antes de F1.5: medir el despertar por TCP (R-020). 4) Antes de F1.6: TD-006, TD-010 y el presupuesto de mensajes 1 (T-23). 5) F1.9: R-021 (tamaño del APK). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -52,6 +52,10 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` au
 | TD-008 | `Keystore.unwrap` y el canal Kotlin devuelven el mismo fallo para manipulación, clave perdida, canal ausente y fallo transitorio (T-34). | F1.2 | F1.3 |
 | TD-009 | La verificación del SHA-256 de libsodium solo corre en `tool/check.sh`; el job de release debe ejecutarla (T-16). | F1.2 | F1.9 |
 | TD-010 | `Handshake.kk` recalcula la pública local en cada intento; aceptar la de `Identity` para abaratar la prueba de candidatos (C2, T-19). | F1.2 | F1.6 |
+| TD-011 | Residuos de T-34: un esquema más nuevo (tras un downgrade) se trata como permanente con el texto de clave perdida; `getKey == null` y `UnrecoverableKeyException` se clasifican sin reintentos; `startOver` borra todo aunque falle un solo documento. | F1.3 | F1.4 |
+| TD-012 | Nombres (T-11): caracteres invisibles fuera de la lista del protocolo (U+00AD, U+2061–2064, U+180E, U+115F/1160/3164, U+FFFC, U+FFF9–FFFB, etiquetas U+E0000–E007F) y aviso de nombre repetido con otro contacto; requiere una errata de `docs/protocol/v1.md` §2. | F1.3 | F1.4 |
+| TD-013 | `DeviceChannel.keepScreenOn` solo lo usa el conductor de pruebas y viaja en la app; falta una prueba automática del conjunto de permisos y componentes exportados del manifest fusionado. | F1.3 | F1.9 |
+| TD-014 | Pruebas del emparejamiento que faltan: mensaje 1 repetido, sexto mensaje 1 y aviso de otro dispositivo antes de `PAIR_HELLO`, mensajes fuera de orden, `h` distinto, `Paired` con `awaitingAck` tras perder el canal. | F1.3 | F1.6 |
 
 ## Riesgos activos principales
 
@@ -66,6 +70,38 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.3 cerrada: emparejamiento QR mutuo
+
+- **Objetivo:** que dos teléfonos se emparejen por QR sin Internet, con confirmación mutua del código de seguridad.
+- **Trabajo completado:**
+  - Núcleo: lector estricto del QR, tramas y mensajes del protocolo v1 (`lib/core/protocol`), transporte TCP
+    (`lib/core/transport`), motor de emparejamiento anfitrión e invitado (`lib/core/pairing`), contactos y ajustes
+    persistidos, redes locales y `FLAG_SECURE` por un canal nativo, y distinción de fallos permanentes y transitorios
+    del Keystore (T-34, TD-008 resuelta).
+  - UI: pantalla de emparejamiento (mostrar o escanear, SAS por grupos para TalkBack, todos los resultados), lista de
+    contactos con alias editable, onboarding persistido y pantalla de recuperación; `flutter_zxing` 3.1.0 detrás de
+    dos widgets con su guardrail; manifest reducido a `INTERNET` y `CAMERA`.
+  - Pruebas: sockets reales de los dos lados en el equipo, y una prueba automática en el Redmi y el HONOR en ambos
+    sentidos (`tool/two_device_pairing.sh`: feliz, no coinciden, caducado, otro secreto y app oculta).
+  - Revisiones `security-reviewer` (sin críticos ni altos; 3 medios) y `code-reviewer` (3 bloqueantes) con todo lo
+    anterior corregido y trazado en `docs/reviews/2026-10-12-revision-f1.3.md`.
+- **Archivos modificados:** `lib/core/{protocol,transport,pairing,contacts,settings,platform,storage}/**`,
+  `lib/app/**`, `lib/features/{pairing,home,recovery}/**`, `lib/l10n/app_es.arb`, `android/**`, `test/**`,
+  `integration_test/**`, `tool/{check.sh,two_device_pairing.sh}`, `pubspec.*`, `docs/**`, `architecture.md`,
+  `ROADMAP.md`, `CHANGELOG.md`.
+- **Decisiones tomadas:** el alias del contacto es local y editable (OQ-010); un `ERROR` o mensaje inesperado del par
+  cuentan como aborto (aclaración del protocolo §4.5); una vez enviado el `PAIR_COMMIT`, cancelar deja la ventana de
+  los dos generales de ADR-0006; los repositorios publican solo tras persistir; `flutter_zxing` a versión exacta.
+- **Problemas encontrados:** el `logcat` del HONOR (MagicOS) no deja pasar los mensajes de Dart, así que la prueba
+  entre teléfonos usa un archivo de registro; con la app en segundo plano el sistema corta la red y el par parece
+  inalcanzable (la prueba exige pantallas encendidas); el hook de `sodium` falla al reconstruir en una carpeta que ya
+  existe (R-018); el APK mide 22,3 MB (R-021); el análisis de tamaño agota la memoria del equipo.
+- **Deuda técnica introducida:** TD-011…TD-014.
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ (387 tests); `tool/two_device_pairing.sh` ver "Estado de las pruebas".
+- **Estado de las pruebas:** ✅ en el equipo.
+- **Siguiente tarea recomendada:** ver "Estado actual".
+- **Bloqueos:** ninguno.
 
 ### 2026-10-09 — F1.2 cerrada: identidad local y núcleo criptográfico
 

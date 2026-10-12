@@ -152,8 +152,10 @@ adb shell bmgr backupnow <package>      # con la app instalada: debe rechazarla 
   estar **desbloqueados con la pantalla encendida** (con la app en segundo plano el sistema corta su red y el par
   parece inalcanzable); el script lo exige antes de empezar. Los resultados salen de un archivo de registro de la app
   porque MagicOS no deja pasar al `logcat` los mensajes de Dart. Los otros escenarios de fallo (otro dispositivo usa
-  el QR, contacto bloqueado, 8 `pending`, nombre repetido) se prueban en el equipo con sockets reales
-  (`test/core/pairing/pairing_test.dart`).
+  el QR, contacto bloqueado, 8 `pending`, `device_id` repetido, abortos durante el guardado, límite por IP) se
+  prueban en el equipo con sockets reales (`test/core/pairing/pairing_test.dart`; en CI fallan en vez de omitirse si el
+  equipo no tiene una IPv4 privada). Excepción documentada: el conductor escribe el texto del QR, con la `psk` de un
+  solo uso que caduca en segundos, en su registro de pruebas.
 - `crypto_test.dart` reproduce en el dispositivo el handshake de sesión, las claves, la primera trama y el SAS de
   `handshake.json`, copiados en el test porque el dispositivo no lee los fixtures del host: si
   `tool/protocol_vectors.py` los regenera, hay que actualizarlos. También mide el coste de un handshake KK (línea
