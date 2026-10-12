@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 
@@ -152,7 +153,9 @@ final class ContactsRepository {
             )
             .toList();
         _contacts.value = List.unmodifiable(kept);
-        return kept.length == all.length ? const Ok(null) : _persist();
+        return kept.length == all.length
+            ? const Ok(null)
+            : _persist(_contacts.value);
     }
   }
 
@@ -164,28 +167,59 @@ final class ContactsRepository {
   }
 
   /// Adds [contact] or replaces the one with the same public key.
-  Future<Result<void>> save(Contact contact) {
-    _contacts.value = List.unmodifiable([
-      for (final c in _contacts.value)
+  Future<Result<void>> save(Contact contact) => _mutate(
+    (list) => [
+      for (final c in list)
         if (!listEquals(c.publicKey, contact.publicKey)) c,
       contact,
-    ]);
-    return _persist();
-  }
+    ],
+  );
 
-  Future<Result<void>> remove(Uint8List publicKey) {
-    _contacts.value = List.unmodifiable([
-      for (final c in _contacts.value)
+  /// Changes the contact with [publicKey] from its current value, so a stale
+  /// copy never overwrites a newer change. Ok if it does not exist.
+  Future<Result<void>> update(
+    Uint8List publicKey,
+    Contact Function(Contact current) change,
+  ) => _mutate(
+    (list) => [
+      for (final c in list) listEquals(c.publicKey, publicKey) ? change(c) : c,
+    ],
+  );
+
+  /// A local name for the contact; sanitized, and never sent to the peer.
+  Future<Result<void>> rename(Uint8List publicKey, String alias) =>
+      update(publicKey, (c) => c.copyWith(alias: sanitizeName(alias)));
+
+  Future<Result<void>> remove(Uint8List publicKey) => _mutate(
+    (list) => [
+      for (final c in list)
         if (!listEquals(c.publicKey, publicKey)) c,
-    ]);
-    return _persist();
+    ],
+  );
+
+  var _queue = Future<void>.value();
+
+  /// Applies [change] after the previous one finished, persists the result
+  /// and publishes it only if that succeeded: what the lists shows is on
+  /// disk (T-38).
+  Future<Result<void>> _mutate(
+    List<Contact> Function(List<Contact> current) change,
+  ) {
+    final result = _queue.then((_) async {
+      final next = List<Contact>.unmodifiable(change(_contacts.value));
+      final saved = await _persist(next);
+      if (saved is Ok) _contacts.value = next;
+      return saved;
+    });
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
   }
 
-  Future<Result<void>> _persist() => _store.writeJson(
+  Future<Result<void>> _persist(List<Contact> contacts) => _store.writeJson(
     _document,
     schemaVersion: _schemaVersion,
     document: {
-      'contacts': [for (final c in _contacts.value) c._toJson()],
+      'contacts': [for (final c in contacts) c._toJson()],
     },
   );
 }

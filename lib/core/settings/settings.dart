@@ -43,22 +43,31 @@ final class SettingsRepository {
     }
   }
 
-  /// Sanitizes [displayName] (OQ-010) and persists.
+  var _queue = Future<void>.value();
+
+  /// Sanitizes [displayName] (OQ-010) and persists; the new value is
+  /// published only once it is on disk (T-38). Changes apply in call order.
   Future<Result<void>> update({String? displayName, bool? onboardingSeen}) {
-    final current = _settings.value;
-    _settings.value = Settings(
-      displayName: displayName == null
-          ? current.displayName
-          : sanitizeName(displayName),
-      onboardingSeen: onboardingSeen ?? current.onboardingSeen,
-    );
-    return _store.writeJson(
-      _document,
-      schemaVersion: _schemaVersion,
-      document: {
-        'displayName': _settings.value.displayName,
-        'onboardingSeen': _settings.value.onboardingSeen,
-      },
-    );
+    final result = _queue.then((_) async {
+      final current = _settings.value;
+      final next = Settings(
+        displayName: displayName == null
+            ? current.displayName
+            : sanitizeName(displayName),
+        onboardingSeen: onboardingSeen ?? current.onboardingSeen,
+      );
+      final saved = await _store.writeJson(
+        _document,
+        schemaVersion: _schemaVersion,
+        document: {
+          'displayName': next.displayName,
+          'onboardingSeen': next.onboardingSeen,
+        },
+      );
+      if (saved is Ok) _settings.value = next;
+      return saved;
+    });
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
   }
 }

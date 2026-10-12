@@ -82,6 +82,56 @@ void main() {
     expect(reread.pendingCount, 0, reason: 'the expiry was persisted');
   });
 
+  test(
+    'a failed write publishes nothing and a later one still works',
+    () async {
+      final keystore = FakeKeystore();
+      final failing = ContactsRepository(
+        SecureStore(Directory('${dir.path}/failing'), keystore),
+      );
+      await failing.load();
+      keystore.broken = true;
+      expect(await failing.save(_contact(1)), isA<Err<void>>());
+      expect(failing.contacts.value, isEmpty, reason: 'not on disk, not shown');
+      expect(failing.pendingCount, 0);
+      keystore.broken = false;
+      expect(await failing.save(_contact(1)), isA<Ok<void>>());
+      expect(failing.contacts.value, hasLength(1));
+    },
+  );
+
+  test('changes made together are applied in order, none lost', () async {
+    final r = repository();
+    await r.load();
+    await Future.wait([
+      for (var i = 1; i <= 5; i++) r.save(_contact(i)),
+      r.remove(Uint8List(32)..fillRange(0, 32, 3)),
+    ]);
+    expect(r.contacts.value.map((c) => c.alias).toSet(), {
+      'Contacto 1',
+      'Contacto 2',
+      'Contacto 4',
+      'Contacto 5',
+    });
+    final again = repository();
+    await again.load();
+    expect(again.contacts.value, hasLength(4));
+  });
+
+  test('rename sanitizes the name and keeps the rest', () async {
+    final r = repository();
+    await r.load();
+    await r.save(
+      _contact(1).copyWith(policy: const ContactPolicy(favorite: true)),
+    );
+    final key = Uint8List(32)..fillRange(0, 32, 1);
+    expect(await r.rename(key, '  Ana\u202E  '), isA<Ok<void>>());
+    expect(r.find(key)!.alias, 'Ana');
+    expect(r.find(key)!.policy.favorite, isTrue);
+    expect(await r.rename(Uint8List(32), 'Nadie'), isA<Ok<void>>());
+    expect(r.contacts.value, hasLength(1));
+  });
+
   test('a document of another schema version is refused', () async {
     await store.writeJson(
       'contacts',
