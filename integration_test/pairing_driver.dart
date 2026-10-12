@@ -34,7 +34,7 @@ enum Scenario {
   /// The guest scans a QR with another secret.
   wrongSecret,
 
-  /// The host app was hidden: its QR stops working.
+  /// The host app was hidden: its QR stops working and says so.
   hiddenQr,
 }
 
@@ -99,17 +99,16 @@ Future<String> _host(
   final state = host.state.value;
   if (state is! Inviting) return _describe(state);
   _log('NTQR $i ${state.qrText}');
-  if (scenario == Scenario.hiddenQr) host.cancelQr();
+  if (scenario == Scenario.hiddenQr) host.hide();
   _autoConfirm(host, confirm: true);
   final outcome = await _terminal(
     host,
     const Duration(seconds: 12),
     // The QR scenarios that never reach a pairing end by timeout: report the
     // state the QR was left in, then cancel.
-    idleIsOutcome:
-        scenario == Scenario.wrongSecret || scenario == Scenario.hiddenQr,
+    idleIsOutcome: scenario == Scenario.wrongSecret,
   );
-  host.dispose();
+  host.abandon();
   return outcome;
 }
 
@@ -150,7 +149,7 @@ Future<String> _guest(
   _autoConfirm(guest, confirm: scenario != Scenario.mismatch);
   unawaited(guest.start());
   final outcome = await _terminal(guest, const Duration(seconds: 12));
-  guest.dispose();
+  guest.abandon();
   return outcome;
 }
 

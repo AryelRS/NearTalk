@@ -15,8 +15,12 @@ final class FakeKeystore implements Keystore {
   /// Makes every call fail transiently, like a busy Keystore.
   bool broken = false;
 
+  /// How long `wrap` takes, to interleave other events with a write.
+  Duration wrapDelay = Duration.zero;
+
   @override
   Future<Result<Uint8List>> wrap(Uint8List plaintext, String context) async {
+    if (wrapDelay > Duration.zero) await Future<void>.delayed(wrapDelay);
     if (broken) return const Err(StorageFailure());
     final n = _counter++;
     final header = Uint8List(8)..buffer.asByteData().setUint64(0, n);

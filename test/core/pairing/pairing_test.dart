@@ -19,24 +19,34 @@ import '../fake_keystore.dart';
 
 const _timeouts = PairingTimeouts(
   qr: Duration(seconds: 30),
-  hello: Duration(seconds: 2),
-  sas: Duration(seconds: 2),
-  commit: Duration(seconds: 2),
+  hello: Duration(seconds: 3),
+  sas: Duration(seconds: 5),
+  commit: Duration(seconds: 3),
 );
 
 final class _Side {
-  _Side(this.identity, this.contacts);
+  _Side(this.identity, this.contacts, this.keystore, this.store);
   final Identity identity;
   final ContactsRepository contacts;
+  final FakeKeystore keystore;
+  final SecureStore store;
+
+  /// The contacts as a restart would read them from disk.
+  Future<List<Contact>> onDisk() async {
+    final reread = ContactsRepository(store);
+    await reread.load();
+    return reread.contacts.value;
+  }
 }
 
 Future<_Side> _side(Directory dir, String name) async {
-  final store = SecureStore(Directory('${dir.path}/$name'), FakeKeystore());
+  final keystore = FakeKeystore();
+  final store = SecureStore(Directory('${dir.path}/$name'), keystore);
   final identity =
       (await IdentityRepository(store).loadOrCreate() as Ok<Identity>).value;
   final contacts = ContactsRepository(store);
   await contacts.load();
-  return _Side(identity, contacts);
+  return _Side(identity, contacts, keystore, store);
 }
 
 Future<T> _until<T extends PairingState>(Pairing p) async {
@@ -64,6 +74,10 @@ Future<void> main() async {
   final noLan = networks.isEmpty
       ? 'no private IPv4 address on this host'
       : null;
+  if (noLan != null && Platform.environment['CI'] == 'true') {
+    // On CI the sockets must run: a silent skip would hide a broken runner.
+    test('the host has a private IPv4 address', () => fail(noLan));
+  }
   late Directory dir;
   late _Side alice, bob;
   var port = 47200;
@@ -76,18 +90,31 @@ Future<void> main() async {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  PairingContext context(_Side side, {String name = ''}) => PairingContext(
+  PairingContext context(
+    _Side side, {
+    String name = '',
+    Duration sas = const Duration(seconds: 5),
+  }) => PairingContext(
     identity: side.identity,
     contacts: side.contacts,
     displayName: name,
     networks: networks,
-    timeouts: _timeouts,
+    timeouts: PairingTimeouts(
+      qr: _timeouts.qr,
+      hello: _timeouts.hello,
+      sas: sas,
+      commit: _timeouts.commit,
+    ),
   );
 
   Future<(PairingHost, PairingGuest, String)> connect({
     String Function(String)? tamper,
+    Duration sas = const Duration(seconds: 5),
   }) async {
-    final host = PairingHost(context(alice, name: 'Alicia'), port: port);
+    final host = PairingHost(
+      context(alice, name: 'Alicia', sas: sas),
+      port: port,
+    );
     await host.start();
     final qr = (host.state.value as Inviting).qrText;
     final invite = parseInvite(tamper == null ? qr : tamper(qr));
@@ -168,7 +195,7 @@ Future<void> main() async {
         policy: const ContactPolicy(blocked: true),
       ),
     );
-    final (host, guest, _) = await connect();
+    final (host, guest, _) = await connect(sas: const Duration(seconds: 2));
     await _until<PeerBlocked>(host);
     await _until<Verifying>(guest);
     guest.confirm();
@@ -234,6 +261,130 @@ Future<void> main() async {
     expect((await _until<Failed>(host)).reason, PairingFailure.tooManyPending);
     expect((await _until<Failed>(guest)).reason, PairingFailure.peerCancelled);
     expect(bob.contacts.contacts.value, isEmpty, reason: 'pending forgotten');
+  }, skip: noLan);
+
+  test('hiding the app ends the QR visibly (§4.3)', () async {
+    final host = PairingHost(context(alice), port: port);
+    await host.start();
+    final qr = (host.state.value as Inviting).qrText;
+    host.hide();
+    expect((host.state.value as Failed).reason, PairingFailure.expired);
+    final guest = PairingGuest(
+      context(bob),
+      (parseInvite(qr) as Ok<PairingInvite>).value,
+    );
+    unawaited(guest.start());
+    expect((await _until<Failed>(guest)).reason, PairingFailure.unreachable);
+  }, skip: noLan);
+
+  test('an abort while the other side saves leaves nothing behind', () async {
+    // Both save slowly, so nobody has sent PAIR_COMMIT when the abort lands.
+    alice.keystore.wrapDelay = const Duration(milliseconds: 300);
+    bob.keystore.wrapDelay = const Duration(milliseconds: 500);
+    final (host, guest, _) = await connect();
+    await _until<Verifying>(host);
+    await _until<Verifying>(guest);
+    host.confirm();
+    guest.confirm(); // both start saving their pending
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    host.cancel();
+    expect((await _until<Failed>(guest)).reason, PairingFailure.peerCancelled);
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    for (final (name, side) in [('alice', alice), ('bob', bob)]) {
+      expect(side.contacts.contacts.value, isEmpty, reason: '$name memory');
+      expect(await side.onDisk(), isEmpty, reason: '$name disk');
+    }
+  }, skip: noLan);
+
+  test('an abort restores the record of a contact being re-paired', () async {
+    await alice.contacts.save(
+      Contact(
+        publicKey: bob.identity.publicKey,
+        deviceId: bob.identity.deviceId,
+        alias: 'Viejo',
+        pairingHash: Uint8List(32),
+        status: PairingStatus.paired,
+        since: DateTime.utc(2026),
+        policy: const ContactPolicy(favorite: true),
+      ),
+    );
+    bob.keystore.wrapDelay = const Duration(milliseconds: 500);
+    final (host, guest, _) = await connect();
+    await _until<Verifying>(host);
+    await _until<Verifying>(guest);
+    host.confirm();
+    guest.confirm();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    guest.cancel(); // before his commit leaves
+    expect((await _until<Failed>(host)).reason, PairingFailure.peerCancelled);
+    final c = alice.contacts.contacts.value.single;
+    expect(c.alias, 'Viejo');
+    expect(c.awaitingAck, isFalse);
+    expect(c.policy.favorite, isTrue);
+    expect((await alice.onDisk()).single.alias, 'Viejo');
+  }, skip: noLan);
+
+  test('a failed save aborts and shows no contact (T-38)', () async {
+    final (host, guest, _) = await connect();
+    await _until<Verifying>(host);
+    await _until<Verifying>(guest);
+    alice.keystore.broken = true; // alice cannot persist her pending
+    host.confirm();
+    guest.confirm();
+    expect((await _until<Failed>(host)).reason, PairingFailure.storage);
+    expect((await _until<Failed>(guest)).reason, PairingFailure.peerCancelled);
+    expect(alice.contacts.contacts.value, isEmpty);
+    expect(bob.contacts.contacts.value, isEmpty);
+    expect(await bob.onDisk(), isEmpty);
+  }, skip: noLan);
+
+  test('cancelling while connecting leaves the host alone', () async {
+    final (host, guest, _) = await connect();
+    guest.cancel(); // the guest is still connecting
+    expect(guest.state.value, isA<Failed>());
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(host.state.value, isA<Inviting>(), reason: 'no ghost SAS');
+    expect(host.otherDeviceTried.value, isFalse);
+    host.cancel();
+  }, skip: noLan);
+
+  test('a device_id of another contact is refused (§4.5)', () async {
+    await alice.contacts.save(
+      Contact(
+        publicKey: Uint8List(32)..fillRange(0, 32, 9),
+        deviceId: bob.identity.deviceId, // the same device_id, another key
+        alias: 'Otro',
+        pairingHash: Uint8List(32),
+        status: PairingStatus.paired,
+        since: DateTime.utc(2026),
+      ),
+    );
+    final (host, guest, _) = await connect();
+    expect(
+      (await _until<Failed>(host)).reason,
+      PairingFailure.deviceIdCollision,
+    );
+    expect((await _until<Failed>(guest)).reason, PairingFailure.peerCancelled);
+    expect(alice.contacts.contacts.value.single.alias, 'Otro');
+  }, skip: noLan);
+
+  test('a third silent connection from one address is refused', () async {
+    final host = PairingHost(context(alice), port: port);
+    await host.start();
+    final address = networks.first.address;
+    final closed = <int>[];
+    final sockets = <Socket>[];
+    for (var i = 0; i < 3; i++) {
+      final socket = await Socket.connect(address, port);
+      sockets.add(socket);
+      socket.listen((_) {}, onDone: () => closed.add(i), onError: (_) {});
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(closed, [2], reason: 'only the third, at once');
+    host.cancel();
+    for (final socket in sockets) {
+      socket.destroy();
+    }
   }, skip: noLan);
 
   test('the QR expires', () async {

@@ -61,7 +61,7 @@ expected=(
   'mismatch|Failed.peerCancelled contacts=0|Failed.cancelled contacts=0'
   'expired|Failed.expired contacts=0|Failed.unreachable contacts=0'
   'wrongSecret|Inviting contacts=0|Failed.unreachable contacts=0'
-  'hiddenQr|Inviting contacts=0|Failed.unreachable contacts=0'
+  'hiddenQr|Failed.expired contacts=0|Failed.unreachable contacts=0'
 )
 
 wait_for() { # <serial> <pattern> <seconds>

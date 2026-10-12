@@ -18,6 +18,7 @@ import 'package:neartalk/core/protocol/qr.dart';
 import 'package:neartalk/core/protocol/wire.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/transport/frame_connection.dart';
+import 'package:neartalk/core/transport/half_open_limits.dart';
 
 /// What the pairing screens show.
 sealed class PairingState {
@@ -141,13 +142,22 @@ sealed class Pairing {
     _finish(const Failed(PairingFailure.cancelled));
   }
 
-  /// Leaves the flow: cancels anything not finished.
-  void dispose() {
-    if (_state.value is! Paired && _state.value is! Failed) cancel();
+  /// Leaves the flow: cancels anything not finished. The state notifier stays
+  /// valid for its listeners.
+  void abandon() {
+    if (!isOver) cancel();
+  }
+
+  /// Whether the pairing ended; late work must not bring it back.
+  bool get isOver => _state.value is Paired || _state.value is Failed;
+
+  /// Shows [next] unless the pairing already ended.
+  void _show(PairingState next) {
+    if (!isOver) _state.value = next;
   }
 
   void _finish(PairingState end) {
-    if (_state.value is Paired || _state.value is Failed) return;
+    if (isOver) return;
     _state.value = end;
     _onFinished();
   }
@@ -169,7 +179,9 @@ final class PairingHost extends Pairing {
   Timer? _expiry;
   var _verified = 0;
   final _seenEphemerals = <String>{};
-  final _halfOpen = <InternetAddress, int>{};
+  late final _halfOpen = HalfOpenLimits<FrameConnection>(
+    evict: (connection) => connection.close(),
+  );
 
   /// Another device used the QR (T-31): shown as a warning.
   ValueListenable<bool> get otherDeviceTried => _otherDevice;
@@ -184,9 +196,18 @@ final class PairingHost extends Pairing {
     }
     ServerSocket server;
     try {
-      server = await ServerSocket.bind(InternetAddress.anyIPv4, port);
+      try {
+        server = await ServerSocket.bind(InternetAddress.anyIPv4, port);
+      } on SocketException {
+        server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      }
     } on SocketException {
-      server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      return _finish(const Failed(PairingFailure.unreachable));
+    }
+    if (isOver) {
+      // Cancelled while binding: do not start listening.
+      unawaited(server.close());
+      return;
     }
     _listen(server, addresses);
   }
@@ -203,16 +224,20 @@ final class PairingHost extends Pairing {
       expiresIn: _context.timeouts.qr.inSeconds.clamp(30, 300),
     );
     _prologue = invite.prologue;
-    _expiry = Timer(_context.timeouts.qr, () {
-      cancelQr();
-      if (_conversation == null) _finish(const Failed(PairingFailure.expired));
-    });
+    _expiry = Timer(_context.timeouts.qr, hide);
     server.listen(_accept);
-    _state.value = Inviting(invite.text, _context.timeouts.qr);
+    _show(Inviting(invite.text, _context.timeouts.qr));
   }
 
-  /// Stops accepting new message 1 (screen left, app in the background or
-  /// expired); a pairing past `PAIR_HELLO` goes on (§4.3).
+  /// The QR stops working (screen left, app in the background or expired):
+  /// the host stops listening and the person sees it, unless a pairing is
+  /// already under way, which goes on (§4.3).
+  void hide() {
+    cancelQr();
+    if (_conversation == null) _finish(const Failed(PairingFailure.expired));
+  }
+
+  /// Stops accepting new message 1 and destroys the secret.
   void cancelQr() {
     _expiry?.cancel();
     unawaited(_server?.close());
@@ -227,24 +252,22 @@ final class PairingHost extends Pairing {
 
   Future<void> _accept(Socket socket) async {
     final ip = socket.remoteAddress;
-    final total = _halfOpen.values.fold(0, (a, b) => a + b);
-    if (total >= 8 || (_halfOpen[ip] ?? 0) >= 2) return socket.destroy();
-    _halfOpen[ip] = (_halfOpen[ip] ?? 0) + 1;
+    // Only hosts of our own networks: the listener also sits on mobile data
+    // or a VPN (T-29).
+    if (!inLocalSubnet(ip, _context.networks)) return socket.destroy();
     final connection = FrameConnection(socket);
+    if (!_halfOpen.admit(ip.address, connection)) {
+      return connection.close(); // too many from this address
+    }
     _Conversation? conversation;
     try {
       conversation = await _handshake(connection);
     } finally {
-      _halfOpen[ip] = _halfOpen[ip]! - 1; // handshake over, either way
+      _halfOpen.release(connection); // handshake over, either way
     }
-    if (conversation == null) return;
-    await conversation.run();
-    // Failed before PAIR_HELLO: the QR may still serve another try.
-    if (_conversation == conversation &&
-        !conversation.helloExchanged &&
-        _psk?.isDestroyed == false) {
-      _conversation = null;
-    }
+    // A verified channel that then fails ends the pairing and the QR with it:
+    // stricter than the 5 attempts of §4.3, and the safe side (T-31).
+    await conversation?.run();
   }
 
   /// The conversation of a verified message 1, or null after closing.
@@ -278,7 +301,9 @@ final class PairingHost extends Pairing {
     try {
       handshake.readMessage(message);
     } on CryptoFailure {
-      await connection.closeSilently(); // counts only for its IP
+      // ponytail: no per-address budget for wrong-secret message 1 yet (T-23,
+      // T-37); the half-open limits bound it, F1.6 calibrates the rest.
+      await connection.closeSilently();
       return null;
     }
     _seenEphemerals.add(ephemeral);
@@ -293,6 +318,11 @@ final class PairingHost extends Pairing {
         current.fail(PairingFailure.otherDevice);
       }
       await connection.closeSilently();
+      return null;
+    }
+    if (isOver) {
+      handshake.abandon(); // cancelled while the handshake ran
+      connection.close();
       return null;
     }
     connection.send([
@@ -329,7 +359,7 @@ final class PairingGuest extends Pairing {
       _context.contacts.find(invite.inviterKey)?.policy.blocked ?? false;
 
   Future<void> start() async {
-    _state.value = const Connecting();
+    _show(const Connecting());
     final t = _context.timeouts;
     final targets = [
       for (final a in invite.addresses)
@@ -341,8 +371,10 @@ final class PairingGuest extends Pairing {
       invite.port,
       total: t.handshake,
     );
-    if (connection == null) {
+    if (connection == null || isOver) {
+      // Unreachable, or cancelled while connecting.
       invite.psk.destroy();
+      connection?.close();
       return _finish(const Failed(PairingFailure.unreachable));
     }
     final handshake = Handshake.pairingInvitee(
@@ -369,6 +401,7 @@ final class PairingGuest extends Pairing {
         throw const CryptoFailure();
       }
       handshake.readMessage(Uint8List.sublistView(frame, 2));
+      if (isOver) throw const CryptoFailure(); // cancelled meanwhile
     } on CryptoFailure {
       handshake.abandon();
       connection.close();
@@ -453,27 +486,24 @@ final class _Conversation {
     if (_done || _blocked || _confirmed || !helloExchanged) return;
     _confirmed = true;
     _channel.send(PairConfirm(_h));
-    _owner._state.value = const AwaitingPeer();
+    _owner._show(const AwaitingPeer());
     if (_peerConfirmed) _committing = _commit();
   }
 
-  void cancel() {
-    if (_done) return;
-    if (!_blocked) _channel.send(const PairAbort());
-    unawaited(_end(const Failed(PairingFailure.cancelled), forget: true));
-  }
+  void cancel() => fail(PairingFailure.cancelled);
 
+  /// Aborts: tells the peer (nothing is ever sent to a blocked one, DP-015)
+  /// and forgets our `pending` (§4.5).
   void fail(PairingFailure reason) {
     if (_done) return;
-    _channel.send(const PairAbort());
-    unawaited(_end(Failed(reason), forget: true));
+    if (!_blocked) _channel.send(const PairAbort());
+    unawaited(_end(Failed(reason), forget: true)); // ignore: finishes by itself
   }
 
   Future<void> _onMessage(ControlMessage message) async {
     if (_blocked) return; // nothing reaches a blocked peer (DP-015)
     if (message is PairingHash && !listEquals(message.h, _h)) {
-      // Another pairing's h: abort and forget our pending (§4.5).
-      return _end(const Failed(PairingFailure.protocol), forget: true);
+      return fail(PairingFailure.protocol); // another pairing's h (§4.5)
     }
     switch (message) {
       case PairHello(:final deviceId, :final name) when !helloExchanged:
@@ -497,6 +527,7 @@ final class _Conversation {
       case Close():
         _channel.close(); // the loop ends and _lost decides
       case ErrorMessage():
+        // The peer closes with an error: same as an abort of theirs.
         await _end(const Failed(PairingFailure.protocol), forget: true);
       default:
         _channel.send(
@@ -517,7 +548,7 @@ final class _Conversation {
     if (existing != null && existing.policy.blocked) {
       // No SAS and nothing sent: the channel lapses with the SAS deadline.
       _blocked = true;
-      _owner._state.value = const PeerBlocked();
+      _owner._show(const PeerBlocked());
       _arm(_context.timeouts.sas);
       return;
     }
@@ -526,10 +557,12 @@ final class _Conversation {
           listEquals(c.deviceId, deviceId) && !listEquals(c.publicKey, peerKey),
     );
     if (collision) return fail(PairingFailure.deviceIdCollision);
-    _owner._state.value = Verifying(
-      sas: safetyNumber(_h),
-      peerName: _peerName,
-      repairing: existing != null,
+    _owner._show(
+      Verifying(
+        sas: safetyNumber(_h),
+        peerName: _peerName,
+        repairing: existing != null,
+      ),
     );
     _arm(_context.timeouts.sas);
   }
@@ -555,40 +588,48 @@ final class _Conversation {
       awaitingAck: true,
       policy: existing?.policy ?? const ContactPolicy(),
     );
+    // Marked before the write: a cancel or an abort that arrives meanwhile
+    // must still undo it (`_end` waits for this future).
+    _persisted = true;
     if (await _contacts.save(contact) is Err) {
       return fail(PairingFailure.storage);
     }
     if (_done) return;
-    _persisted = true;
     _commitSent = true;
     _channel.send(PairCommit(_h));
     _arm(_context.timeouts.commit);
   }
 
   Future<void> _markPaired({required bool ackReceived}) async {
-    final current = _contacts.find(peerKey);
-    if (current == null) return;
-    _paired = true;
-    await _contacts.save(
-      current.copyWith(status: PairingStatus.paired, awaitingAck: !ackReceived),
+    final saved = await _contacts.update(
+      peerKey,
+      (c) =>
+          c.copyWith(status: PairingStatus.paired, awaitingAck: !ackReceived),
     );
+    if (saved is Err) {
+      // Our pending is on disk with its ack_h: the next contact completes it.
+      return _lostPairing(const Failed(PairingFailure.incomplete));
+    }
+    _paired = true;
   }
+
+  void _lostPairing(PairingState end) => unawaited(_end(end, forget: false));
 
   void _maybeDone() {
     if (!_commitReceived || !_ackReceived) return;
     _channel.send(const Close(CloseReason.done));
-    unawaited(_end(Paired(_contacts.find(peerKey)!), forget: false));
+    _lostPairing(Paired(_contacts.find(peerKey)!));
   }
 
   /// The channel ended or a step timed out.
   void _lost() {
     if (_paired) {
       // Our ACK or theirs may be lost: ack_h completes it later (§4.5).
-      unawaited(_end(Paired(_contacts.find(peerKey)!), forget: false));
+      _lostPairing(Paired(_contacts.find(peerKey)!));
     } else if (_persisted) {
-      unawaited(_end(const Failed(PairingFailure.incomplete), forget: false));
+      _lostPairing(const Failed(PairingFailure.incomplete));
     } else {
-      unawaited(_end(const Failed(PairingFailure.timeout), forget: false));
+      _lostPairing(const Failed(PairingFailure.timeout));
     }
   }
 
@@ -606,8 +647,14 @@ final class _Conversation {
     _done = true;
     _deadline?.cancel();
     _channel.close();
-    if (forget && _persisted && !_paired && _existing == null) {
-      await _contacts.remove(peerKey);
+    // Let a save in flight finish, so what it wrote can be undone.
+    await _committing;
+    if (forget && _persisted && !_paired) {
+      final before = _existing;
+      // A new contact is dropped; a re-paired one gets its old record back.
+      await (before == null
+          ? _contacts.remove(peerKey)
+          : _contacts.save(before));
     }
     _owner._finish(end);
   }
