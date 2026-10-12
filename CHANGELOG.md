@@ -34,8 +34,17 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Sondeo proactivo a pares descubiertos y a la última dirección IP conocida de cada contacto (`lastAddress`, `lastPort`), persistida en `ContactsRepository` (R-020).
   - Detección de aislamiento de cliente Wi-Fi tras 10 s sin pares descubiertos en red local (R-005, ADR-0007), mostrando un banner explicativo en la pantalla principal.
   - Indicador visual accesible de contacto en línea ("En red local") e icono diferenciado en `ContactTile`.
+- Canal seguro y sesión PTT, plano de control (F1.6, FR-003 parcial):
+  - Máquina de estados de sesión PTT (`SessionManager`, `SessionState`: `SessionIdle`, `SessionConnecting`, `SessionTalking`, `SessionReceiving`, `SessionAsking`, `SessionUnavailable`) con soporte para iniciador y receptor.
+  - Implementación de `LanSessionManager` integrando canal seguro `Noise_KK` sobre TCP para intercambio de control (`TxRequest`, `TxAccept`, `TxReject`, `TxEnd`, `TxStop`, `RxReport`), timeouts estandarizados (12 s de espera de respuesta, 3 s de vivacidad, 10 s para decisiones de usuario `AskReceiver`, límite máximo de transmisión configurable a 60 s según ADR-0015).
+  - Protección estricta de memoria efímera `EphemeralMemory` en RAM con poda por TTL (10 min) y capacidad FIFO (256 claves) para prevenir repetición de claves `e` (regla C2 de ADR-0006).
+  - Cuotas de atención por identidad `IdentityQuotas` (10/min y 60/10 min según AS-020) para solicitudes `AskReceiver` y `NotifyOnly`.
+  - Cierre silencioso ante versiones incompatibles de protocolo (`version != 1`) y rechazo estricto anti-replay.
+  - Doble en memoria `MemorySessionManager` para pruebas de UI y testing hermético.
 
 ### Security
+
+- Sesión PTT (F1.6): rechazo inmediato y silencioso de mensajes 1 repetidos mediante memoria efímera en RAM de las últimas 256 claves `e` (10 min TTL); limitación de tasa por contacto para solicitudes que reclaman atención (AS-020).
 
 - `tool/check.sh` verifica el SHA-256 del código fuente de libsodium que compila el paquete `sodium` (la firma
   minisign se comprobó al fijarlo).
