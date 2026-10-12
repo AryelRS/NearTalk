@@ -13,6 +13,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 host=${1:?host serial}
 guest=${2:?guest serial}
+[[ "$host" == *:* ]] && adb connect "$host" >/dev/null 2>&1 || true
+[[ "$guest" == *:* ]] && adb connect "$guest" >/dev/null 2>&1 || true
 pkg=org.neartalk.neartalk
 dir=no_backup/driver
 
@@ -26,11 +28,12 @@ flutter build apk --debug -t integration_test/pairing_driver.dart >/dev/null
 
 on() { local serial=$1; shift; adb -s "$serial" "$@"; }
 put() { on "$1" shell "run-as $pkg sh -c 'cat > $dir/$2'" <<<"$3"; }
-logs() { on "$1" shell "run-as $pkg cat $dir/log.txt" 2>/dev/null || true; }
+logs() { on "$1" shell "run-as $pkg cat $dir/log.txt" 2>/dev/null | tr -d '\r' || true; }
 
 awake() { # <serial>: screen on and not locked
   on "$1" shell dumpsys power | grep -q 'mWakefulness=Awake' &&
-    ! on "$1" shell dumpsys window | grep -q 'mDreamingLockscreen=true'
+    ! on "$1" shell dumpsys window | grep -q 'mDreamingLockscreen=true' &&
+    ! on "$1" shell dumpsys window policy 2>/dev/null | grep -qE 'mIsShowing=true|showing=true'
 }
 for serial in "$host" "$guest"; do
   for _ in $(seq 1 60); do
