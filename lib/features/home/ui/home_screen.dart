@@ -9,10 +9,18 @@ import 'package:neartalk/shared/widgets/state_view.dart';
 /// Main screen. Until F1.4/F1.6 bring the reception state and push-to-talk,
 /// it lists the contacts and opens pairing.
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.contacts, required this.onPair});
+  const HomeScreen({
+    super.key,
+    required this.contacts,
+    required this.onPair,
+    required this.onRename,
+  });
 
   final ValueListenable<List<Contact>> contacts;
   final VoidCallback onPair;
+
+  /// Saves a new local name for [contact]; the peer never sees it.
+  final void Function(Contact contact, String alias) onRename;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +51,8 @@ class HomeScreen extends StatelessWidget {
                         subtitle: c.status == PairingStatus.pending
                             ? Text(l10n.contactPending)
                             : null,
+                        trailing: const Icon(Icons.edit_outlined),
+                        onTap: () => _rename(context, c),
                       ),
                   ],
                 ),
@@ -58,6 +68,57 @@ class HomeScreen extends StatelessWidget {
                 label: Text(l10n.homePair),
               ),
       ),
+    );
+  }
+
+  Future<void> _rename(BuildContext context, Contact contact) async {
+    final alias = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(initial: contact.alias),
+    );
+    if (alias != null) onRename(contact, alias);
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.contactRenameTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 32,
+        decoration: InputDecoration(labelText: l10n.contactRenameLabel),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(l10n.contactRenameSave),
+        ),
+      ],
     );
   }
 }

@@ -301,4 +301,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pairingRetry => 'Volver a intentar';
+
+  @override
+  String get contactRenameTitle => 'Nombre del contacto';
+
+  @override
+  String get contactRenameLabel => 'Nombre local';
+
+  @override
+  String get contactRenameSave => 'Guardar';
 }

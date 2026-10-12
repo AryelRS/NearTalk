@@ -118,5 +118,8 @@
         "example": "Ana"
       }
     }
-  }
+  },
+  "contactRenameTitle": "Nombre del contacto",
+  "contactRenameLabel": "Nombre local",
+  "contactRenameSave": "Guardar"
 }

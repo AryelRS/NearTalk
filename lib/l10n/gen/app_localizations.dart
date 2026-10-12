@@ -603,6 +603,24 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Volver a intentar'**
   String get pairingRetry;
+
+  /// No description provided for @contactRenameTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre del contacto'**
+  String get contactRenameTitle;
+
+  /// No description provided for @contactRenameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre local'**
+  String get contactRenameLabel;
+
+  /// No description provided for @contactRenameSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get contactRenameSave;
 }
 
 class _AppLocalizationsDelegate

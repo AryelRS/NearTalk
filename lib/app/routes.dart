@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/dependencies.dart';
+import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
@@ -54,5 +55,7 @@ class _Home extends StatelessWidget {
   Widget build(BuildContext context) => HomeScreen(
     contacts: deps.contacts.contacts,
     onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
+    onRename: (contact, alias) =>
+        deps.contacts.save(contact.copyWith(alias: sanitizeName(alias))),
   );
 }

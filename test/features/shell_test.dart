@@ -53,7 +53,11 @@ void main() {
     var pairs = 0;
     await tester.pumpWidget(
       testApp(
-        HomeScreen(contacts: deps.contacts.contacts, onPair: () => pairs++),
+        HomeScreen(
+          contacts: deps.contacts.contacts,
+          onPair: () => pairs++,
+          onRename: (_, _) {},
+        ),
       ),
     );
     expect(find.text('Ana'), findsOneWidget);
@@ -63,9 +67,36 @@ void main() {
     expect(pairs, 1);
   });
 
+  testWidgets('tapping a contact renames it locally', (tester) async {
+    final deps = await testDependencies(tester);
+    final contact = _contact('Bob', PairingStatus.paired);
+    await tester.runAsync(() => deps.contacts.save(contact));
+    final renamed = <String>[];
+    await tester.pumpWidget(
+      testApp(
+        HomeScreen(
+          contacts: deps.contacts.contacts,
+          onPair: () {},
+          onRename: (c, alias) => renamed.add('${c.alias}->$alias'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nombre local'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ana');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(renamed, ['Bob->Ana']);
+  });
+
   final screens = <String, Widget Function(AppDependencies)>{
     'onboarding': (_) => OnboardingScreen(onContinue: () {}),
-    'home': (d) => HomeScreen(contacts: d.contacts.contacts, onPair: () {}),
+    'home': (d) => HomeScreen(
+      contacts: d.contacts.contacts,
+      onPair: () {},
+      onRename: (_, _) {},
+    ),
     'recovery (busy)': (_) => RecoveryScreen(
       failure: const StorageFailure(),
       onRetry: () {},
