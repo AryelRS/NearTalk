@@ -4,25 +4,53 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
+import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/features/home/ui/contact_policy_dialog.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/contact_tile.dart';
+import 'package:neartalk/shared/widgets/receive_state_selector.dart';
 import 'package:neartalk/shared/widgets/state_view.dart';
 
-/// Main screen. Until F1.4/F1.6 bring the reception state and push-to-talk,
-/// it lists the contacts and opens pairing.
+/// Main screen (spec §13). Displays the prominent reception state selector,
+/// the contact list with local policy controls, and the pairing trigger.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.contacts,
+    required this.receiveState,
+    this.canReceive = true,
     required this.onPair,
     required this.onRename,
+    required this.onSetReceiveState,
+    required this.onToggleFavorite,
+    required this.onToggleBlocked,
+    required this.onUpdatePolicy,
+    required this.onDeleteContact,
   });
 
   final ValueListenable<List<Contact>> contacts;
+  final ValueListenable<ReceiveState> receiveState;
+  final bool canReceive;
   final VoidCallback onPair;
 
-  /// Saves a new local name for [contact]; the peer never sees it. False if
-  /// it could not be saved.
+  /// Saves a new local name for [contact]; the peer never sees it.
   final Future<bool> Function(Contact contact, String alias) onRename;
+
+  /// Updates the receiver availability state.
+  final Future<bool> Function(ReceiveState state) onSetReceiveState;
+
+  /// Toggles favorite status for [contact].
+  final Future<bool> Function(Contact contact) onToggleFavorite;
+
+  /// Toggles blocked status for [contact] (immediate local precedence, spec §5).
+  final Future<bool> Function(Contact contact) onToggleBlocked;
+
+  /// Updates the full [ContactPolicy] for [contact].
+  final Future<bool> Function(Contact contact, ContactPolicy policy)
+  onUpdatePolicy;
+
+  /// Deletes [contact] from disk (revocation, OQ-013).
+  final Future<bool> Function(Contact contact) onDeleteContact;
 
   @override
   Widget build(BuildContext context) {
@@ -30,43 +58,60 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.appTitle)),
       body: SafeArea(
-        child: ValueListenableBuilder(
-          valueListenable: contacts,
-          builder: (context, list, _) => list.isEmpty
-              ? StateMessage(
-                  icon: Icons.people_outline,
-                  title: l10n.homeNoContactsTitle,
-                  message: l10n.homeNoContactsMessage,
-                  action: FilledButton(
-                    onPressed: onPair,
-                    child: Text(l10n.homePair),
-                  ),
-                )
-              : ListView.builder(
-                  // Room for the button over the last row.
-                  padding: const EdgeInsets.only(bottom: Spacing.xxxl * 2),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) {
-                    final c = list[i];
-                    return ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: Text(
-                        c.alias.isEmpty ? l10n.contactUnnamed : c.alias,
-                      ),
-                      subtitle: c.status == PairingStatus.pending
-                          ? Text(l10n.contactPending)
-                          : null,
-                      trailing: Icon(
-                        Icons.edit_outlined,
-                        semanticLabel: l10n.contactRenameTitle,
-                      ),
-                      onTap: () => _rename(context, c),
-                    );
-                  },
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.lg,
+                vertical: Spacing.sm,
+              ),
+              child: ValueListenableBuilder<ReceiveState>(
+                valueListenable: receiveState,
+                builder: (context, state, _) => ReceiveStateSelector(
+                  current: state,
+                  canReceive: canReceive,
+                  onChanged: onSetReceiveState,
                 ),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ValueListenableBuilder<List<Contact>>(
+                valueListenable: contacts,
+                builder: (context, list, _) => list.isEmpty
+                    ? StateMessage(
+                        icon: Icons.people_outline,
+                        title: l10n.homeNoContactsTitle,
+                        message: l10n.homeNoContactsMessage,
+                        action: FilledButton(
+                          onPressed: onPair,
+                          child: Text(l10n.homePair),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(
+                          bottom: Spacing.xxxl * 2,
+                        ),
+                        itemCount: list.length,
+                        itemBuilder: (context, i) {
+                          final c = list[i];
+                          return ContactTile(
+                            contact: c,
+                            onTap: () => _editPolicy(context, c),
+                            onToggleFavorite: () => onToggleFavorite(c),
+                            onToggleBlocked: () => onToggleBlocked(c),
+                            onRename: () => _rename(context, c),
+                            onEditPolicy: () => _editPolicy(context, c),
+                            onDelete: () => _confirmDelete(context, c),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
-      floatingActionButton: ValueListenableBuilder(
+      floatingActionButton: ValueListenableBuilder<List<Contact>>(
         valueListenable: contacts,
         builder: (context, list, _) => list.isEmpty
             ? const SizedBox.shrink()
@@ -92,6 +137,51 @@ class HomeScreen extends StatelessWidget {
           content: Text(AppLocalizations.of(context).contactRenameFailed),
         ),
       );
+    }
+  }
+
+  Future<void> _editPolicy(BuildContext context, Contact contact) async {
+    final newPolicy = await showDialog<ContactPolicy>(
+      context: context,
+      builder: (_) => ContactPolicyDialog(contact: contact),
+    );
+    if (newPolicy == null) return;
+    final saved = await onUpdatePolicy(contact, newPolicy);
+    if (!saved && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).contactPolicyFailed),
+        ),
+      );
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context, Contact contact) async {
+    final l10n = AppLocalizations.of(context);
+    final title = contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(l10n.contactDeleteTitle(title)),
+        content: Text(l10n.contactDeleteMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.contactDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await onDeleteContact(contact);
     }
   }
 }

@@ -240,7 +240,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [ ] Pendiente de dispositivos: lectura de cada QR con la cámara en los 3 teléfonos y la tablet (ADR-0011).
 - **Completada cuando:** criterios cumplidos y revisiones sin hallazgos altos abiertos. ✅ 2026-10-12.
 
-### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007) 🟡
+### F1.4 — Motor de política, estados de recepción y bloqueo (FR-004, FR-007) ✅
 
 - **Alcance:** `PolicyEngine.decide` (`architecture.md` §10), `ReceiveState` (`AVAILABLE`/`DND`/`OFFLINE`), `ReceiveStateSelector`, lista de contactos, bloquear/revocar; resolver OQ-001, OQ-003.
 - **Dependencias:** F1.1 (puede avanzar en paralelo con F1.2/F1.3 usando contactos de prueba).
@@ -250,8 +250,9 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 - **Documentación requerida:** `docs/requirements.md` (OQ resueltas).
 - **Progreso:**
   - [x] `decideVoice` puro (`lib/core/policy/policy.dart`) con `ContactPolicy` por defecto de la spec; 1152 combinaciones probadas y 4 mutantes detectados (2026-10-07).
-  - [ ] Estado de recepción persistido y `ReceiveStateSelector` (requiere almacenamiento de F1.2; no se muestra "Disponible" mientras nada pueda recibir).
-  - [ ] Lista de contactos, bloquear/revocar y eliminar (OQ-013), con contactos de F1.3.
+  - [x] Estado de recepción persistido y `ReceiveStateSelector` (integrado con `SettingsRepository` de F1.2; degrada a offline sin red; soporte accesible 200 % de texto).
+  - [x] Lista de contactos, bloquear/revocar con precedencia absoluta, favoritos, edición modal M3 de permisos y eliminar localmente (OQ-013), con persistencia y confirmación destructiva.
+- **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
 ### F1.5 — Descubrimiento LAN de pares emparejados (FR-002)
 

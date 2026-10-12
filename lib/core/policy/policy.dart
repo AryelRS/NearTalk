@@ -151,3 +151,26 @@ VoiceDecision decideVoice({
       ? const AcceptVoice()
       : const AskReceiver();
 }
+
+/// The receiver's authorization engine (architecture.md §10).
+abstract final class PolicyEngine {
+  /// Evaluates an incoming live voice request according to the receiver's
+  /// current state, per-contact permissions, and device conditions.
+  static VoiceDecision decide({
+    required ContactPolicy? policy,
+    required ReceiveState state,
+    required DeviceConditions device,
+  }) => decideVoice(policy: policy, state: state, device: device);
+}
+
+/// Returns the effective receive state taking into account whether the device
+/// has a local network capable of receiving traffic (spec §4).
+/// When there is no local network, the receiver cannot accept incoming sessions
+/// and behaves as [ReceiveState.offline].
+ReceiveState effectiveReceiveState({
+  required ReceiveState intended,
+  required bool hasLocalNetwork,
+}) {
+  if (!hasLocalNetwork) return ReceiveState.offline;
+  return intended;
+}

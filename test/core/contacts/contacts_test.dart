@@ -141,14 +141,112 @@ void main() {
     expect(await repository().load(), isA<Err<void>>());
   });
 
-  test('settings sanitize the display name and persist', () async {
+  test('policy updates: favorite, blocked, and custom policy persist', () async {
+    final r = repository();
+    await r.load();
+    final key = Uint8List(32)..fillRange(0, 32, 1);
+    await r.save(_contact(1));
+
+    expect(await r.setFavorite(key, true), isA<Ok<void>>());
+    expect(r.find(key)!.policy.favorite, isTrue);
+
+    expect(await r.setBlocked(key, true), isA<Ok<void>>());
+    expect(r.find(key)!.policy.blocked, isTrue);
+
+    expect(
+      await r.updatePolicy(
+        key,
+        const ContactPolicy(
+          favorite: true,
+          blocked: false,
+          liveVoice: LiveVoice.allow,
+          lockedScreen: LockedScreenOutput.speaker,
+        ),
+      ),
+      isA<Ok<void>>(),
+    );
+
+    final again = repository();
+    await again.load();
+    final saved = again.find(key)!;
+    expect(saved.policy.favorite, isTrue);
+    expect(saved.policy.blocked, isFalse);
+    expect(saved.policy.liveVoice, LiveVoice.allow);
+    expect(saved.policy.lockedScreen, LockedScreenOutput.speaker);
+  });
+
+  test('settings sanitize the display name and persist receiveState', () async {
     final s = SettingsRepository(store);
     await s.load();
     expect(s.settings.value.onboardingSeen, isFalse);
-    await s.update(displayName: '  Ana\u202E ', onboardingSeen: true);
+    expect(s.settings.value.receiveState, ReceiveState.available);
+    expect(s.receiveState.value, ReceiveState.available);
+
+    var notifiedState = ReceiveState.available;
+    s.receiveState.addListener(() => notifiedState = s.receiveState.value);
+
+    await s.update(
+      displayName: '  Ana\u202E ',
+      onboardingSeen: true,
+      receiveState: ReceiveState.doNotDisturb,
+    );
+    expect(notifiedState, ReceiveState.doNotDisturb);
+
     final again = SettingsRepository(store);
     await again.load();
     expect(again.settings.value.displayName, 'Ana');
     expect(again.settings.value.onboardingSeen, isTrue);
+    expect(again.settings.value.receiveState, ReceiveState.doNotDisturb);
+    expect(again.receiveState.value, ReceiveState.doNotDisturb);
+  });
+
+  test('settings with missing receiveState defaults to available', () async {
+    await store.writeJson(
+      'settings',
+      schemaVersion: 1,
+      document: {'displayName': 'Bob', 'onboardingSeen': true},
+    );
+    final s = SettingsRepository(store);
+    expect(await s.load(), isA<Ok<void>>());
+    expect(s.settings.value.receiveState, ReceiveState.available);
+  });
+
+  test('settings with invalid receiveState fails permanently', () async {
+    await store.writeJson(
+      'settings',
+      schemaVersion: 1,
+      document: {
+        'displayName': 'Bob',
+        'onboardingSeen': true,
+        'receiveState': 'invalidState',
+      },
+    );
+    final s = SettingsRepository(store);
+    expect(await s.load(), isA<Err<void>>());
+  });
+
+  test('PolicyEngine.decide delegates to decideVoice and effectiveReceiveState', () {
+    const policy = ContactPolicy(favorite: true);
+    final decision = PolicyEngine.decide(
+      policy: policy,
+      state: ReceiveState.available,
+      device: const DeviceConditions(),
+    );
+    expect(decision, isA<AskReceiver>());
+
+    expect(
+      effectiveReceiveState(
+        intended: ReceiveState.available,
+        hasLocalNetwork: true,
+      ),
+      ReceiveState.available,
+    );
+    expect(
+      effectiveReceiveState(
+        intended: ReceiveState.available,
+        hasLocalNetwork: false,
+      ),
+      ReceiveState.offline,
+    );
   });
 }
