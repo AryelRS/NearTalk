@@ -10,9 +10,9 @@ import 'package:neartalk/core/pairing/pairing.dart';
 import 'package:neartalk/core/platform/device.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 import 'package:neartalk/core/transport/discovery.dart';
-import 'package:neartalk/core/transport/presence.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 
 import '../../core/fake_keystore.dart';
@@ -31,7 +31,7 @@ void main() {
         (await AppDependencies.open(
                   SecureStore(dir, FakeKeystore()),
                   discovery: MemoryPeerDiscovery(),
-                  presence: MemoryPresenceManager(),
+                  session: MemorySessionManager(),
                 )
                 as Ok<AppDependencies>)
             .value;

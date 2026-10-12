@@ -5,10 +5,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
-
 import 'package:neartalk/core/transport/discovery.dart';
-import 'package:neartalk/core/transport/presence.dart';
 
 import 'core/fake_keystore.dart';
 
@@ -21,7 +20,7 @@ Future<AppDependencies> testDependencies(WidgetTester tester) async {
     return AppDependencies.open(
       SecureStore(dir, FakeKeystore()),
       discovery: MemoryPeerDiscovery(),
-      presence: MemoryPresenceManager(),
+      session: MemorySessionManager(),
     );
   });
   final value = (deps! as Ok<AppDependencies>).value;

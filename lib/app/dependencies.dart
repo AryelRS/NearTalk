@@ -4,6 +4,7 @@ import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/identity/identity.dart';
 import 'package:neartalk/core/platform/keystore.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/settings/settings.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 import 'package:neartalk/core/transport/discovery.dart';
@@ -17,7 +18,7 @@ final class AppDependencies {
     required this.contacts,
     required this.settings,
     required this.discovery,
-    required this.presence,
+    required this.session,
   });
 
   /// Loaded (or created) at start-up, so a broken store shows up at once.
@@ -25,12 +26,16 @@ final class AppDependencies {
   final ContactsRepository contacts;
   final SettingsRepository settings;
   final PeerDiscovery discovery;
-  final PresenceManager presence;
+  final SessionManager session;
 
-  /// Opens the local store: identity, settings, contacts, discovery and presence.
+  /// Exposes [session] as a [PresenceManager] for backwards compatibility.
+  PresenceManager get presence => session;
+
+  /// Opens the local store: identity, settings, contacts, discovery, session and presence.
   static Future<Result<AppDependencies>> open(
     SecureStore store, {
     PeerDiscovery? discovery,
+    SessionManager? session,
     PresenceManager? presence,
   }) async {
     final identity = await IdentityRepository(store).loadOrCreate();
@@ -45,32 +50,34 @@ final class AppDependencies {
         }
         final disc =
             discovery ?? LanPeerDiscovery(receiveState: settings.receiveState);
-        final pres =
-            presence ??
-            LanPresenceManager(
-              identity: value,
-              contacts: contacts,
-              discovery: disc,
-              receiveState: settings.receiveState,
-            );
+        final sess =
+            session ??
+            (presence is SessionManager
+                ? presence
+                : LanSessionManager(
+                    identity: value,
+                    contacts: contacts,
+                    discovery: disc,
+                    receiveState: settings.receiveState,
+                  ));
         await disc.start();
-        await pres.start();
+        await sess.start();
         return Ok(
           AppDependencies._(
             value,
             contacts: contacts,
             settings: settings,
             discovery: disc,
-            presence: pres,
+            session: sess,
           ),
         );
     }
   }
 
-  /// Stops discovery and presence listeners.
+  /// Stops discovery and session listeners.
   void dispose() {
     discovery.dispose();
-    presence.dispose();
+    session.dispose();
   }
 
   /// Starts over after a permanent failure (T-34): deletes every document
