@@ -12,7 +12,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  intl: any
+  intl: 0.20.3
   # libsodium bindings (ADR-0006). Exact versions: the build hook compiles the
   # bundled libsodium source, whose SHA-256 tool/check.sh verifies.
   ffi: 2.2.0
