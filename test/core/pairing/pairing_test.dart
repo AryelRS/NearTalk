@@ -66,11 +66,18 @@ Future<T> _until<T extends PairingState>(Pairing p) async {
 }
 
 Future<void> main() async {
-  final networks = <LocalNetwork>[
+  final allNetworks = <LocalNetwork>[
     for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4))
       for (final a in i.addresses)
         if (isLocalIPv4(a)) (interface: i.name, address: a, prefixLength: 24),
-  ].take(1).toList();
+  ];
+  allNetworks.sort((a, b) {
+    final aLinkLocal = a.address.rawAddress[0] == 169;
+    final bLinkLocal = b.address.rawAddress[0] == 169;
+    if (aLinkLocal != bLinkLocal) return aLinkLocal ? 1 : -1;
+    return 0;
+  });
+  final networks = allNetworks.take(1).toList();
   final noLan = networks.isEmpty
       ? 'no private IPv4 address on this host'
       : null;
@@ -217,6 +224,7 @@ Future<void> main() async {
     );
     final (host, guest, _) = await connect();
     expect((await _until<Verifying>(host)).repairing, isTrue);
+    await _until<Verifying>(guest);
     host.confirm();
     guest.confirm();
     await _until<Paired>(host);
@@ -256,6 +264,7 @@ Future<void> main() async {
     }
     final (host, guest, _) = await connect();
     await _until<Verifying>(host);
+    await _until<Verifying>(guest);
     host.confirm();
     guest.confirm();
     expect((await _until<Failed>(host)).reason, PairingFailure.tooManyPending);
