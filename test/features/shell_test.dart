@@ -82,9 +82,7 @@ void main() {
       () => deps.contacts.save(_contact('', PairingStatus.pending)),
     );
     var pairs = 0;
-    await tester.pumpWidget(
-      testApp(buildHome(deps, onPair: () => pairs++)),
-    );
+    await tester.pumpWidget(testApp(buildHome(deps, onPair: () => pairs++)));
     expect(find.text('Ana'), findsOneWidget);
     expect(find.text('Contacto sin nombre'), findsOneWidget);
     expect(find.text('Emparejamiento sin completar'), findsOneWidget);

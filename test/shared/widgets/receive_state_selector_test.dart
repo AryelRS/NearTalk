@@ -44,24 +44,25 @@ void main() {
     expect(changes, [ReceiveState.favoritesOnly, ReceiveState.doNotDisturb]);
   });
 
-  testWidgets('shows connectivity warning when canReceive is false and state is available', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ReceiveStateSelector(
-            current: ReceiveState.available,
-            canReceive: false,
-            onChanged: (_) {},
+  testWidgets(
+    'shows connectivity warning when canReceive is false and state is available',
+    (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: ReceiveStateSelector(
+              current: ReceiveState.available,
+              canReceive: false,
+              onChanged: (_) {},
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Sin red local para recibir'), findsOneWidget);
-    expect(find.byIcon(Icons.info_outline), findsOneWidget);
-  });
+      expect(find.text('Sin red local para recibir'), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    },
+  );
 
   testWidgets('does not show connectivity warning in offline state', (
     tester,

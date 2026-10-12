@@ -512,9 +512,9 @@ final class _Conversation {
         _peerConfirmed = true;
         if (_confirmed) await (_committing = _commit());
       case PairCommit() when _confirmed && _peerConfirmed:
+        _commitReceived = true;
         await _committing; // our own commit may still be persisting
         if (!_commitSent) return;
-        _commitReceived = true;
         await _markPaired(ackReceived: _ackReceived);
         _channel.send(PairCommitAck(_h));
         _maybeDone();
@@ -598,6 +598,11 @@ final class _Conversation {
     _commitSent = true;
     _channel.send(PairCommit(_h));
     _arm(_context.timeouts.commit);
+    if (_commitReceived) {
+      await _markPaired(ackReceived: _ackReceived);
+      _channel.send(PairCommitAck(_h));
+      _maybeDone();
+    }
   }
 
   Future<void> _markPaired({required bool ackReceived}) async {

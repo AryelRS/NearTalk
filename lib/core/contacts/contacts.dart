@@ -192,16 +192,23 @@ final class ContactsRepository {
 
   /// Sets whether the contact is blocked (spec §5). Takes precedence over all
   /// other permissions. Immediate and local.
-  Future<Result<void>> setBlocked(Uint8List publicKey, bool blocked) =>
-      update(publicKey, (c) => c.copyWith(policy: c.policy.copyWith(blocked: blocked)));
+  Future<Result<void>> setBlocked(Uint8List publicKey, bool blocked) => update(
+    publicKey,
+    (c) => c.copyWith(policy: c.policy.copyWith(blocked: blocked)),
+  );
 
   /// Sets whether the contact is marked as favorite (spec §4).
   Future<Result<void>> setFavorite(Uint8List publicKey, bool favorite) =>
-      update(publicKey, (c) => c.copyWith(policy: c.policy.copyWith(favorite: favorite)));
+      update(
+        publicKey,
+        (c) => c.copyWith(policy: c.policy.copyWith(favorite: favorite)),
+      );
 
   /// Updates the per-contact policy (spec §5).
-  Future<Result<void>> updatePolicy(Uint8List publicKey, ContactPolicy policy) =>
-      update(publicKey, (c) => c.copyWith(policy: policy));
+  Future<Result<void>> updatePolicy(
+    Uint8List publicKey,
+    ContactPolicy policy,
+  ) => update(publicKey, (c) => c.copyWith(policy: policy));
 
   Future<Result<void>> remove(Uint8List publicKey) => _mutate(
     (list) => [

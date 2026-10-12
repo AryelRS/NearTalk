@@ -65,14 +65,16 @@ class _Home extends StatelessWidget {
         await deps.settings.update(receiveState: state) is Ok,
     onToggleFavorite: (contact) async =>
         await deps.contacts.setFavorite(
-          contact.publicKey,
-          !contact.policy.favorite,
-        ) is Ok,
+              contact.publicKey,
+              !contact.policy.favorite,
+            )
+            is Ok,
     onToggleBlocked: (contact) async =>
         await deps.contacts.setBlocked(
-          contact.publicKey,
-          !contact.policy.blocked,
-        ) is Ok,
+              contact.publicKey,
+              !contact.policy.blocked,
+            )
+            is Ok,
     onUpdatePolicy: (contact, policy) async =>
         await deps.contacts.updatePolicy(contact.publicKey, policy) is Ok,
     onDeleteContact: (contact) async =>

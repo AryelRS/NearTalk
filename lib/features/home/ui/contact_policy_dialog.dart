@@ -46,17 +46,16 @@ class _ContactPolicyDialogState extends State<ContactPolicyDialog> {
             SwitchListTile(
               title: Text(
                 l10n.contactBlock,
-                style: _blocked ? TextStyle(color: theme.colorScheme.error) : null,
+                style: _blocked
+                    ? TextStyle(color: theme.colorScheme.error)
+                    : null,
               ),
               value: _blocked,
               onChanged: (val) => setState(() => _blocked = val),
               contentPadding: EdgeInsets.zero,
             ),
             const Divider(height: Spacing.xl),
-            Text(
-              l10n.contactLiveVoice,
-              style: theme.textTheme.titleSmall,
-            ),
+            Text(l10n.contactLiveVoice, style: theme.textTheme.titleSmall),
             const SizedBox(height: Spacing.sm),
             SegmentedButton<LiveVoice>(
               segments: [
@@ -78,10 +77,7 @@ class _ContactPolicyDialogState extends State<ContactPolicyDialog> {
                   setState(() => _liveVoice = set.first),
             ),
             const SizedBox(height: Spacing.lg),
-            Text(
-              l10n.contactLockedScreen,
-              style: theme.textTheme.titleSmall,
-            ),
+            Text(l10n.contactLockedScreen, style: theme.textTheme.titleSmall),
             const SizedBox(height: Spacing.sm),
             SegmentedButton<LockedScreenOutput>(
               segments: [

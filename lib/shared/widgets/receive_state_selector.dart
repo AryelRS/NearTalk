@@ -169,19 +169,16 @@ class ReceiveStateSelector extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    option.icon,
-                    size: 20,
-                    color: foregroundColor,
-                  ),
+                  Icon(option.icon, size: 20, color: foregroundColor),
                   const SizedBox(width: Spacing.xs),
                   Flexible(
                     child: Text(
                       option.label,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: foregroundColor,
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,

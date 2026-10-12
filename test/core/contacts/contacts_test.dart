@@ -141,39 +141,42 @@ void main() {
     expect(await repository().load(), isA<Err<void>>());
   });
 
-  test('policy updates: favorite, blocked, and custom policy persist', () async {
-    final r = repository();
-    await r.load();
-    final key = Uint8List(32)..fillRange(0, 32, 1);
-    await r.save(_contact(1));
+  test(
+    'policy updates: favorite, blocked, and custom policy persist',
+    () async {
+      final r = repository();
+      await r.load();
+      final key = Uint8List(32)..fillRange(0, 32, 1);
+      await r.save(_contact(1));
 
-    expect(await r.setFavorite(key, true), isA<Ok<void>>());
-    expect(r.find(key)!.policy.favorite, isTrue);
+      expect(await r.setFavorite(key, true), isA<Ok<void>>());
+      expect(r.find(key)!.policy.favorite, isTrue);
 
-    expect(await r.setBlocked(key, true), isA<Ok<void>>());
-    expect(r.find(key)!.policy.blocked, isTrue);
+      expect(await r.setBlocked(key, true), isA<Ok<void>>());
+      expect(r.find(key)!.policy.blocked, isTrue);
 
-    expect(
-      await r.updatePolicy(
-        key,
-        const ContactPolicy(
-          favorite: true,
-          blocked: false,
-          liveVoice: LiveVoice.allow,
-          lockedScreen: LockedScreenOutput.speaker,
+      expect(
+        await r.updatePolicy(
+          key,
+          const ContactPolicy(
+            favorite: true,
+            blocked: false,
+            liveVoice: LiveVoice.allow,
+            lockedScreen: LockedScreenOutput.speaker,
+          ),
         ),
-      ),
-      isA<Ok<void>>(),
-    );
+        isA<Ok<void>>(),
+      );
 
-    final again = repository();
-    await again.load();
-    final saved = again.find(key)!;
-    expect(saved.policy.favorite, isTrue);
-    expect(saved.policy.blocked, isFalse);
-    expect(saved.policy.liveVoice, LiveVoice.allow);
-    expect(saved.policy.lockedScreen, LockedScreenOutput.speaker);
-  });
+      final again = repository();
+      await again.load();
+      final saved = again.find(key)!;
+      expect(saved.policy.favorite, isTrue);
+      expect(saved.policy.blocked, isFalse);
+      expect(saved.policy.liveVoice, LiveVoice.allow);
+      expect(saved.policy.lockedScreen, LockedScreenOutput.speaker);
+    },
+  );
 
   test('settings sanitize the display name and persist receiveState', () async {
     final s = SettingsRepository(store);
@@ -225,28 +228,31 @@ void main() {
     expect(await s.load(), isA<Err<void>>());
   });
 
-  test('PolicyEngine.decide delegates to decideVoice and effectiveReceiveState', () {
-    const policy = ContactPolicy(favorite: true);
-    final decision = PolicyEngine.decide(
-      policy: policy,
-      state: ReceiveState.available,
-      device: const DeviceConditions(),
-    );
-    expect(decision, isA<AskReceiver>());
+  test(
+    'PolicyEngine.decide delegates to decideVoice and effectiveReceiveState',
+    () {
+      const policy = ContactPolicy(favorite: true);
+      final decision = PolicyEngine.decide(
+        policy: policy,
+        state: ReceiveState.available,
+        device: const DeviceConditions(),
+      );
+      expect(decision, isA<AskReceiver>());
 
-    expect(
-      effectiveReceiveState(
-        intended: ReceiveState.available,
-        hasLocalNetwork: true,
-      ),
-      ReceiveState.available,
-    );
-    expect(
-      effectiveReceiveState(
-        intended: ReceiveState.available,
-        hasLocalNetwork: false,
-      ),
-      ReceiveState.offline,
-    );
-  });
+      expect(
+        effectiveReceiveState(
+          intended: ReceiveState.available,
+          hasLocalNetwork: true,
+        ),
+        ReceiveState.available,
+      );
+      expect(
+        effectiveReceiveState(
+          intended: ReceiveState.available,
+          hasLocalNetwork: false,
+        ),
+        ReceiveState.offline,
+      );
+    },
+  );
 }
