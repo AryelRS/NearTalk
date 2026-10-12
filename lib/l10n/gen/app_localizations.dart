@@ -621,6 +621,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Guardar'**
   String get contactRenameSave;
+
+  /// No description provided for @contactRenameFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el nombre. Inténtalo de nuevo.'**
+  String get contactRenameFailed;
 }
 
 class _AppLocalizationsDelegate

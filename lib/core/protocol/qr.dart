@@ -51,11 +51,11 @@ Result<PairingInvite> parseInvite(String text) {
   } on FormatException {
     return const Err(InvalidQrFailure());
   }
-  // Canonical only: the same bytes must encode back to the same text.
-  if (base64Url.encode(payload).replaceAll('=', '') != data) {
-    return const Err(InvalidQrFailure());
-  }
   try {
+    // Canonical only: the same bytes must encode back to the same text.
+    if (base64Url.encode(payload).replaceAll('=', '') != data) {
+      return const Err(InvalidQrFailure());
+    }
     return _parse(payload);
   } finally {
     payload.fillRange(0, payload.length, 0); // it holds the psk
@@ -92,7 +92,8 @@ Result<PairingInvite> _parse(Uint8List p) {
     PairingInvite._(
       deviceId: Uint8List.fromList(p.sublist(4, 20)),
       inviterKey: inviterKey,
-      psk: SecretKey.take(Uint8List.fromList(p.sublist(52, 84))),
+      // One copy, taken (and wiped) by the key: a `sublist` would leave another.
+      psk: SecretKey.take(Uint8List.fromList(Uint8List.sublistView(p, 52, 84))),
       expiresIn: expiresIn,
       port: port,
       addresses: addresses,

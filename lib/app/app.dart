@@ -31,9 +31,19 @@ class _NearTalkAppState extends State<NearTalkApp> {
   }
 
   Future<void> _startOver() async {
-    await widget.startOver();
-    _retry();
+    try {
+      await widget.startOver();
+    } on Object {
+      // The store is still unreadable: the retry below shows it again.
+    }
+    if (mounted) _retry();
   }
+
+  Widget _recovery(StorageFailure failure) => RecoveryScreen(
+    failure: failure,
+    onRetry: _retry,
+    onStartOver: _startOver,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -46,21 +56,23 @@ class _NearTalkAppState extends State<NearTalkApp> {
       home: FutureBuilder(
         future: _opening,
         // While a retry runs, the previous result is stale: show nothing.
-        builder: (context, snapshot) =>
-            switch (snapshot.connectionState == ConnectionState.done
-            ? snapshot.data
-            : null) {
-              // The splash screen covers this frame or two.
-              null => const Scaffold(),
-              Ok(:final value) => Routes.initial(value),
-              Err(:final failure) => RecoveryScreen(
-                failure: failure is StorageFailure
-                    ? failure
-                    : const StorageFailure(),
-                onRetry: _retry,
-                onStartOver: _startOver,
-              ),
-            },
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            // Opening the store threw (channel or sodium): a failure that may
+            // pass, never lost data.
+            return _recovery(const StorageFailure());
+          }
+          return switch (snapshot.connectionState == ConnectionState.done
+              ? snapshot.data
+              : null) {
+            // The splash screen covers this frame or two.
+            null => const Scaffold(),
+            Ok(:final value) => Routes.initial(value),
+            Err(:final failure) => _recovery(
+              failure is StorageFailure ? failure : const StorageFailure(),
+            ),
+          };
+        },
       ),
     );
   }

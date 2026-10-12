@@ -17,7 +17,8 @@ dependencies:
   # bundled libsodium source, whose SHA-256 tool/check.sh verifies.
   ffi: 2.2.0
   sodium: 4.0.4
-  flutter_zxing: ^3.1.0
+  # Native code (zxing-cpp): exact version, like sodium (T-16).
+  flutter_zxing: 3.1.0
 
 dev_dependencies:
   flutter_test:

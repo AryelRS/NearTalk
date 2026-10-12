@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 import 'package:neartalk/shared/widgets/state_view.dart';
@@ -19,8 +20,9 @@ class HomeScreen extends StatelessWidget {
   final ValueListenable<List<Contact>> contacts;
   final VoidCallback onPair;
 
-  /// Saves a new local name for [contact]; the peer never sees it.
-  final void Function(Contact contact, String alias) onRename;
+  /// Saves a new local name for [contact]; the peer never sees it. False if
+  /// it could not be saved.
+  final Future<bool> Function(Contact contact, String alias) onRename;
 
   @override
   Widget build(BuildContext context) {
@@ -40,21 +42,27 @@ class HomeScreen extends StatelessWidget {
                     child: Text(l10n.homePair),
                   ),
                 )
-              : ListView(
-                  children: [
-                    for (final c in list)
-                      ListTile(
-                        leading: const Icon(Icons.person_outline),
-                        title: Text(
-                          c.alias.isEmpty ? l10n.contactUnnamed : c.alias,
-                        ),
-                        subtitle: c.status == PairingStatus.pending
-                            ? Text(l10n.contactPending)
-                            : null,
-                        trailing: const Icon(Icons.edit_outlined),
-                        onTap: () => _rename(context, c),
+              : ListView.builder(
+                  // Room for the button over the last row.
+                  padding: const EdgeInsets.only(bottom: Spacing.xxxl * 2),
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final c = list[i];
+                    return ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(
+                        c.alias.isEmpty ? l10n.contactUnnamed : c.alias,
                       ),
-                  ],
+                      subtitle: c.status == PairingStatus.pending
+                          ? Text(l10n.contactPending)
+                          : null,
+                      trailing: Icon(
+                        Icons.edit_outlined,
+                        semanticLabel: l10n.contactRenameTitle,
+                      ),
+                      onTap: () => _rename(context, c),
+                    );
+                  },
                 ),
         ),
       ),
@@ -76,7 +84,15 @@ class HomeScreen extends StatelessWidget {
       context: context,
       builder: (_) => _RenameDialog(initial: contact.alias),
     );
-    if (alias != null) onRename(contact, alias);
+    if (alias == null) return;
+    final saved = await onRename(contact, alias);
+    if (!saved && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).contactRenameFailed),
+        ),
+      );
+    }
   }
 }
 

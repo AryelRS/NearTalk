@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/pairing/pairing.dart';
-import 'package:neartalk/core/platform/device.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_code_view.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_scanner_view.dart';
@@ -52,22 +51,31 @@ class _PairingScreenState extends State<PairingScreen> {
       body: SafeArea(
         child: ListenableBuilder(
           listenable: _vm,
-          builder: (context, _) => _body(context, _vm.step),
+          builder: (context, _) => _Step(vm: _vm, onDone: widget.onDone),
         ),
       ),
     );
   }
+}
 
-  Widget _body(BuildContext context, PairingStep step) {
+/// The screen for one [PairingStep].
+class _Step extends StatelessWidget {
+  const _Step({required this.vm, required this.onDone});
+
+  final PairingViewModel vm;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return switch (step) {
-      ChooseRole() => _ChooseRole(vm: _vm),
+    return switch (vm.step) {
+      ChooseRole() => _ChooseRole(vm: vm),
       Scanning() => Column(
         children: [
           Expanded(
             child: QrScannerView(
-              onScan: _vm.onScanned,
-              onCameraError: _vm.onCameraError,
+              onScan: vm.onScanned,
+              onCameraError: vm.onCameraError,
             ),
           ),
           Padding(
@@ -85,10 +93,10 @@ class _PairingScreenState extends State<PairingScreen> {
           alignment: WrapAlignment.center,
           children: [
             OutlinedButton(
-              onPressed: Device.openAppSettings,
+              onPressed: vm.openSettings,
               child: Text(l10n.permissionActionSettings),
             ),
-            FilledButton(onPressed: _vm.rescan, child: Text(l10n.retry)),
+            FilledButton(onPressed: vm.rescan, child: Text(l10n.retry)),
           ],
         ),
       ),
@@ -100,47 +108,69 @@ class _PairingScreenState extends State<PairingScreen> {
         message: incompatible
             ? l10n.pairingIncompatibleMessage
             : l10n.pairingInvalidMessage,
-        action: FilledButton(onPressed: _vm.rescan, child: Text(l10n.retry)),
+        action: FilledButton(onPressed: vm.rescan, child: Text(l10n.retry)),
       ),
       InviterBlocked() => StateMessage(
         icon: Icons.block,
         title: l10n.pairingBlockedTitle,
         message: l10n.pairingBlockedInviterMessage,
-        action: FilledButton(onPressed: widget.onDone, child: Text(l10n.close)),
+        action: FilledButton(onPressed: onDone, child: Text(l10n.close)),
       ),
       InProgress(:final state, :final hosting, :final otherDeviceTried) =>
-        _progress(context, state, hosting, otherDeviceTried),
+        _Progress(
+          vm: vm,
+          state: state,
+          hosting: hosting,
+          otherDeviceTried: otherDeviceTried,
+          onDone: onDone,
+        ),
     };
   }
+}
 
-  Widget _progress(
-    BuildContext context,
-    PairingState state,
-    bool hosting,
-    bool otherDeviceTried,
-  ) {
+/// The screen for a [PairingState] of a pairing under way or ended.
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.vm,
+    required this.state,
+    required this.hosting,
+    required this.otherDeviceTried,
+    required this.onDone,
+  });
+
+  final PairingViewModel vm;
+  final PairingState state;
+  final bool hosting;
+  final bool otherDeviceTried;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final retry = FilledButton(
-      onPressed: _vm.restart,
+      onPressed: vm.restart,
       child: Text(l10n.pairingRetry),
     );
     return switch (state) {
-      Preparing() || Connecting() => _Busy(text: l10n.pairingConnecting),
+      Preparing() || Connecting() => _Busy(
+        text: l10n.pairingConnecting,
+        action: TextButton(onPressed: vm.cancel, child: Text(l10n.cancel)),
+      ),
       Inviting(:final qrText) => _Invite(
         qrText: qrText,
         otherDeviceTried: otherDeviceTried,
-        onCancel: _vm.cancel,
+        onCancel: vm.cancel,
       ),
       Verifying(:final sas, :final peerName, :final repairing) => _Verify(
         sas: sas,
         peerName: peerName,
         repairing: repairing,
-        onMatch: _vm.confirm,
-        onMismatch: _vm.cancel,
+        onMatch: vm.confirm,
+        onMismatch: vm.cancel,
       ),
       AwaitingPeer() => _Busy(
         text: l10n.pairingWaiting,
-        action: TextButton(onPressed: _vm.cancel, child: Text(l10n.cancel)),
+        action: TextButton(onPressed: vm.cancel, child: Text(l10n.cancel)),
       ),
       Paired(:final contact) => StateMessage(
         icon: Icons.check_circle_outline,
@@ -148,46 +178,40 @@ class _PairingScreenState extends State<PairingScreen> {
         message: l10n.pairingDoneMessage(
           contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias,
         ),
-        action: FilledButton(
-          onPressed: widget.onDone,
-          child: Text(l10n.pairingDone),
-        ),
+        action: FilledButton(onPressed: onDone, child: Text(l10n.pairingDone)),
       ),
       PeerBlocked() => StateMessage(
         icon: Icons.block,
         title: l10n.pairingBlockedTitle,
         message: l10n.pairingPeerBlockedMessage,
-        action: FilledButton(onPressed: widget.onDone, child: Text(l10n.close)),
+        action: FilledButton(onPressed: onDone, child: Text(l10n.close)),
       ),
       Failed(:final reason) => StateMessage(
         icon: Icons.link_off,
         title: l10n.pairingFailedTitle,
-        message: _failure(l10n, reason, hosting),
+        message: _failure(l10n, reason),
         action: reason == PairingFailure.incomplete
-            ? FilledButton(onPressed: widget.onDone, child: Text(l10n.close))
+            ? FilledButton(onPressed: onDone, child: Text(l10n.close))
             : retry,
       ),
     };
   }
 
-  static String _failure(
-    AppLocalizations l10n,
-    PairingFailure reason,
-    bool hosting,
-  ) => switch (reason) {
-    PairingFailure.expired => l10n.pairingFailedExpired,
-    PairingFailure.cancelled => l10n.pairingFailedCancelled,
-    PairingFailure.peerCancelled => l10n.pairingFailedPeerCancelled,
-    PairingFailure.timeout => l10n.pairingFailedTimeout,
-    PairingFailure.unreachable =>
-      hosting ? l10n.pairingFailedNoNetwork : l10n.pairingFailedUnreachable,
-    PairingFailure.otherDevice => l10n.pairingFailedOtherDevice,
-    PairingFailure.deviceIdCollision => l10n.pairingFailedCollision,
-    PairingFailure.tooManyPending => l10n.pairingFailedTooManyPending,
-    PairingFailure.storage => l10n.pairingFailedStorage,
-    PairingFailure.protocol => l10n.pairingFailedProtocol,
-    PairingFailure.incomplete => l10n.pairingFailedIncomplete,
-  };
+  String _failure(AppLocalizations l10n, PairingFailure reason) =>
+      switch (reason) {
+        PairingFailure.expired => l10n.pairingFailedExpired,
+        PairingFailure.cancelled => l10n.pairingFailedCancelled,
+        PairingFailure.peerCancelled => l10n.pairingFailedPeerCancelled,
+        PairingFailure.timeout => l10n.pairingFailedTimeout,
+        PairingFailure.unreachable =>
+          hosting ? l10n.pairingFailedNoNetwork : l10n.pairingFailedUnreachable,
+        PairingFailure.otherDevice => l10n.pairingFailedOtherDevice,
+        PairingFailure.deviceIdCollision => l10n.pairingFailedCollision,
+        PairingFailure.tooManyPending => l10n.pairingFailedTooManyPending,
+        PairingFailure.storage => l10n.pairingFailedStorage,
+        PairingFailure.protocol => l10n.pairingFailedProtocol,
+        PairingFailure.incomplete => l10n.pairingFailedIncomplete,
+      };
 }
 
 class _ChooseRole extends StatefulWidget {

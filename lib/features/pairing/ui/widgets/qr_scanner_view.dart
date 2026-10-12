@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
+import 'package:neartalk/app/theme/tokens.dart';
 
 /// Live QR scanner (ADR-0011). One of the two files that import
 /// `flutter_zxing`: it hands out the decoded text and never package types.
@@ -35,6 +36,8 @@ class QrScannerView extends StatelessWidget {
           },
           showGallery: false, // live scan only (ADR-0011)
           showToggleCamera: false,
+          // Its button has no label for TalkBack and no string in the ARB.
+          showFlashlight: false,
           // Its overlay paints with saveLayer, banned by design.md §8.
           showScannerOverlay: false,
           tryHarder: true,
@@ -48,7 +51,7 @@ class QrScannerView extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border.all(color: frame, width: 3),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(Radii.md),
                 ),
               ),
             ),

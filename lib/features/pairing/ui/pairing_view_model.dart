@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/identity/identity.dart';
@@ -56,10 +58,13 @@ class PairingViewModel extends ChangeNotifier {
     required this.settings,
     Future<List<LocalNetwork>> Function()? networks,
     Future<void> Function(bool secure)? setSecure,
+    Future<void> Function()? openSettings,
   }) : _networks = networks ?? Device.localNetworks,
-       _setSecure = setSecure ?? Device.setSecure {
-    // The QR holds a one-time secret: no screenshots or recents (C3).
-    _setSecure(true);
+       _setSecure = setSecure ?? Device.setSecure,
+       _openSettings = openSettings ?? Device.openAppSettings {
+    // The QR holds a one-time secret: no screenshots or recents (C3). The
+    // platform channel runs calls in order, so this needs no waiting.
+    unawaited(_setSecure(true));
   }
 
   final Identity identity;
@@ -67,6 +72,7 @@ class PairingViewModel extends ChangeNotifier {
   final SettingsRepository settings;
   final Future<List<LocalNetwork>> Function() _networks;
   final Future<void> Function(bool) _setSecure;
+  final Future<void> Function() _openSettings;
 
   PairingStep _step = const ChooseRole();
   Pairing? _pairing;
@@ -77,13 +83,24 @@ class PairingViewModel extends ChangeNotifier {
   String get displayName => settings.settings.value.displayName;
 
   Future<void> showCode(String name) async {
-    final host = PairingHost(await _context(name));
-    _run(host, hosting: true);
-    host.otherDeviceTried.addListener(_onPairing);
-    await host.start();
+    if (_step is! ChooseRole) return; // a second tap while preparing
+    _hosting = true;
+    _set(const InProgress(Preparing(), hosting: true, otherDeviceTried: false));
+    try {
+      final context = await _context(name);
+      if (_disposed) return;
+      final host = PairingHost(context);
+      _run(host, hosting: true);
+      host.otherDeviceTried.addListener(_onPairing);
+      await host.start();
+    } on Object {
+      // The networks could not be read or the socket could not be opened.
+      _failed(hosting: true);
+    }
   }
 
   Future<void> startScan(String name) async {
+    if (_step is! ChooseRole) return;
     await settings.update(displayName: name);
     _set(const Scanning());
   }
@@ -96,18 +113,43 @@ class PairingViewModel extends ChangeNotifier {
             failure is InvalidQrFailure && failure.incompatible;
         _set(BadCode(incompatible: incompatible));
       case Ok(:final value):
-        final guest = PairingGuest(await _context(null), value);
-        if (guest.inviterBlocked) return _set(const InviterBlocked());
-        _run(guest, hosting: false);
-        await guest.start();
+        // Leave Scanning before any await: only one code is acted on.
+        _hosting = false;
+        _set(
+          const InProgress(
+            Connecting(),
+            hosting: false,
+            otherDeviceTried: false,
+          ),
+        );
+        try {
+          final guest = PairingGuest(await _context(null), value);
+          if (_disposed || guest.inviterBlocked) {
+            value.psk.destroy();
+            if (!_disposed) _set(const InviterBlocked());
+            return;
+          }
+          _run(guest, hosting: false);
+          await guest.start();
+        } on Object {
+          value.psk.destroy();
+          _failed(hosting: false);
+        }
     }
   }
 
   void onCameraError() => _set(const CameraUnavailable());
 
+  /// The app's page in the system settings, for a camera denied for good.
+  Future<void> openSettings() => _openSettings();
+
   void confirm() => _pairing?.confirm();
 
-  void cancel() => _pairing?.cancel();
+  void cancel() {
+    final pairing = _pairing;
+    if (pairing != null) return pairing.cancel();
+    restart(); // still preparing: nothing to abort
+  }
 
   /// Back to the start, dropping whatever was in progress.
   void restart() {
@@ -117,11 +159,11 @@ class PairingViewModel extends ChangeNotifier {
 
   void rescan() => _set(const Scanning());
 
-  /// The screen was hidden (background, locked): the QR stops working, a
-  /// pairing past PAIR_HELLO goes on (§4.3).
+  /// The screen was hidden (background, locked): the QR stops working and the
+  /// person sees it; a pairing past PAIR_HELLO goes on (§4.3).
   void onHidden() {
     final pairing = _pairing;
-    if (pairing is PairingHost) pairing.cancelQr();
+    if (pairing is PairingHost) pairing.hide();
   }
 
   Future<PairingContext> _context(String? name) async {
@@ -133,6 +175,14 @@ class PairingViewModel extends ChangeNotifier {
       networks: await _networks(),
     );
   }
+
+  void _failed({required bool hosting}) => _set(
+    InProgress(
+      const Failed(PairingFailure.unreachable),
+      hosting: hosting,
+      otherDeviceTried: false,
+    ),
+  );
 
   void _run(Pairing pairing, {required bool hosting}) {
     _dropPairing();
@@ -162,7 +212,7 @@ class PairingViewModel extends ChangeNotifier {
     if (pairing is PairingHost) {
       pairing.otherDeviceTried.removeListener(_onPairing);
     }
-    pairing.dispose();
+    pairing.abandon();
     _pairing = null;
   }
 
@@ -176,7 +226,7 @@ class PairingViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _dropPairing();
-    _setSecure(false);
+    unawaited(_setSecure(false));
     super.dispose();
   }
 }

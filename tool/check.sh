@@ -105,7 +105,7 @@ done < <(find_code '\.(debugUseEphemeral|debugSkipTo)\(' lib)
 # 8. Only the two QR widgets import flutter_zxing or its camera (ADR-0011).
 while IFS= read -r hit; do
   fail "flutter_zxing/camera outside the QR widgets (ADR-0011): $hit"
-done < <(find_code "^import 'package:(flutter_zxing|camera)/" lib |
+done < <(find_code "^(import|export) ['\"]package:(flutter_zxing|camera|image_picker)" lib |
   grep -vE '^lib/features/pairing/ui/widgets/qr_(scanner|code)_view\.dart:' || true)
 
 if [[ ${1:-all} != guardrails ]]; then

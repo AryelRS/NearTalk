@@ -31,6 +31,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Aún no tienes contactos'), findsOneWidget);
     expect(find.text('Bienvenido a NearTalk'), findsNothing);
+    // The "seen" flag is published once it is on disk: let that write finish.
+    // Each step of the write needs a real event, then a pump for the
+    // continuations that live in the fake zone.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(app());
@@ -56,7 +65,7 @@ void main() {
         HomeScreen(
           contacts: deps.contacts.contacts,
           onPair: () => pairs++,
-          onRename: (_, _) {},
+          onRename: (_, _) async => true,
         ),
       ),
     );
@@ -77,7 +86,10 @@ void main() {
         HomeScreen(
           contacts: deps.contacts.contacts,
           onPair: () {},
-          onRename: (c, alias) => renamed.add('${c.alias}->$alias'),
+          onRename: (c, alias) async {
+            renamed.add('${c.alias}->$alias');
+            return true;
+          },
         ),
       ),
     );
@@ -95,7 +107,7 @@ void main() {
     'home': (d) => HomeScreen(
       contacts: d.contacts.contacts,
       onPair: () {},
-      onRename: (_, _) {},
+      onRename: (_, _) async => true,
     ),
     'recovery (busy)': (_) => RecoveryScreen(
       failure: const StorageFailure(),

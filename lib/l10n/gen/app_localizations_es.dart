@@ -310,4 +310,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get contactRenameSave => 'Guardar';
+
+  @override
+  String get contactRenameFailed =>
+      'No se pudo guardar el nombre. Inténtalo de nuevo.';
 }

@@ -121,5 +121,6 @@
   },
   "contactRenameTitle": "Nombre del contacto",
   "contactRenameLabel": "Nombre local",
-  "contactRenameSave": "Guardar"
+  "contactRenameSave": "Guardar",
+  "contactRenameFailed": "No se pudo guardar el nombre. Inténtalo de nuevo."
 }
