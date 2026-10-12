@@ -13,7 +13,10 @@ import 'package:neartalk/core/protocol/wire.dart';
 
 /// A TCP connection carrying length-prefixed frames (protocol v1 §6.2).
 final class FrameConnection {
-  FrameConnection(this._socket) {
+  FrameConnection(
+    this._socket, {
+    this.partialFrameLimit = const Duration(seconds: 5),
+  }) {
     _socket.setOption(SocketOption.tcpNoDelay, true);
     _socket.done.ignore(); // errors end the stream below
     _socket.listen(
@@ -70,7 +73,13 @@ final class FrameConnection {
   }
 
   static final _random = Random.secure();
-  static const _partialFrameLimit = Duration(seconds: 5);
+
+  /// Frames waiting to be read; more than this closes the connection, so an
+  /// unauthenticated peer cannot make us queue without bound (T-36).
+  static const maxQueuedFrames = 8;
+
+  /// How long an incomplete frame may wait for its rest (§6.2).
+  final Duration partialFrameLimit;
 
   final Socket _socket;
   final _reader = FrameReader();
@@ -126,11 +135,13 @@ final class FrameConnection {
   }
 
   void _onData(Uint8List chunk) {
+    if (_closed) return; // closing: the socket may still deliver a little
     final frames = _reader.add(chunk);
     if (frames == null) return close(); // length prefix out of range
     _frames.addAll(frames);
+    if (_frames.length > maxQueuedFrames) return close();
     if (_reader.hasPartialFrame) {
-      _partial ??= Timer(_partialFrameLimit, close);
+      _partial ??= Timer(partialFrameLimit, close);
     } else {
       _partial?.cancel();
       _partial = null;
