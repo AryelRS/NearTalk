@@ -28,6 +28,12 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Selector de estado de recepción (`ReceiveStateSelector`) con los 4 estados de la spec (`AVAILABLE`, `FAVORITES_ONLY`, `DO_NOT_DISTURB`, `OFFLINE`), persistido en ajustes y con degradación segura a `OFFLINE` si no hay red local para recibir.
   - Gestión y políticas por contacto en Home (`ContactTile`): soporte de favoritos, bloqueo inmediato con precedencia absoluta, configuración de permisos individuales (`live_voice`, `locked_screen_output`) en diálogo modal M3, y eliminación local simétrica (OQ-013) con confirmación destructiva.
   - Componente visual accesible `StatusChip` y selector responsivo con soporte para 200 % de escala de texto.
+- Descubrimiento LAN y presencia privada (F1.5, FR-002, ADR-0007, OQ-004):
+  - Anuncio y descubrimiento mDNS/DNS-SD nativo (`_neartalk._tcp`) mediante `NsdManager` en Android, con nombres de instancia efímeros `nt-<8hex>` generados aleatoriamente por arranque y sin registros TXT para preservar la privacidad de identidad.
+  - Reconocimiento mutuo de presencia privada en LAN usando apretón de manos `Noise_KK` sobre TCP: los contactos emparejados intercambian su estado de disponibilidad sin exponer metadatos a terceros, y los extraños reciben un cierre silencioso retardado (250 ms ± 50 ms) para evitar enumeración.
+  - Sondeo proactivo a pares descubiertos y a la última dirección IP conocida de cada contacto (`lastAddress`, `lastPort`), persistida en `ContactsRepository` (R-020).
+  - Detección de aislamiento de cliente Wi-Fi tras 10 s sin pares descubiertos en red local (R-005, ADR-0007), mostrando un banner explicativo en la pantalla principal.
+  - Indicador visual accesible de contacto en línea ("En red local") e icono diferenciado en `ContactTile`.
 
 ### Security
 

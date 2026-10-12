@@ -403,4 +403,17 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get contactPolicyFailed =>
       'No se pudieron guardar los cambios. Inténtalo de nuevo.';
+
+  @override
+  String get clientIsolationTitle => 'Posible bloqueo en la red';
+
+  @override
+  String get clientIsolationMessage =>
+      'Si hay otros teléfonos en esta red y no aparecen, puede que la red bloquee la comunicación entre dispositivos; prueba con una zona Wi-Fi portátil.';
+
+  @override
+  String get contactOnline => 'En red local';
+
+  @override
+  String get contactOffline => 'No disponible';
 }

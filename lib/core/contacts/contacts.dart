@@ -23,6 +23,8 @@ final class Contact {
     required this.since,
     this.awaitingAck = false,
     this.policy = const ContactPolicy(),
+    this.lastAddress,
+    this.lastPort,
   });
 
   /// The index: device_id and alias never identify a contact.
@@ -43,6 +45,12 @@ final class Contact {
   final bool awaitingAck;
   final ContactPolicy policy;
 
+  /// Last known IPv4 address on the LAN (ADR-0007, protocol v1 §7.2, R-020).
+  final String? lastAddress;
+
+  /// Last known TCP control port on the LAN.
+  final int? lastPort;
+
   Contact copyWith({
     Uint8List? deviceId,
     String? alias,
@@ -51,6 +59,9 @@ final class Contact {
     DateTime? since,
     bool? awaitingAck,
     ContactPolicy? policy,
+    String? lastAddress,
+    int? lastPort,
+    bool clearEndpoint = false,
   }) => Contact(
     publicKey: publicKey,
     deviceId: deviceId ?? this.deviceId,
@@ -60,6 +71,8 @@ final class Contact {
     since: since ?? this.since,
     awaitingAck: awaitingAck ?? this.awaitingAck,
     policy: policy ?? this.policy,
+    lastAddress: clearEndpoint ? null : (lastAddress ?? this.lastAddress),
+    lastPort: clearEndpoint ? null : (lastPort ?? this.lastPort),
   );
 
   Map<String, Object?> _toJson() => {
@@ -70,6 +83,8 @@ final class Contact {
     'status': status.name,
     'since': since.toUtc().toIso8601String(),
     'awaitingAck': awaitingAck,
+    if (lastAddress != null) 'lastAddress': lastAddress,
+    if (lastPort != null) 'lastPort': lastPort,
     'policy': {
       'liveVoice': policy.liveVoice.name,
       'lockedScreen': policy.lockedScreen.name,
@@ -90,6 +105,8 @@ final class Contact {
       status: PairingStatus.values.byName(j['status'] as String),
       since: DateTime.parse(j['since'] as String),
       awaitingAck: j['awaitingAck'] as bool,
+      lastAddress: j['lastAddress'] as String?,
+      lastPort: j['lastPort'] as int?,
       policy: ContactPolicy(
         liveVoice: LiveVoice.values.byName(p['liveVoice'] as String),
         lockedScreen: LockedScreenOutput.values.byName(
@@ -209,6 +226,20 @@ final class ContactsRepository {
     Uint8List publicKey,
     ContactPolicy policy,
   ) => update(publicKey, (c) => c.copyWith(policy: policy));
+
+  /// Records the last known endpoint for [publicKey] (ADR-0007, protocol v1 §7.2, R-020).
+  Future<Result<void>> updateEndpoint(
+    Uint8List publicKey, {
+    required String address,
+    required int port,
+  }) => update(
+    publicKey,
+    (c) => c.copyWith(lastAddress: address, lastPort: port),
+  );
+
+  /// Clears the last known endpoint (e.g. upon unpair, OQ-013).
+  Future<Result<void>> clearEndpoint(Uint8List publicKey) =>
+      update(publicKey, (c) => c.copyWith(clearEndpoint: true));
 
   Future<Result<void>> remove(Uint8List publicKey) => _mutate(
     (list) => [

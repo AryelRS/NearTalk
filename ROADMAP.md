@@ -254,13 +254,22 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Lista de contactos, bloquear/revocar con precedencia absoluta, favoritos, edición modal M3 de permisos y eliminar localmente (OQ-013), con persistencia y confirmación destructiva.
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
-### F1.5 — Descubrimiento LAN de pares emparejados (FR-002)
+### F1.5 — Descubrimiento LAN de pares emparejados (FR-002) ✅
 
 - **Alcance:** implementación productiva de ADR-0007 en `core/transport` + nativo; presencia privada (OQ-004); detección de red sin peer-to-peer; permisos de red en el manifest (`docs/threat-model.md` §5).
 - **Dependencias:** F1.3, F0.6.
 - **Criterios de aceptación:** pares emparejados se ven en < 3 s; un tercero no identifica a nadie; estado `Offline` mostrado sin Wi-Fi.
 - **Pruebas:** unit con transporte en memoria; dos/tres dispositivos.
 - **Riesgos:** R-005.
+- **Progreso:**
+  - [x] Canal nativo Android `NsdChannel.kt` con `NsdManager`, registro/resolución y cola secuencial para APIs anteriores a 34 (ADR-0007).
+  - [x] Abstracción `NsdPlatform` y eventos tipados en `lib/core/platform/nsd.dart`.
+  - [x] `LanPeerDiscovery` (`lib/core/transport/discovery.dart`) con generación aleatoria de nombre de instancia `nt-<8hex>` por arranque, sincronización con `ReceiveState`, filtrado de subred local `inLocalSubnet` (T-29) e ignorado de instancias propias.
+  - [x] Detección de sospecha de aislamiento de clientes AP tras 10 s sin pares en Wi-Fi (ADR-0007, R-005) y banner de advertencia en `HomeScreen`.
+  - [x] Presencia privada bilateral con Noise KK sobre TCP (`lib/core/transport/presence.dart`, OQ-004, FR-002) con respuesta de estado (`hsSession2` + `STATUS`) para contactos conocidos, silencio temporal (250 ms ± 50 ms) para extraños (protocolo v1 §7.2) y sondeo periódico a pares descubiertos y última IP conocida (R-020).
+  - [x] Indicador de presencia en `ContactTile` ("En red local" / "Favorito · En red local") e integración reactiva en `HomeScreen`.
+  - [x] Dobles en memoria `MemoryPeerDiscovery` y `MemoryPresenceManager` para suites de tests herméticas y deterministas.
+- **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
 ### F1.6 — Canal seguro y sesión PTT, plano de control (FR-003 parcial)
 

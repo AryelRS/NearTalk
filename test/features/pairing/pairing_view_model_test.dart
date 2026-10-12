@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,6 +11,8 @@ import 'package:neartalk/core/platform/device.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
+import 'package:neartalk/core/transport/discovery.dart';
+import 'package:neartalk/core/transport/presence.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 
 import '../../core/fake_keystore.dart';
@@ -25,14 +28,21 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('neartalk_vm');
     deps =
-        (await AppDependencies.open(SecureStore(dir, FakeKeystore()))
+        (await AppDependencies.open(
+                  SecureStore(dir, FakeKeystore()),
+                  discovery: MemoryPeerDiscovery(),
+                  presence: MemoryPresenceManager(),
+                )
                 as Ok<AppDependencies>)
             .value;
     secure = [];
     settingsOpened = 0;
     networksCalls = 0;
   });
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() {
+    deps.dispose();
+    return dir.delete(recursive: true);
+  });
 
   PairingViewModel viewModel({
     List<LocalNetwork> networks = const [],

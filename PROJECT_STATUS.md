@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ (validada en 2 dispositivos físicos) · F1.4 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.5 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.6 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (398 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
-| Siguiente tarea recomendada | F1.5: descubrimiento LAN de pares emparejados (FR-002, ADR-0007, presencia privada OQ-004, R-005, R-020). |
+| Salud | `tool/check.sh` ✅ (422 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
+| Siguiente tarea recomendada | F1.6: canal seguro y sesión PTT, plano de control (FR-003 parcial, Noise KK, reglas C1-C2 de ADR-0006). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅ (probada en 2 dispositivos); F1.4 ✅; siguiente: F1.5 |
+| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; siguiente: F1.6 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -69,6 +69,40 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.5 cerrada: descubrimiento LAN de pares emparejados y presencia privada
+
+- **Fase:** F1.5 (FR-002, ADR-0007, OQ-004).
+- **Objetivo:** Implementación productiva de descubrimiento LAN (`NsdManager` nativo + canal Flutter), presencia privada sobre TCP con Noise KK (OQ-004) sin filtrar identidades en mDNS/TXT, persistencia de última IP conocida (R-020), detección de aislamiento de cliente Wi-Fi (R-005, ADR-0007), e integración reactiva en UI (`HomeScreen`, `ContactTile`).
+- **Trabajo completado:**
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/NsdChannel.kt`: Canal nativo Kotlin `org.neartalk/nsd` y `org.neartalk/nsd/events`, registro/desregistro, resolución con cola secuencial para APIs < 34.
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/MainActivity.kt`: Registro del canal `NsdChannel` en el ciclo de vida del engine.
+  - `lib/core/platform/nsd.dart`: Abstracción `NsdPlatform` y tipos de eventos `NsdEvent`.
+  - `lib/core/transport/discovery.dart`: `LanPeerDiscovery` con instancia `nt-<8hex>` por arranque, sincronización con `ReceiveState`, filtrado `inLocalSubnet` (T-29) y temporizador de aislamiento AP (10 s).
+  - `lib/core/contacts/contacts.dart`: Persistencia de `lastAddress` y `lastPort` en `Contact`, con `updateEndpoint` y retrocompatibilidad de esquema.
+  - `lib/core/transport/presence.dart`: `LanPresenceManager` escuchando en TCP, autenticación de candidatos con `Noise_KK`, respuesta con `hsSession2` + `STATUS`, silencio temporal constante ante desconocidos (250 ms ± 50 ms), y sondeo saliente periódico.
+  - `lib/shared/widgets/contact_tile.dart` y `lib/features/home/ui/home_screen.dart`: Visualización reactiva de presencia en línea ("En red local"), estado de red y banner de advertencia ante posible aislamiento de cliente.
+  - `lib/app/dependencies.dart` y `lib/app/routes.dart`: Inicialización e inyección de `discovery` y `presence` en el arranque de la aplicación.
+  - `test/core/platform/nsd_test.dart`, `test/core/transport/discovery_test.dart`, `test/core/transport/presence_test.dart`, `test/features/home/home_screen_discovery_test.dart`: 24 nuevas pruebas unitarias y de widgets con dobles en memoria (`MemoryPeerDiscovery`, `MemoryPresenceManager`) y sockets loopback reales.
+  - `tool/check.sh`: 100% verde (guardrails, formateo, análisis estático sin advertencias, 422 pruebas unitarias y de interfaz pasadas).
+- **Archivos modificados:**
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/MainActivity.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/NsdChannel.kt`
+  - `lib/app/dependencies.dart`, `lib/app/routes.dart`
+  - `lib/core/contacts/contacts.dart`, `lib/core/platform/nsd.dart`
+  - `lib/core/transport/discovery.dart`, `lib/core/transport/presence.dart`
+  - `lib/features/home/ui/home_screen.dart`, `lib/shared/widgets/contact_tile.dart`
+  - `lib/l10n/app_es.arb`, `lib/l10n/gen/*`
+  - `test/test_deps.dart`, `test/features/pairing/pairing_view_model_test.dart`
+  - `test/core/platform/nsd_test.dart`, `test/core/transport/discovery_test.dart`, `test/core/transport/presence_test.dart`
+  - `test/shared/widgets/contact_tile_test.dart`, `test/features/home/home_screen_discovery_test.dart`
+  - `ROADMAP.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`
+- **Decisiones:**
+  - Se confirmó OQ-004: mDNS anuncia únicamente `nt-<8hex>` en `_neartalk._tcp` sin TXT records ni claves; la presencia privada se resuelve punto a punto con Noise KK sobre TCP.
+- **Pruebas ejecutadas:**
+  - `tool/check.sh`: All checks passed (422 tests).
+- **Siguiente tarea recomendada:**
+  - F1.6: Canal seguro y sesión PTT, plano de control (FR-003 parcial).
 
 ### 2026-10-12 — Validación física de emparejamiento y criptografía en dispositivos reales
 

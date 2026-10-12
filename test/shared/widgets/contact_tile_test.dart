@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/shared/widgets/contact_tile.dart';
 
 import '../../test_app.dart';
@@ -135,5 +136,55 @@ void main() {
     await tester.tap(find.text('Eliminar contacto'));
     await tester.pumpAndSettle();
     expect(deleteTapped, isTrue);
+  });
+
+  testWidgets('ContactTile shows online presence badge', (tester) async {
+    final contact = _testContact(alias: 'Carlos');
+
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: ContactTile(
+            contact: contact,
+            presence: StatusState.available,
+            onToggleFavorite: () {},
+            onToggleBlocked: () {},
+            onRename: () {},
+            onEditPolicy: () {},
+            onDelete: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Carlos'), findsOneWidget);
+    expect(find.text('En red local'), findsOneWidget);
+    expect(find.byIcon(Icons.person), findsOneWidget);
+  });
+
+  testWidgets('ContactTile shows favorite with online presence badge', (
+    tester,
+  ) async {
+    final contact = _testContact(alias: 'Carlos', favorite: true);
+
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: ContactTile(
+            contact: contact,
+            presence: StatusState.available,
+            onToggleFavorite: () {},
+            onToggleBlocked: () {},
+            onRename: () {},
+            onEditPolicy: () {},
+            onDelete: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Carlos'), findsOneWidget);
+    expect(find.text('Favorito · En red local'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsWidgets);
   });
 }
