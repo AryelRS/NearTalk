@@ -85,7 +85,7 @@ done < <(find lib test integration_test android/app/src tool packages -type f \(
 libsodium_sha256=d7554ece208ff9a49b27ec9c82fd2c88058655fb8fbed2eebea6011048a24dfd
 # Only %20 is decoded from the file:// URI; pub cache paths have no other escapes.
 sodium_root=$(grep -A1 '"name": "sodium"' .dart_tool/package_config.json 2>/dev/null |
-  sed -n 's|.*"rootUri": "file://\(.*\)",|\1|p' | sed 's/%20/ /g' || true)
+  sed -n 's|.*"rootUri": "file://\(.*\)",|\1|p' | sed -e 's/%20/ /g' -e 's|^/\([A-Za-z]:\)|\1|' || true)
 if [[ -z $sodium_root ]]; then
   fail 'sodium package not resolved (run: flutter pub get)'
 else
