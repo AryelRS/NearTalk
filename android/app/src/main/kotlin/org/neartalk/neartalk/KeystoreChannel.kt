@@ -4,12 +4,14 @@ package org.neartalk.neartalk
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -44,20 +46,38 @@ object KeystoreChannel {
                                 plain.fill(0)
                             }
                         }
+                        "reset" -> {
+                            reset()
+                            result.success(null)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
-                    // No message or stack trace: they may carry details.
-                    result.error("keystore", null, null)
+                    // Codes only, no message or stack trace: they may carry details.
+                    // key_lost and tampered are permanent; the rest may pass (T-34).
+                    val code = when (e) {
+                        is KeyMissing, is KeyPermanentlyInvalidatedException -> "key_lost"
+                        is AEADBadTagException -> "tampered"
+                        else -> "unavailable"
+                    }
+                    result.error(code, null, null)
                 }
             }
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+    private class KeyMissing : GeneralSecurityException()
+
     /** Reads never create the key: a missing key must surface as a failure, not be replaced. */
     private fun existingKey(): SecretKey =
-        keyStore().getKey(ALIAS, null) as SecretKey? ?: throw GeneralSecurityException("no key")
+        keyStore().getKey(ALIAS, null) as SecretKey? ?: throw KeyMissing()
+
+    /** Starting over (T-34): the documents it wrapped become unreadable for good. */
+    @Synchronized
+    private fun reset() {
+        keyStore().deleteEntry(ALIAS)
+    }
 
     @Synchronized
     private fun keyForWriting(): SecretKey {
@@ -88,7 +108,7 @@ object KeystoreChannel {
     }
 
     private fun unwrap(blob: ByteArray, context: String): ByteArray {
-        if (blob.size < IV_BYTES + TAG_BITS / 8) throw GeneralSecurityException()
+        if (blob.size < IV_BYTES + TAG_BITS / 8) throw AEADBadTagException()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, existingKey(), GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
         cipher.updateAAD(context.toByteArray())

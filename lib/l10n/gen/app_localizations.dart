@@ -267,6 +267,366 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR.'**
   String get homeNoContactsMessage;
+
+  /// No description provided for @cancel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar'**
+  String get cancel;
+
+  /// No description provided for @close.
+  ///
+  /// In es, this message translates to:
+  /// **'Cerrar'**
+  String get close;
+
+  /// No description provided for @recoveryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron leer tus datos'**
+  String get recoveryTitle;
+
+  /// No description provided for @recoveryTransientMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'El almacén seguro del teléfono no respondió. Inténtalo de nuevo en un momento.'**
+  String get recoveryTransientMessage;
+
+  /// No description provided for @recoveryPermanentMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'La clave que protege tus datos ya no está disponible, por ejemplo tras cambiar el bloqueo de pantalla. Tu identidad y tus contactos no se pueden recuperar.'**
+  String get recoveryPermanentMessage;
+
+  /// No description provided for @recoveryStartOver.
+  ///
+  /// In es, this message translates to:
+  /// **'Empezar de cero'**
+  String get recoveryStartOver;
+
+  /// No description provided for @recoveryStartOverTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Empezar de cero?'**
+  String get recoveryStartOverTitle;
+
+  /// No description provided for @recoveryStartOverMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Se borrarán tu identidad y tus contactos de este teléfono. Tendrás que volver a emparejarte con cada persona.'**
+  String get recoveryStartOverMessage;
+
+  /// No description provided for @recoveryStartOverConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Borrar y empezar'**
+  String get recoveryStartOverConfirm;
+
+  /// No description provided for @homePair.
+  ///
+  /// In es, this message translates to:
+  /// **'Emparejar contacto'**
+  String get homePair;
+
+  /// No description provided for @contactUnnamed.
+  ///
+  /// In es, this message translates to:
+  /// **'Contacto sin nombre'**
+  String get contactUnnamed;
+
+  /// No description provided for @contactPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Emparejamiento sin completar'**
+  String get contactPending;
+
+  /// No description provided for @pairingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Emparejar'**
+  String get pairingTitle;
+
+  /// No description provided for @pairingIntro.
+  ///
+  /// In es, this message translates to:
+  /// **'Los dos teléfonos deben estar en la misma Wi-Fi o hotspot. Uno muestra su código y el otro lo escanea.'**
+  String get pairingIntro;
+
+  /// No description provided for @pairingNameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu nombre (opcional)'**
+  String get pairingNameLabel;
+
+  /// No description provided for @pairingNameHelper.
+  ///
+  /// In es, this message translates to:
+  /// **'La otra persona lo verá como sugerencia de nombre.'**
+  String get pairingNameHelper;
+
+  /// No description provided for @pairingShowCode.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar mi código'**
+  String get pairingShowCode;
+
+  /// No description provided for @pairingScanCode.
+  ///
+  /// In es, this message translates to:
+  /// **'Escanear un código'**
+  String get pairingScanCode;
+
+  /// No description provided for @pairingQrLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Código QR de emparejamiento'**
+  String get pairingQrLabel;
+
+  /// No description provided for @pairingInviteHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Pide a la otra persona que lo escanee con NearTalk. Caduca en 2 minutos.'**
+  String get pairingInviteHint;
+
+  /// No description provided for @pairingOtherDevice.
+  ///
+  /// In es, this message translates to:
+  /// **'Otro dispositivo intentó usar este código. Si no fue la persona que tienes delante, cancela.'**
+  String get pairingOtherDevice;
+
+  /// No description provided for @pairingScanHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Apunta al código que muestra el otro teléfono.'**
+  String get pairingScanHint;
+
+  /// No description provided for @pairingCameraErrorTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo abrir la cámara'**
+  String get pairingCameraErrorTitle;
+
+  /// No description provided for @pairingCameraErrorMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Permite el uso de la cámara para escanear el código. Solo se usa en esta pantalla.'**
+  String get pairingCameraErrorMessage;
+
+  /// No description provided for @pairingInvalidTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Este código no es de NearTalk'**
+  String get pairingInvalidTitle;
+
+  /// No description provided for @pairingInvalidMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Escanea el código que muestra NearTalk en el otro teléfono.'**
+  String get pairingInvalidMessage;
+
+  /// No description provided for @pairingIncompatibleTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión incompatible'**
+  String get pairingIncompatibleTitle;
+
+  /// No description provided for @pairingIncompatibleMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Este código es de una versión de NearTalk incompatible: actualiza la app en ambos teléfonos.'**
+  String get pairingIncompatibleMessage;
+
+  /// No description provided for @pairingBlockedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Contacto bloqueado'**
+  String get pairingBlockedTitle;
+
+  /// No description provided for @pairingBlockedInviterMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Este código es de un contacto que bloqueaste. Mientras siga bloqueado, no se puede volver a emparejar.'**
+  String get pairingBlockedInviterMessage;
+
+  /// No description provided for @pairingPeerBlockedMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Este teléfono es de un contacto que bloqueaste. No verá nada y el emparejamiento no se completará.'**
+  String get pairingPeerBlockedMessage;
+
+  /// No description provided for @pairingConnecting.
+  ///
+  /// In es, this message translates to:
+  /// **'Conectando…'**
+  String get pairingConnecting;
+
+  /// No description provided for @pairingVerifyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Comprueben el código de seguridad'**
+  String get pairingVerifyTitle;
+
+  /// No description provided for @pairingVerifyMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Comparen los 15 dígitos con la otra pantalla. Si alguno es distinto, pulsa «No coinciden».'**
+  String get pairingVerifyMessage;
+
+  /// No description provided for @pairingVerifyPeer.
+  ///
+  /// In es, this message translates to:
+  /// **'Con {name}'**
+  String pairingVerifyPeer(String name);
+
+  /// No description provided for @pairingRepairing.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya es tu contacto: confirmar actualiza su nombre y conserva tus permisos.'**
+  String get pairingRepairing;
+
+  /// No description provided for @pairingMatch.
+  ///
+  /// In es, this message translates to:
+  /// **'Coinciden'**
+  String get pairingMatch;
+
+  /// No description provided for @pairingMismatch.
+  ///
+  /// In es, this message translates to:
+  /// **'No coinciden'**
+  String get pairingMismatch;
+
+  /// No description provided for @pairingWaiting.
+  ///
+  /// In es, this message translates to:
+  /// **'Esperando a que la otra persona confirme…'**
+  String get pairingWaiting;
+
+  /// No description provided for @pairingDoneTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Emparejados'**
+  String get pairingDoneTitle;
+
+  /// No description provided for @pairingDoneMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'{name} ya está en tus contactos, con permisos prudentes que podrás cambiar.'**
+  String pairingDoneMessage(String name);
+
+  /// No description provided for @pairingDone.
+  ///
+  /// In es, this message translates to:
+  /// **'Listo'**
+  String get pairingDone;
+
+  /// No description provided for @pairingFailedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No se completó el emparejamiento'**
+  String get pairingFailedTitle;
+
+  /// No description provided for @pairingFailedExpired.
+  ///
+  /// In es, this message translates to:
+  /// **'El código caducó. Genera uno nuevo.'**
+  String get pairingFailedExpired;
+
+  /// No description provided for @pairingFailedCancelled.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelaste el emparejamiento.'**
+  String get pairingFailedCancelled;
+
+  /// No description provided for @pairingFailedPeerCancelled.
+  ///
+  /// In es, this message translates to:
+  /// **'La otra persona canceló o los códigos no coincidían.'**
+  String get pairingFailedPeerCancelled;
+
+  /// No description provided for @pairingFailedTimeout.
+  ///
+  /// In es, this message translates to:
+  /// **'Se agotó el tiempo de espera.'**
+  String get pairingFailedTimeout;
+
+  /// No description provided for @pairingFailedNoNetwork.
+  ///
+  /// In es, this message translates to:
+  /// **'Conéctate a una Wi-Fi o activa el hotspot para mostrar tu código.'**
+  String get pairingFailedNoNetwork;
+
+  /// No description provided for @pairingFailedUnreachable.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo conectar con el otro teléfono. Comprueben que están en la misma red y que el código sigue en pantalla.'**
+  String get pairingFailedUnreachable;
+
+  /// No description provided for @pairingFailedOtherDevice.
+  ///
+  /// In es, this message translates to:
+  /// **'Otro dispositivo usó este código y se canceló por seguridad. Genera uno nuevo.'**
+  String get pairingFailedOtherDevice;
+
+  /// No description provided for @pairingFailedCollision.
+  ///
+  /// In es, this message translates to:
+  /// **'Este teléfono se presenta como otro de tus contactos. Por seguridad no se emparejó.'**
+  String get pairingFailedCollision;
+
+  /// No description provided for @pairingFailedTooManyPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Tienes demasiados emparejamientos sin completar. Complétalos o elimínalos antes de añadir otro.'**
+  String get pairingFailedTooManyPending;
+
+  /// No description provided for @pairingFailedStorage.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el contacto. Inténtalo de nuevo.'**
+  String get pairingFailedStorage;
+
+  /// No description provided for @pairingFailedProtocol.
+  ///
+  /// In es, this message translates to:
+  /// **'La conexión con el otro teléfono falló. Inténtalo de nuevo.'**
+  String get pairingFailedProtocol;
+
+  /// No description provided for @pairingFailedIncomplete.
+  ///
+  /// In es, this message translates to:
+  /// **'Se perdió la conexión al final. El emparejamiento se completará la próxima vez que coincidan en la misma red.'**
+  String get pairingFailedIncomplete;
+
+  /// No description provided for @pairingRetry.
+  ///
+  /// In es, this message translates to:
+  /// **'Volver a intentar'**
+  String get pairingRetry;
+
+  /// No description provided for @contactRenameTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre del contacto'**
+  String get contactRenameTitle;
+
+  /// No description provided for @contactRenameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre local'**
+  String get contactRenameLabel;
+
+  /// No description provided for @contactRenameSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get contactRenameSave;
+
+  /// No description provided for @contactRenameFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el nombre. Inténtalo de nuevo.'**
+  String get contactRenameFailed;
 }
 
 class _AppLocalizationsDelegate

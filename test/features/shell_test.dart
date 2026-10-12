@@ -1,29 +1,129 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/app/app.dart';
+import 'package:neartalk/app/dependencies.dart';
+import 'package:neartalk/core/contacts/contacts.dart';
+import 'package:neartalk/core/pairing/pairing.dart';
+import 'package:neartalk/core/result.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
+import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
+import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
+import 'package:neartalk/features/recovery/ui/recovery_screen.dart';
 
 import '../test_app.dart';
+import '../test_deps.dart';
 
 void main() {
-  testWidgets('onboarding continues to home', (tester) async {
-    await tester.pumpWidget(const NearTalkApp());
+  testWidgets('onboarding continues to home, once', (tester) async {
+    final deps = await testDependencies(tester);
+    Widget app() =>
+        NearTalkApp(open: () async => Ok(deps), startOver: () async {});
+    await tester.pumpWidget(app());
+    await tester.pump();
     expect(find.text('Bienvenido a NearTalk'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Continuar'), 100);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-
     expect(find.text('Aún no tienes contactos'), findsOneWidget);
     expect(find.text('Bienvenido a NearTalk'), findsNothing);
+    // The "seen" flag is published once it is on disk: let that write finish.
+    // Each step of the write needs a real event, then a pump for the
+    // continuations that live in the fake zone.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pump();
+    expect(
+      find.text('Aún no tienes contactos'),
+      findsOneWidget,
+      reason: 'seen',
+    );
   });
 
-  final screens = <String, Widget>{
-    'onboarding': OnboardingScreen(onContinue: () {}),
-    'home': const HomeScreen(),
+  testWidgets('home lists contacts and opens pairing', (tester) async {
+    final deps = await testDependencies(tester);
+    await tester.runAsync(
+      () => deps.contacts.save(_contact('Ana', PairingStatus.paired)),
+    );
+    await tester.runAsync(
+      () => deps.contacts.save(_contact('', PairingStatus.pending)),
+    );
+    var pairs = 0;
+    await tester.pumpWidget(
+      testApp(
+        HomeScreen(
+          contacts: deps.contacts.contacts,
+          onPair: () => pairs++,
+          onRename: (_, _) async => true,
+        ),
+      ),
+    );
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Contacto sin nombre'), findsOneWidget);
+    expect(find.text('Emparejamiento sin completar'), findsOneWidget);
+    await tester.tap(find.text('Emparejar contacto'));
+    expect(pairs, 1);
+  });
+
+  testWidgets('tapping a contact renames it locally', (tester) async {
+    final deps = await testDependencies(tester);
+    final contact = _contact('Bob', PairingStatus.paired);
+    await tester.runAsync(() => deps.contacts.save(contact));
+    final renamed = <String>[];
+    await tester.pumpWidget(
+      testApp(
+        HomeScreen(
+          contacts: deps.contacts.contacts,
+          onPair: () {},
+          onRename: (c, alias) async {
+            renamed.add('${c.alias}->$alias');
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nombre local'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ana');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(renamed, ['Bob->Ana']);
+  });
+
+  final screens = <String, Widget Function(AppDependencies)>{
+    'onboarding': (_) => OnboardingScreen(onContinue: () {}),
+    'home': (d) => HomeScreen(
+      contacts: d.contacts.contacts,
+      onPair: () {},
+      onRename: (_, _) async => true,
+    ),
+    'recovery (busy)': (_) => RecoveryScreen(
+      failure: const StorageFailure(),
+      onRetry: () {},
+      onStartOver: () {},
+    ),
+    'recovery (lost)': (_) => RecoveryScreen(
+      failure: const StorageFailure(permanent: true),
+      onRetry: () {},
+      onStartOver: () {},
+    ),
+    for (final (name, step) in _pairingSteps)
+      'pairing $name': (d) => PairingScreen(
+        createViewModel: () => _StaticViewModel(d, step),
+        onDone: () {},
+      ),
   };
 
   screens.forEach((name, screen) {
@@ -38,7 +138,9 @@ void main() {
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-          await tester.pumpWidget(testApp(screen));
+          await tester.pumpWidget(
+            testApp(screen(await testDependencies(tester))),
+          );
           expect(tester.takeException(), isNull);
         });
       }
@@ -48,11 +150,82 @@ void main() {
       testWidgets('$name meets accessibility guidelines (dark: $dark)', (
         tester,
       ) async {
-        await tester.pumpWidget(testApp(screen, dark: dark));
+        await tester.pumpWidget(
+          testApp(screen(await testDependencies(tester)), dark: dark),
+        );
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       });
     }
   });
+}
+
+Contact _contact(String alias, PairingStatus status) => Contact(
+  publicKey: Uint8List(32)..[0] = alias.length + status.index,
+  deviceId: Uint8List(16),
+  alias: alias,
+  pairingHash: Uint8List(32),
+  status: status,
+  since: DateTime.now(),
+);
+
+/// Every pairing state that renders without a camera or a live pairing (the
+/// QR and the scanner need native code: device tests cover them).
+final _pairingSteps = <(String, PairingStep)>[
+  ('choose', const ChooseRole()),
+  ('camera error', const CameraUnavailable()),
+  ('bad code', const BadCode(incompatible: false)),
+  ('incompatible', const BadCode(incompatible: true)),
+  ('blocked inviter', const InviterBlocked()),
+  (
+    'connecting',
+    const InProgress(Connecting(), hosting: false, otherDeviceTried: false),
+  ),
+  (
+    'verifying',
+    const InProgress(
+      Verifying(sas: '778865027482537', peerName: 'Ana María', repairing: true),
+      hosting: true,
+      otherDeviceTried: false,
+    ),
+  ),
+  (
+    'waiting',
+    const InProgress(AwaitingPeer(), hosting: true, otherDeviceTried: false),
+  ),
+  (
+    'blocked peer',
+    const InProgress(PeerBlocked(), hosting: true, otherDeviceTried: false),
+  ),
+  (
+    'paired',
+    InProgress(
+      Paired(_contact('Ana', PairingStatus.paired)),
+      hosting: false,
+      otherDeviceTried: false,
+    ),
+  ),
+  for (final reason in PairingFailure.values)
+    (
+      'failed ${reason.name}',
+      InProgress(Failed(reason), hosting: true, otherDeviceTried: false),
+    ),
+];
+
+/// Shows one fixed step; FLAG_SECURE and networks are no-ops here.
+class _StaticViewModel extends PairingViewModel {
+  _StaticViewModel(AppDependencies d, this.fixed)
+    : super(
+        identity: d.identity,
+        contacts: d.contacts,
+        settings: d.settings,
+        networks: () async => [],
+        setSecure: (_) async {},
+      );
+
+  final PairingStep fixed;
+
+  @override
+  PairingStep get step => fixed;
 }

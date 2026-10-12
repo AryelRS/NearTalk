@@ -46,5 +46,81 @@
   "onboardingLocalBody": "Funciona en tu red local, incluso sin Internet. La voz viaja cifrada de extremo a extremo.",
   "onboardingContinue": "Continuar",
   "homeNoContactsTitle": "Aún no tienes contactos",
-  "homeNoContactsMessage": "Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR."
+  "homeNoContactsMessage": "Para hablar con alguien, emparejen sus teléfonos en persona escaneando un código QR.",
+  "cancel": "Cancelar",
+  "close": "Cerrar",
+  "recoveryTitle": "No se pudieron leer tus datos",
+  "recoveryTransientMessage": "El almacén seguro del teléfono no respondió. Inténtalo de nuevo en un momento.",
+  "recoveryPermanentMessage": "La clave que protege tus datos ya no está disponible, por ejemplo tras cambiar el bloqueo de pantalla. Tu identidad y tus contactos no se pueden recuperar.",
+  "recoveryStartOver": "Empezar de cero",
+  "recoveryStartOverTitle": "¿Empezar de cero?",
+  "recoveryStartOverMessage": "Se borrarán tu identidad y tus contactos de este teléfono. Tendrás que volver a emparejarte con cada persona.",
+  "recoveryStartOverConfirm": "Borrar y empezar",
+  "homePair": "Emparejar contacto",
+  "contactUnnamed": "Contacto sin nombre",
+  "contactPending": "Emparejamiento sin completar",
+  "pairingTitle": "Emparejar",
+  "pairingIntro": "Los dos teléfonos deben estar en la misma Wi-Fi o hotspot. Uno muestra su código y el otro lo escanea.",
+  "pairingNameLabel": "Tu nombre (opcional)",
+  "pairingNameHelper": "La otra persona lo verá como sugerencia de nombre.",
+  "pairingShowCode": "Mostrar mi código",
+  "pairingScanCode": "Escanear un código",
+  "pairingQrLabel": "Código QR de emparejamiento",
+  "pairingInviteHint": "Pide a la otra persona que lo escanee con NearTalk. Caduca en 2 minutos.",
+  "pairingOtherDevice": "Otro dispositivo intentó usar este código. Si no fue la persona que tienes delante, cancela.",
+  "pairingScanHint": "Apunta al código que muestra el otro teléfono.",
+  "pairingCameraErrorTitle": "No se pudo abrir la cámara",
+  "pairingCameraErrorMessage": "Permite el uso de la cámara para escanear el código. Solo se usa en esta pantalla.",
+  "pairingInvalidTitle": "Este código no es de NearTalk",
+  "pairingInvalidMessage": "Escanea el código que muestra NearTalk en el otro teléfono.",
+  "pairingIncompatibleTitle": "Versión incompatible",
+  "pairingIncompatibleMessage": "Este código es de una versión de NearTalk incompatible: actualiza la app en ambos teléfonos.",
+  "pairingBlockedTitle": "Contacto bloqueado",
+  "pairingBlockedInviterMessage": "Este código es de un contacto que bloqueaste. Mientras siga bloqueado, no se puede volver a emparejar.",
+  "pairingPeerBlockedMessage": "Este teléfono es de un contacto que bloqueaste. No verá nada y el emparejamiento no se completará.",
+  "pairingConnecting": "Conectando…",
+  "pairingVerifyTitle": "Comprueben el código de seguridad",
+  "pairingVerifyMessage": "Comparen los 15 dígitos con la otra pantalla. Si alguno es distinto, pulsa «No coinciden».",
+  "pairingVerifyPeer": "Con {name}",
+  "pairingRepairing": "Ya es tu contacto: confirmar actualiza su nombre y conserva tus permisos.",
+  "pairingMatch": "Coinciden",
+  "pairingMismatch": "No coinciden",
+  "pairingWaiting": "Esperando a que la otra persona confirme…",
+  "pairingDoneTitle": "Emparejados",
+  "pairingDoneMessage": "{name} ya está en tus contactos, con permisos prudentes que podrás cambiar.",
+  "pairingDone": "Listo",
+  "pairingFailedTitle": "No se completó el emparejamiento",
+  "pairingFailedExpired": "El código caducó. Genera uno nuevo.",
+  "pairingFailedCancelled": "Cancelaste el emparejamiento.",
+  "pairingFailedPeerCancelled": "La otra persona canceló o los códigos no coincidían.",
+  "pairingFailedTimeout": "Se agotó el tiempo de espera.",
+  "pairingFailedNoNetwork": "Conéctate a una Wi-Fi o activa el hotspot para mostrar tu código.",
+  "pairingFailedUnreachable": "No se pudo conectar con el otro teléfono. Comprueben que están en la misma red y que el código sigue en pantalla.",
+  "pairingFailedOtherDevice": "Otro dispositivo usó este código y se canceló por seguridad. Genera uno nuevo.",
+  "pairingFailedCollision": "Este teléfono se presenta como otro de tus contactos. Por seguridad no se emparejó.",
+  "pairingFailedTooManyPending": "Tienes demasiados emparejamientos sin completar. Complétalos o elimínalos antes de añadir otro.",
+  "pairingFailedStorage": "No se pudo guardar el contacto. Inténtalo de nuevo.",
+  "pairingFailedProtocol": "La conexión con el otro teléfono falló. Inténtalo de nuevo.",
+  "pairingFailedIncomplete": "Se perdió la conexión al final. El emparejamiento se completará la próxima vez que coincidan en la misma red.",
+  "pairingRetry": "Volver a intentar",
+  "@pairingVerifyPeer": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "@pairingDoneMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "contactRenameTitle": "Nombre del contacto",
+  "contactRenameLabel": "Nombre local",
+  "contactRenameSave": "Guardar",
+  "contactRenameFailed": "No se pudo guardar el nombre. Inténtalo de nuevo."
 }

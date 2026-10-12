@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 
-import 'fixtures.dart';
+import '../fixtures.dart';
 
 void main() {
   test('SecretKey.take wipes the source; a destroyed key is never used', () {

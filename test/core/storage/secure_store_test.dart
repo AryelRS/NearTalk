@@ -86,6 +86,32 @@ void main() {
     expect(await store.read('a'), isA<Err<Uint8List?>>());
   });
 
+  test('only lost or tampered data fails for good (T-34)', () async {
+    await store.write('a', Uint8List.fromList([1]));
+    final a = File('${dir.path}/store/a.bin');
+    a.writeAsBytesSync(a.readAsBytesSync()..last ^= 1);
+    expect(
+      ((await store.read('a')) as Err).failure,
+      isA<StorageFailure>().having((f) => f.permanent, 'permanent', isTrue),
+    );
+    keystore.broken = true;
+    final busy = (await store.write('b', Uint8List(1))) as Err;
+    expect((busy.failure as StorageFailure).permanent, isFalse);
+  });
+
+  test('clearing the store and resetting the key starts over', () async {
+    await store.write('a', Uint8List.fromList([1]));
+    await keystore.reset();
+    expect(
+      ((await store.read('a')) as Err).failure,
+      isA<StorageFailure>().having((f) => f.permanent, 'permanent', isTrue),
+    );
+    await store.clear();
+    expect(await readOk('a'), isNull);
+    await store.write('a', Uint8List.fromList([2]));
+    expect(await readOk('a'), [2]);
+  });
+
   test('document names cannot leave the directory', () {
     expect(() => store.read('../identity'), throwsArgumentError);
     expect(() => store.write('A', Uint8List(1)), throwsArgumentError);

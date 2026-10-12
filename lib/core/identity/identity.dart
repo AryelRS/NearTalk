@@ -56,7 +56,7 @@ final class IdentityRepository {
       case Ok(value: final bytes?):
         if (bytes.length != _length || bytes[0] != _schemaVersion) {
           bytes.fillRange(0, bytes.length, 0);
-          return const Err(StorageFailure());
+          return const Err(StorageFailure(permanent: true));
         }
         final deviceId = bytes.sublist(1 + keyLength);
         final key = SecretKey.take(

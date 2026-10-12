@@ -1,24 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:neartalk/app/dependencies.dart';
+import 'package:neartalk/core/result.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
+import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
+import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 
 /// Typed routes (ADR-0004). Features never import each other: navigation
 /// between them is wired here and passed to screens as callbacks.
 abstract final class Routes {
-  // ponytail: onboarding shows on every launch; F1.3 persists that it was seen.
-  static Widget initial() => const _Start();
+  /// Onboarding the first time; home afterwards.
+  static Widget initial(AppDependencies deps) =>
+      deps.settings.settings.value.onboardingSeen
+      ? _Home(deps)
+      : _Onboarding(deps);
 
-  static Route<void> home() =>
-      MaterialPageRoute(builder: (_) => const HomeScreen());
+  static Route<void> home(AppDependencies deps) =>
+      MaterialPageRoute(builder: (_) => _Home(deps));
+
+  static Route<void> pairing(AppDependencies deps) => MaterialPageRoute(
+    builder: (context) => PairingScreen(
+      createViewModel: () => PairingViewModel(
+        identity: deps.identity,
+        contacts: deps.contacts,
+        settings: deps.settings,
+      ),
+      onDone: () => Navigator.of(context).pop(),
+    ),
+  );
 }
 
-class _Start extends StatelessWidget {
-  const _Start();
+class _Onboarding extends StatelessWidget {
+  const _Onboarding(this.deps);
+
+  final AppDependencies deps;
 
   @override
   Widget build(BuildContext context) => OnboardingScreen(
-    onContinue: () => Navigator.of(context).pushReplacement(Routes.home()),
+    onContinue: () {
+      // Not awaited: if it fails, the onboarding shows once more.
+      unawaited(deps.settings.update(onboardingSeen: true));
+      Navigator.of(context).pushReplacement(Routes.home(deps));
+    },
+  );
+}
+
+class _Home extends StatelessWidget {
+  const _Home(this.deps);
+
+  final AppDependencies deps;
+
+  @override
+  Widget build(BuildContext context) => HomeScreen(
+    contacts: deps.contacts.contacts,
+    onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
+    onRename: (contact, alias) async =>
+        await deps.contacts.rename(contact.publicKey, alias) is Ok,
   );
 }

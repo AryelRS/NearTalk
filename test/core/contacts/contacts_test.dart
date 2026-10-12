@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:neartalk/core/contacts/contacts.dart';
+import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/settings/settings.dart';
+import 'package:neartalk/core/storage/secure_store.dart';
+
+import '../fake_keystore.dart';
+
+Contact _contact(
+  int key, {
+  PairingStatus status = PairingStatus.paired,
+  DateTime? since,
+}) => Contact(
+  publicKey: Uint8List(32)..fillRange(0, 32, key),
+  deviceId: Uint8List(16)..[0] = key,
+  alias: 'Contacto $key',
+  pairingHash: Uint8List(32)..[0] = key,
+  status: status,
+  since: since ?? DateTime.utc(2026, 10, 9),
+);
+
+void main() {
+  late Directory dir;
+  late SecureStore store;
+  var now = DateTime.utc(2026, 10, 9);
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('neartalk_contacts');
+    store = SecureStore(dir, FakeKeystore());
+    now = DateTime.utc(2026, 10, 9);
+  });
+  tearDown(() => dir.delete(recursive: true));
+
+  ContactsRepository repository() => ContactsRepository(store, now: () => now);
+
+  test('contacts persist, keyed by public key, with their policy', () async {
+    final r = repository();
+    expect(await r.load(), isA<Ok<void>>());
+    await r.save(_contact(1));
+    await r.save(
+      _contact(2).copyWith(
+        awaitingAck: true,
+        policy: const ContactPolicy(favorite: true, liveVoice: LiveVoice.allow),
+      ),
+    );
+    await r.save(
+      _contact(1).copyWith(alias: 'Ana'),
+    ); // replaces, never duplicates
+
+    final again = repository();
+    await again.load();
+    expect(again.contacts.value, hasLength(2));
+    final two = again.find(Uint8List(32)..fillRange(0, 32, 2))!;
+    expect(two.awaitingAck, isTrue);
+    expect(two.policy.favorite, isTrue);
+    expect(two.policy.liveVoice, LiveVoice.allow);
+    expect(again.find(Uint8List(32)..fillRange(0, 32, 1))!.alias, 'Ana');
+
+    await again.remove(two.publicKey);
+    final third = repository();
+    await third.load();
+    expect(third.contacts.value.map((c) => c.alias), ['Ana']);
+  });
+
+  test('pending pairings expire after 7 days; paired ones stay', () async {
+    final r = repository();
+    await r.load();
+    await r.save(_contact(1, status: PairingStatus.pending));
+    await r.save(_contact(2));
+    expect(r.pendingCount, 1);
+    now = now.add(const Duration(days: 7));
+    final later = repository();
+    await later.load();
+    expect(later.contacts.value.map((c) => c.status), [PairingStatus.paired]);
+    final reread = repository();
+    await reread.load();
+    expect(reread.pendingCount, 0, reason: 'the expiry was persisted');
+  });
+
+  test(
+    'a failed write publishes nothing and a later one still works',
+    () async {
+      final keystore = FakeKeystore();
+      final failing = ContactsRepository(
+        SecureStore(Directory('${dir.path}/failing'), keystore),
+      );
+      await failing.load();
+      keystore.broken = true;
+      expect(await failing.save(_contact(1)), isA<Err<void>>());
+      expect(failing.contacts.value, isEmpty, reason: 'not on disk, not shown');
+      expect(failing.pendingCount, 0);
+      keystore.broken = false;
+      expect(await failing.save(_contact(1)), isA<Ok<void>>());
+      expect(failing.contacts.value, hasLength(1));
+    },
+  );
+
+  test('changes made together are applied in order, none lost', () async {
+    final r = repository();
+    await r.load();
+    await Future.wait([
+      for (var i = 1; i <= 5; i++) r.save(_contact(i)),
+      r.remove(Uint8List(32)..fillRange(0, 32, 3)),
+    ]);
+    expect(r.contacts.value.map((c) => c.alias).toSet(), {
+      'Contacto 1',
+      'Contacto 2',
+      'Contacto 4',
+      'Contacto 5',
+    });
+    final again = repository();
+    await again.load();
+    expect(again.contacts.value, hasLength(4));
+  });
+
+  test('rename sanitizes the name and keeps the rest', () async {
+    final r = repository();
+    await r.load();
+    await r.save(
+      _contact(1).copyWith(policy: const ContactPolicy(favorite: true)),
+    );
+    final key = Uint8List(32)..fillRange(0, 32, 1);
+    expect(await r.rename(key, '  Ana\u202E  '), isA<Ok<void>>());
+    expect(r.find(key)!.alias, 'Ana');
+    expect(r.find(key)!.policy.favorite, isTrue);
+    expect(await r.rename(Uint8List(32), 'Nadie'), isA<Ok<void>>());
+    expect(r.contacts.value, hasLength(1));
+  });
+
+  test('a document of another schema version is refused', () async {
+    await store.writeJson(
+      'contacts',
+      schemaVersion: 2,
+      document: {'contacts': []},
+    );
+    expect(await repository().load(), isA<Err<void>>());
+  });
+
+  test('settings sanitize the display name and persist', () async {
+    final s = SettingsRepository(store);
+    await s.load();
+    expect(s.settings.value.onboardingSeen, isFalse);
+    await s.update(displayName: '  Ana\u202E ', onboardingSeen: true);
+    final again = SettingsRepository(store);
+    await again.load();
+    expect(again.settings.value.displayName, 'Ana');
+    expect(again.settings.value.onboardingSeen, isTrue);
+  });
+}

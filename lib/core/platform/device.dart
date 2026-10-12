@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// An IPv4 network of a Wi-Fi or hotspot interface.
+typedef LocalNetwork = ({
+  String interface,
+  InternetAddress address,
+  int prefixLength,
+});
+
+/// The device facts behind `DeviceChannel.kt`.
+abstract final class Device {
+  static const _channel = MethodChannel('org.neartalk/device');
+
+  /// IPv4 networks of the Wi-Fi client and hotspot interfaces.
+  static Future<List<LocalNetwork>> localNetworks() async {
+    final list =
+        await _channel.invokeListMethod<Map<Object?, Object?>>(
+          'localNetworks',
+        ) ??
+        [];
+    return [
+      for (final n in list)
+        (
+          interface: n['interface'] as String,
+          address: InternetAddress(n['address'] as String),
+          prefixLength: n['prefixLength'] as int,
+        ),
+    ];
+  }
+
+  /// Keeps the window out of screenshots and recents (FLAG_SECURE).
+  static Future<void> setSecure(bool secure) =>
+      _channel.invokeMethod('setSecure', secure);
+
+  /// Keeps the screen on (FLAG_KEEP_SCREEN_ON); the test driver uses it.
+  static Future<void> keepScreenOn(bool on) =>
+      _channel.invokeMethod('keepScreenOn', on);
+
+  /// The app's page in the system settings (permissions denied for good).
+  static Future<void> openAppSettings() =>
+      _channel.invokeMethod('openAppSettings');
+}
+
+/// Whether [target] is a host of one of [networks]: same subnet, and not its
+/// network or broadcast address (protocol v1 §4.3, §7.1, T-29).
+bool inLocalSubnet(InternetAddress target, List<LocalNetwork> networks) {
+  if (target.type != InternetAddressType.IPv4) return false;
+  final host = _toInt(target);
+  for (final n in networks) {
+    if (n.prefixLength < 1 || n.prefixLength > 30) continue;
+    final mask = (0xFFFFFFFF << (32 - n.prefixLength)) & 0xFFFFFFFF;
+    final network = _toInt(n.address) & mask;
+    final broadcast = network | (~mask & 0xFFFFFFFF);
+    if (host & mask == network && host != network && host != broadcast) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int _toInt(InternetAddress a) =>
+    a.rawAddress.fold(0, (value, byte) => value << 8 | byte);

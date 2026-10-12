@@ -1,6 +1,23 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Every permission needs a row in docs/threat-model.md §5 before it is
-         added here. INTERNET (local sockets) arrives with the F0.2 spike. -->
+         added here. -->
+    <!-- Local TCP sockets for pairing and sessions (Android requires it for LAN too). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Scanning the pairing QR (ADR-0011); asked when the scanner opens. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Pairing works with one camera between two phones: the camera is optional. -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false"
+        tools:replace="android:required" />
+    <!-- Merged from camera/image_picker and not used (ADR-0011): microphone comes
+         with F1.7, storage and the gallery never. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Implied by CameraX's storage permission, and added by media3 (camera video). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <application
         android:label="NearTalk"
         android:name="${applicationName}"
@@ -8,6 +25,15 @@
         android:allowBackup="false"
         android:allowAudioPlaybackCapture="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- image_picker's gallery plumbing, including a Play services hook
+             (NFR-005); NearTalk never picks images. -->
+        <provider
+            android:name="io.flutter.plugins.imagepicker.ImagePickerFileProvider"
+            android:authorities="${applicationId}.flutter.image_provider"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            tools:node="remove" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

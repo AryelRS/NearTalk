@@ -38,10 +38,20 @@ final class PermissionFailure extends Failure {
   final bool permanently;
 }
 
-/// The encrypted local store cannot be read or written: a lost Keystore key,
-/// a corrupted file or a full disk (ADR-0016).
+/// The encrypted local store cannot be read or written (ADR-0016).
+/// [permanent] when the data cannot come back (lost Keystore key, tampered or
+/// corrupted document): only then may the app offer to start over (T-34).
+/// Otherwise (busy Keystore, full disk) retrying may work.
 final class StorageFailure extends Failure {
-  const StorageFailure();
+  const StorageFailure({this.permanent = false});
+  final bool permanent;
+}
+
+/// A scanned code is not a valid NearTalk invitation; [incompatible] when it is
+/// one from another protocol version (protocol v1 §4.2).
+final class InvalidQrFailure extends Failure {
+  const InvalidQrFailure({this.incompatible = false});
+  final bool incompatible;
 }
 
 /// Anything else that is recoverable by retrying. Never carries payloads or
