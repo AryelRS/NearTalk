@@ -36,6 +36,15 @@ object DeviceChannel {
                     }
                     result.success(null)
                 }
+                "keepScreenOn" -> {
+                    // For the two-device test driver, which has no interaction to keep it awake.
+                    if (call.arguments as Boolean) {
+                        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
                 "openAppSettings" -> {
                     // A permission denied for good can only be granted there.
                     activity.startActivity(

@@ -36,6 +36,10 @@ abstract final class Device {
   static Future<void> setSecure(bool secure) =>
       _channel.invokeMethod('setSecure', secure);
 
+  /// Keeps the screen on (FLAG_KEEP_SCREEN_ON); the test driver uses it.
+  static Future<void> keepScreenOn(bool on) =>
+      _channel.invokeMethod('keepScreenOn', on);
+
   /// The app's page in the system settings (permissions denied for good).
   static Future<void> openAppSettings() =>
       _channel.invokeMethod('openAppSettings');
