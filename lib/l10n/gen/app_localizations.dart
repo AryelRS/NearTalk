@@ -789,6 +789,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudieron guardar los cambios. Inténtalo de nuevo.'**
   String get contactPolicyFailed;
+
+  /// No description provided for @clientIsolationTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Posible bloqueo en la red'**
+  String get clientIsolationTitle;
+
+  /// No description provided for @clientIsolationMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Si hay otros teléfonos en esta red y no aparecen, puede que la red bloquee la comunicación entre dispositivos; prueba con una zona Wi-Fi portátil.'**
+  String get clientIsolationMessage;
+
+  /// No description provided for @contactOnline.
+  ///
+  /// In es, this message translates to:
+  /// **'En red local'**
+  String get contactOnline;
+
+  /// No description provided for @contactOffline.
+  ///
+  /// In es, this message translates to:
+  /// **'No disponible'**
+  String get contactOffline;
 }
 
 class _AppLocalizationsDelegate

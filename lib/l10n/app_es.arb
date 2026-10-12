@@ -173,5 +173,9 @@
   "contactLockedScreenSpeaker": "Reproducir por altavoz",
   "contactLockedScreenBlock": "No permitir",
   "contactPolicySaved": "Permisos guardados",
-  "contactPolicyFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo."
+  "contactPolicyFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
+  "clientIsolationTitle": "Posible bloqueo en la red",
+  "clientIsolationMessage": "Si hay otros teléfonos en esta red y no aparecen, puede que la red bloquee la comunicación entre dispositivos; prueba con una zona Wi-Fi portátil.",
+  "contactOnline": "En red local",
+  "contactOffline": "No disponible"
 }

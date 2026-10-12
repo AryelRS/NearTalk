@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/status_colors.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
+import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 
 /// Contact list row with privacy-respecting state and accessible actions
@@ -13,6 +14,7 @@ class ContactTile extends StatelessWidget {
     super.key,
     required this.contact,
     this.onTap,
+    this.presence,
     required this.onToggleFavorite,
     required this.onToggleBlocked,
     required this.onRename,
@@ -21,6 +23,7 @@ class ContactTile extends StatelessWidget {
   });
 
   final Contact contact;
+  final StatusState? presence;
   final VoidCallback? onTap;
   final VoidCallback onToggleFavorite;
   final VoidCallback onToggleBlocked;
@@ -37,17 +40,22 @@ class ContactTile extends StatelessWidget {
     final isBlocked = contact.policy.blocked;
     final isFavorite = contact.policy.favorite;
     final isPending = contact.status == PairingStatus.pending;
+    final isOnline = presence == StatusState.available;
 
     final leadingIcon = isBlocked
         ? Icons.block
         : isFavorite
         ? Icons.star
+        : isOnline
+        ? Icons.person
         : Icons.person_outline;
 
     final leadingColor = isBlocked
         ? theme.colorScheme.error
         : isFavorite
         ? statusColors.favoritesOnly.onContainer
+        : isOnline
+        ? statusColors.available.onContainer
         : theme.colorScheme.onSurfaceVariant;
 
     final title = contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias;
@@ -69,10 +77,23 @@ class ContactTile extends StatelessWidget {
         ),
       );
     } else if (isFavorite) {
+      final text = isOnline
+          ? '${l10n.contactFavoriteBadge} · ${l10n.contactOnline}'
+          : l10n.contactFavoriteBadge;
       subtitle = Text(
-        l10n.contactFavoriteBadge,
+        text,
         style: theme.textTheme.bodySmall?.copyWith(
-          color: statusColors.favoritesOnly.onContainer,
+          color: isOnline
+              ? statusColors.available.onContainer
+              : statusColors.favoritesOnly.onContainer,
+          fontWeight: FontWeight.w500,
+        ),
+      );
+    } else if (isOnline) {
+      subtitle = Text(
+        l10n.contactOnline,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: statusColors.available.onContainer,
           fontWeight: FontWeight.w500,
         ),
       );

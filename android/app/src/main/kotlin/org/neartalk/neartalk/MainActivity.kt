@@ -11,5 +11,11 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         KeystoreChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         DeviceChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        NsdChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+    }
+
+    override fun onDestroy() {
+        NsdChannel.cleanup()
+        super.onDestroy()
     }
 }

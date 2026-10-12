@@ -7,6 +7,9 @@ import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 
+import 'package:neartalk/core/transport/discovery.dart';
+import 'package:neartalk/core/transport/presence.dart';
+
 import 'core/fake_keystore.dart';
 
 /// Real app dependencies over a temporary directory and the in-memory
@@ -15,7 +18,13 @@ Future<AppDependencies> testDependencies(WidgetTester tester) async {
   final deps = await tester.runAsync(() async {
     final dir = await Directory.systemTemp.createTemp('neartalk_app');
     addTearDown(() => dir.delete(recursive: true));
-    return AppDependencies.open(SecureStore(dir, FakeKeystore()));
+    return AppDependencies.open(
+      SecureStore(dir, FakeKeystore()),
+      discovery: MemoryPeerDiscovery(),
+      presence: MemoryPresenceManager(),
+    );
   });
-  return (deps! as Ok<AppDependencies>).value;
+  final value = (deps! as Ok<AppDependencies>).value;
+  addTearDown(value.dispose);
+  return value;
 }
