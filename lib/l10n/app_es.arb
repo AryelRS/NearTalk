@@ -122,5 +122,56 @@
   "contactRenameTitle": "Nombre del contacto",
   "contactRenameLabel": "Nombre local",
   "contactRenameSave": "Guardar",
-  "contactRenameFailed": "No se pudo guardar el nombre. Inténtalo de nuevo."
+  "contactRenameFailed": "No se pudo guardar el nombre. Inténtalo de nuevo.",
+  "receiveStateAvailable": "Disponible",
+  "receiveStateFavoritesOnly": "Solo favoritos",
+  "receiveStateDoNotDisturb": "No molestar",
+  "receiveStateOffline": "Desconectado",
+  "receiveStateCannotReceive": "Sin red local para recibir",
+  "contactFavorite": "Favorito",
+  "contactUnfavorite": "Quitar de favoritos",
+  "contactBlock": "Bloquear contacto",
+  "contactUnblock": "Desbloquear contacto",
+  "contactBlockedBadge": "Bloqueado",
+  "contactFavoriteBadge": "Favorito",
+  "contactOptions": "Opciones de {name}",
+  "@contactOptions": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "contactDelete": "Eliminar contacto",
+  "contactDeleteTitle": "¿Eliminar a {name}?",
+  "@contactDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "contactDeleteMessage": "Se eliminará de tus contactos y se desemparejará este teléfono. Para volver a hablar, tendrán que volver a emparejarse en persona.",
+  "contactDeleteConfirm": "Eliminar contacto",
+  "contactPermissionsTitle": "Permisos de {name}",
+  "@contactPermissionsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "contactLiveVoice": "Voz en vivo",
+  "contactLiveVoiceAllow": "Permitir",
+  "contactLiveVoiceAsk": "Preguntar antes de reproducir",
+  "contactLiveVoiceBlock": "Bloquear voz",
+  "contactLockedScreen": "Con pantalla bloqueada",
+  "contactLockedScreenNotify": "Notificar sin reproducir",
+  "contactLockedScreenSpeaker": "Reproducir por altavoz",
+  "contactLockedScreenBlock": "No permitir",
+  "contactPolicySaved": "Permisos guardados",
+  "contactPolicyFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo."
 }

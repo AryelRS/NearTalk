@@ -314,4 +314,93 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get contactRenameFailed =>
       'No se pudo guardar el nombre. Inténtalo de nuevo.';
+
+  @override
+  String get receiveStateAvailable => 'Disponible';
+
+  @override
+  String get receiveStateFavoritesOnly => 'Solo favoritos';
+
+  @override
+  String get receiveStateDoNotDisturb => 'No molestar';
+
+  @override
+  String get receiveStateOffline => 'Desconectado';
+
+  @override
+  String get receiveStateCannotReceive => 'Sin red local para recibir';
+
+  @override
+  String get contactFavorite => 'Favorito';
+
+  @override
+  String get contactUnfavorite => 'Quitar de favoritos';
+
+  @override
+  String get contactBlock => 'Bloquear contacto';
+
+  @override
+  String get contactUnblock => 'Desbloquear contacto';
+
+  @override
+  String get contactBlockedBadge => 'Bloqueado';
+
+  @override
+  String get contactFavoriteBadge => 'Favorito';
+
+  @override
+  String contactOptions(String name) {
+    return 'Opciones de $name';
+  }
+
+  @override
+  String get contactDelete => 'Eliminar contacto';
+
+  @override
+  String contactDeleteTitle(String name) {
+    return '¿Eliminar a $name?';
+  }
+
+  @override
+  String get contactDeleteMessage =>
+      'Se eliminará de tus contactos y se desemparejará este teléfono. Para volver a hablar, tendrán que volver a emparejarse en persona.';
+
+  @override
+  String get contactDeleteConfirm => 'Eliminar contacto';
+
+  @override
+  String contactPermissionsTitle(String name) {
+    return 'Permisos de $name';
+  }
+
+  @override
+  String get contactLiveVoice => 'Voz en vivo';
+
+  @override
+  String get contactLiveVoiceAllow => 'Permitir';
+
+  @override
+  String get contactLiveVoiceAsk => 'Preguntar antes de reproducir';
+
+  @override
+  String get contactLiveVoiceBlock => 'Bloquear voz';
+
+  @override
+  String get contactLockedScreen => 'Con pantalla bloqueada';
+
+  @override
+  String get contactLockedScreenNotify => 'Notificar sin reproducir';
+
+  @override
+  String get contactLockedScreenSpeaker => 'Reproducir por altavoz';
+
+  @override
+  String get contactLockedScreenBlock => 'No permitir';
+
+  @override
+  String get contactPolicySaved => 'Permisos guardados';
+
+  @override
+  String get contactPolicyFailed =>
+      'No se pudieron guardar los cambios. Inténtalo de nuevo.';
 }

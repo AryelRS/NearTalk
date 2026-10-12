@@ -57,8 +57,25 @@ class _Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HomeScreen(
     contacts: deps.contacts.contacts,
+    receiveState: deps.settings.receiveState,
     onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
     onRename: (contact, alias) async =>
         await deps.contacts.rename(contact.publicKey, alias) is Ok,
+    onSetReceiveState: (state) async =>
+        await deps.settings.update(receiveState: state) is Ok,
+    onToggleFavorite: (contact) async =>
+        await deps.contacts.setFavorite(
+          contact.publicKey,
+          !contact.policy.favorite,
+        ) is Ok,
+    onToggleBlocked: (contact) async =>
+        await deps.contacts.setBlocked(
+          contact.publicKey,
+          !contact.policy.blocked,
+        ) is Ok,
+    onUpdatePolicy: (contact, policy) async =>
+        await deps.contacts.updatePolicy(contact.publicKey, policy) is Ok,
+    onDeleteContact: (contact) async =>
+        await deps.contacts.remove(contact.publicKey) is Ok,
   );
 }

@@ -627,6 +627,168 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo guardar el nombre. Inténtalo de nuevo.'**
   String get contactRenameFailed;
+
+  /// No description provided for @receiveStateAvailable.
+  ///
+  /// In es, this message translates to:
+  /// **'Disponible'**
+  String get receiveStateAvailable;
+
+  /// No description provided for @receiveStateFavoritesOnly.
+  ///
+  /// In es, this message translates to:
+  /// **'Solo favoritos'**
+  String get receiveStateFavoritesOnly;
+
+  /// No description provided for @receiveStateDoNotDisturb.
+  ///
+  /// In es, this message translates to:
+  /// **'No molestar'**
+  String get receiveStateDoNotDisturb;
+
+  /// No description provided for @receiveStateOffline.
+  ///
+  /// In es, this message translates to:
+  /// **'Desconectado'**
+  String get receiveStateOffline;
+
+  /// No description provided for @receiveStateCannotReceive.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin red local para recibir'**
+  String get receiveStateCannotReceive;
+
+  /// No description provided for @contactFavorite.
+  ///
+  /// In es, this message translates to:
+  /// **'Favorito'**
+  String get contactFavorite;
+
+  /// No description provided for @contactUnfavorite.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de favoritos'**
+  String get contactUnfavorite;
+
+  /// No description provided for @contactBlock.
+  ///
+  /// In es, this message translates to:
+  /// **'Bloquear contacto'**
+  String get contactBlock;
+
+  /// No description provided for @contactUnblock.
+  ///
+  /// In es, this message translates to:
+  /// **'Desbloquear contacto'**
+  String get contactUnblock;
+
+  /// No description provided for @contactBlockedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Bloqueado'**
+  String get contactBlockedBadge;
+
+  /// No description provided for @contactFavoriteBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Favorito'**
+  String get contactFavoriteBadge;
+
+  /// No description provided for @contactOptions.
+  ///
+  /// In es, this message translates to:
+  /// **'Opciones de {name}'**
+  String contactOptions(String name);
+
+  /// No description provided for @contactDelete.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar contacto'**
+  String get contactDelete;
+
+  /// No description provided for @contactDeleteTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Eliminar a {name}?'**
+  String contactDeleteTitle(String name);
+
+  /// No description provided for @contactDeleteMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Se eliminará de tus contactos y se desemparejará este teléfono. Para volver a hablar, tendrán que volver a emparejarse en persona.'**
+  String get contactDeleteMessage;
+
+  /// No description provided for @contactDeleteConfirm.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar contacto'**
+  String get contactDeleteConfirm;
+
+  /// No description provided for @contactPermissionsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Permisos de {name}'**
+  String contactPermissionsTitle(String name);
+
+  /// No description provided for @contactLiveVoice.
+  ///
+  /// In es, this message translates to:
+  /// **'Voz en vivo'**
+  String get contactLiveVoice;
+
+  /// No description provided for @contactLiveVoiceAllow.
+  ///
+  /// In es, this message translates to:
+  /// **'Permitir'**
+  String get contactLiveVoiceAllow;
+
+  /// No description provided for @contactLiveVoiceAsk.
+  ///
+  /// In es, this message translates to:
+  /// **'Preguntar antes de reproducir'**
+  String get contactLiveVoiceAsk;
+
+  /// No description provided for @contactLiveVoiceBlock.
+  ///
+  /// In es, this message translates to:
+  /// **'Bloquear voz'**
+  String get contactLiveVoiceBlock;
+
+  /// No description provided for @contactLockedScreen.
+  ///
+  /// In es, this message translates to:
+  /// **'Con pantalla bloqueada'**
+  String get contactLockedScreen;
+
+  /// No description provided for @contactLockedScreenNotify.
+  ///
+  /// In es, this message translates to:
+  /// **'Notificar sin reproducir'**
+  String get contactLockedScreenNotify;
+
+  /// No description provided for @contactLockedScreenSpeaker.
+  ///
+  /// In es, this message translates to:
+  /// **'Reproducir por altavoz'**
+  String get contactLockedScreenSpeaker;
+
+  /// No description provided for @contactLockedScreenBlock.
+  ///
+  /// In es, this message translates to:
+  /// **'No permitir'**
+  String get contactLockedScreenBlock;
+
+  /// No description provided for @contactPolicySaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Permisos guardados'**
+  String get contactPolicySaved;
+
+  /// No description provided for @contactPolicyFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron guardar los cambios. Inténtalo de nuevo.'**
+  String get contactPolicyFailed;
 }
 
 class _AppLocalizationsDelegate

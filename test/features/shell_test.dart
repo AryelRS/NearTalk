@@ -7,6 +7,7 @@ import 'package:neartalk/app/app.dart';
 import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/pairing/pairing.dart';
+import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
@@ -51,6 +52,27 @@ void main() {
     );
   });
 
+  Widget buildHome(
+    AppDependencies deps, {
+    VoidCallback? onPair,
+    Future<bool> Function(Contact, String)? onRename,
+    Future<bool> Function(ReceiveState)? onSetReceiveState,
+    Future<bool> Function(Contact)? onToggleFavorite,
+    Future<bool> Function(Contact)? onToggleBlocked,
+    Future<bool> Function(Contact, ContactPolicy)? onUpdatePolicy,
+    Future<bool> Function(Contact)? onDeleteContact,
+  }) => HomeScreen(
+    contacts: deps.contacts.contacts,
+    receiveState: deps.settings.receiveState,
+    onPair: onPair ?? () {},
+    onRename: onRename ?? ((_, _) async => true),
+    onSetReceiveState: onSetReceiveState ?? ((_) async => true),
+    onToggleFavorite: onToggleFavorite ?? ((_) async => true),
+    onToggleBlocked: onToggleBlocked ?? ((_) async => true),
+    onUpdatePolicy: onUpdatePolicy ?? ((_, _) async => true),
+    onDeleteContact: onDeleteContact ?? ((_) async => true),
+  );
+
   testWidgets('home lists contacts and opens pairing', (tester) async {
     final deps = await testDependencies(tester);
     await tester.runAsync(
@@ -61,33 +83,28 @@ void main() {
     );
     var pairs = 0;
     await tester.pumpWidget(
-      testApp(
-        HomeScreen(
-          contacts: deps.contacts.contacts,
-          onPair: () => pairs++,
-          onRename: (_, _) async => true,
-        ),
-      ),
+      testApp(buildHome(deps, onPair: () => pairs++)),
     );
     expect(find.text('Ana'), findsOneWidget);
     expect(find.text('Contacto sin nombre'), findsOneWidget);
     expect(find.text('Emparejamiento sin completar'), findsOneWidget);
+    expect(find.text('Disponible'), findsOneWidget);
+    expect(find.text('No molestar'), findsOneWidget);
     await tester.tap(find.text('Emparejar contacto'));
     expect(pairs, 1);
   });
 
-  testWidgets('tapping a contact renames it locally', (tester) async {
+  testWidgets('contact policy dialog edits permissions', (tester) async {
     final deps = await testDependencies(tester);
     final contact = _contact('Bob', PairingStatus.paired);
     await tester.runAsync(() => deps.contacts.save(contact));
-    final renamed = <String>[];
+    final updated = <ContactPolicy>[];
     await tester.pumpWidget(
       testApp(
-        HomeScreen(
-          contacts: deps.contacts.contacts,
-          onPair: () {},
-          onRename: (c, alias) async {
-            renamed.add('${c.alias}->$alias');
+        buildHome(
+          deps,
+          onUpdatePolicy: (c, policy) async {
+            updated.add(policy);
             return true;
           },
         ),
@@ -95,20 +112,38 @@ void main() {
     );
     await tester.tap(find.text('Bob'));
     await tester.pumpAndSettle();
-    expect(find.text('Nombre local'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Ana');
+    expect(find.text('Permisos de Bob'), findsOneWidget);
+    // Switch favorite on
+    await tester.tap(find.text('Favorito'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
-    expect(renamed, ['Bob->Ana']);
+    expect(updated.length, 1);
+    expect(updated.first.favorite, isTrue);
+  });
+
+  testWidgets('receive state selector changes state', (tester) async {
+    final deps = await testDependencies(tester);
+    final states = <ReceiveState>[];
+    await tester.pumpWidget(
+      testApp(
+        buildHome(
+          deps,
+          onSetReceiveState: (state) async {
+            states.add(state);
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('No molestar'));
+    await tester.pumpAndSettle();
+    expect(states, [ReceiveState.doNotDisturb]);
   });
 
   final screens = <String, Widget Function(AppDependencies)>{
     'onboarding': (_) => OnboardingScreen(onContinue: () {}),
-    'home': (d) => HomeScreen(
-      contacts: d.contacts.contacts,
-      onPair: () {},
-      onRename: (_, _) async => true,
-    ),
+    'home': buildHome,
     'recovery (busy)': (_) => RecoveryScreen(
       failure: const StorageFailure(),
       onRetry: () {},
