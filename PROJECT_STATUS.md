@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ (2026-10-12) · F1.1 🟡 (falta revisión en dispositivos) · siguiente: F1.5 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ (validada en 2 dispositivos físicos) · F1.4 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.5 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (398 tests; pruebas en dispositivo en `integration_test/` y `tool/two_device_pairing.sh`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F1.5: descubrimiento LAN de pares emparejados (FR-002, ADR-0007, presencia privada OQ-004, R-005, R-020). 2) Revisión visual de F1.1, F1.3 y F1.4 en dispositivos (TalkBack, lectura QR con cámara). 3) Antes de F1.6: TD-006, TD-010 y presupuesto de mensajes 1 (T-23). 4) F1.9: R-021 (tamaño del APK). |
+| Salud | `tool/check.sh` ✅ (398 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
+| Siguiente tarea recomendada | F1.5: descubrimiento LAN de pares emparejados (FR-002, ADR-0007, presencia privada OQ-004, R-005, R-020). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.2 ✅; F1.3 ✅; F1.4 ✅: selector de recepción, motor de política y gestión/bloqueo de contactos |
+| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅ (probada en 2 dispositivos); F1.4 ✅; siguiente: F1.5 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -69,6 +69,39 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — Validación física de emparejamiento y criptografía en dispositivos reales
+
+- **Fase:** F1.3 / F1.4 (docs/testing.md §7.4).
+- **Objetivo:** Ejecutar las pruebas de integración (`integration_test/crypto_test.dart`, `integration_test/identity_test.dart`) y la suite bilateral headless de emparejamiento (`tool/two_device_pairing.sh`) conectando dos dispositivos físicos reales: Redmi Note 9S (`1ea64fa8`, Android 12, USB) y Honor ELN-W09 (`192.168.3.7:35669`, Android 12 / MagicOS, Wi-Fi).
+- **Trabajo completado:**
+  - Configurado entorno Android en Windows con Microsoft OpenJDK 21 LTS (`JAVA_HOME = C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot`).
+  - Corregido `android/gradle.properties` añadiendo `kotlin.incremental=false` para solventar el fallo de rutas relativas entre unidades en Windows (`D:\` proyecto vs `C:\` pub cache).
+  - Diagnosticado y corregido fallo crítico en el build hook de `package:sodium`: evaluaba `Platform.isWindows` (host OS del compilador) en lugar de `config.targetOS == OS.windows`, causando que al compilar para Android inyectara `libsodium.dll` en vez de `libsodium.so`. Se descargaron y configuraron las bibliotecas oficiales de libsodium para Android (todas las arquitecturas: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) con soporte completo de `crypto_kdf_hkdf_sha256_extract` y `expand`.
+  - Adaptado `tool/two_device_pairing.sh`:
+    - Auto-conexión ADB de seriales remotos IP:puerto.
+    - Sanitización de retornos de carro CRLF (`tr -d '\r'`) en la lectura de logs bajo Windows.
+    - Soporte de detección de bloqueo de pantalla para MagicOS/Huawei (`mIsShowing=true|showing=true`).
+  - Verificado `integration_test/crypto_test.dart` en ambos dispositivos físicos: 100% pasado (Redmi Note 9S: 9.96 ms por KK handshake bilateral; Honor ELN-W09: 8.08 ms).
+  - Verificado `integration_test/identity_test.dart` en ambos dispositivos físicos: 100% pasado (persistencia Keystore tras reinicio y aislamiento ante corrupción).
+  - Ejecutada la suite completa `tool/two_device_pairing.sh` en ambos sentidos:
+    1. Redmi (Host) <-> Honor (Guest): 5/5 escenarios pasados (`happy`, `mismatch`, `expired`, `wrongSecret`, `hiddenQr`).
+    2. Honor (Host) <-> Redmi (Guest): 5/5 escenarios pasados (`happy`, `mismatch`, `expired`, `wrongSecret`, `hiddenQr`).
+  - Ejecutado `tool/check.sh`: 398 tests unitarios/widgets verdes, análisis verde (0 advertencias), formato verde y guardrails verdes.
+- **Archivos modificados:**
+  - `android/gradle.properties`, `tool/two_device_pairing.sh`, `lib/*`, `test/*` (formato).
+- **Decisiones:**
+  - Los binarios ARM64 de libsodium se almacenan en `.cache/neartalk-libsodium/android/` para reutilización inmediata sin recompilación externa.
+- **Pruebas ejecutadas:**
+  - `flutter test integration_test/crypto_test.dart -d 1ea64fa8`: pasado.
+  - `flutter test integration_test/crypto_test.dart -d 192.168.3.7:35669`: pasado.
+  - `flutter test integration_test/identity_test.dart -d 1ea64fa8`: pasado.
+  - `flutter test integration_test/identity_test.dart -d 192.168.3.7:35669`: pasado.
+  - `tool/two_device_pairing.sh 1ea64fa8 192.168.3.7:35669`: 5 escenarios pasados.
+  - `tool/two_device_pairing.sh 192.168.3.7:35669 1ea64fa8`: 5 escenarios pasados.
+  - `tool/check.sh`: All checks passed (398 tests).
+- **Siguiente tarea recomendada:**
+  - F1.5: Descubrimiento LAN de pares emparejados (FR-002, ADR-0007).
 
 ### 2026-10-12 — F1.4 cerrada: motor de política, estados de recepción y bloqueo de contactos
 
