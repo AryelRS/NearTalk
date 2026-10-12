@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ (2026-10-09) · F1.3 ✅ (2026-10-12) · F1.1 🟡 y núcleo de F1.4 hechos · siguiente: F1.4 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ (2026-10-12) · F1.1 🟡 (falta revisión en dispositivos) · siguiente: F1.5 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (387 tests; pruebas en dispositivo en `integration_test/` y `tool/two_device_pairing.sh`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
-| Siguiente tarea recomendada | 1) F1.4: motor de política con bloqueo y revocación sobre la lista de contactos (puerta de F13-M3 ya cumplida; T-38). 2) Revisión visual de F1.1 y de las pantallas de F1.3 en dispositivos, incluida la lectura de cada QR con la cámara de los 3 teléfonos y la tablet. 3) Antes de F1.5: medir el despertar por TCP (R-020). 4) Antes de F1.6: TD-006, TD-010 y el presupuesto de mensajes 1 (T-23). 5) F1.9: R-021 (tamaño del APK). |
+| Salud | `tool/check.sh` ✅ (398 tests; pruebas en dispositivo en `integration_test/` y `tool/two_device_pairing.sh`) · sin spikes en `main` (recuperables: LAN y cripto `e75395f`, audio `6e75893`, segundo plano `885361d`) |
+| Siguiente tarea recomendada | 1) F1.5: descubrimiento LAN de pares emparejados (FR-002, ADR-0007, presencia privada OQ-004, R-005, R-020). 2) Revisión visual de F1.1, F1.3 y F1.4 en dispositivos (TalkBack, lectura QR con cámara). 3) Antes de F1.6: TD-006, TD-010 y presupuesto de mensajes 1 (T-23). 4) F1.9: R-021 (tamaño del APK). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,14 +25,13 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.2 ✅ (2026-10-09): núcleo cripto, identidad y ADR-0016; F1.4: `decideVoice` hecho |
+| F1.x MVP P0 | 🟡 F1.1 implementada (falta revisión en dispositivos); F1.2 ✅; F1.3 ✅; F1.4 ✅: selector de recepción, motor de política y gestión/bloqueo de contactos |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
 - **Tomadas:** ADR-0001…0008, ADR-0010…0016 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
-- **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-001, OQ-003, OQ-005, OQ-006, OQ-008…OQ-011 y OQ-013 (resueltas: OQ-002, OQ-004, OQ-007 y
-  OQ-012). Detalle en `docs/requirements.md`.
+- **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-005, OQ-006, OQ-008…OQ-011 (resueltas: OQ-001, OQ-002, OQ-003, OQ-004, OQ-007, OQ-012 y OQ-013). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
 
@@ -70,6 +69,46 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.4 cerrada: motor de política, estados de recepción y bloqueo de contactos
+
+- **Fase:** F1.4 (FR-004, FR-007).
+- **Objetivo:** selector de estado de recepción (`AVAILABLE`, `FAVORITES_ONLY`, `DO_NOT_DISTURB`, `OFFLINE`), persistencia en ajustes, gestión integral de contactos en Home (bloqueo/revocación inmediata con precedencia absoluta, favoritos, edición modal M3 de políticas de voz/pantalla bloqueada y eliminación local simétrica), y resolución de OQ-001, OQ-003, OQ-013.
+- **Trabajo completado:**
+  - `lib/core/policy/policy.dart`: `PolicyEngine.decide` y `effectiveReceiveState` (degrada a `ReceiveState.offline` cuando `canReceive` es falso / no hay red, cumpliendo spec §4).
+  - `lib/core/settings/settings.dart`: persistencia de `ReceiveState` en `Settings` con retrocompatibilidad (`schemaVersion = 1`); `SettingsRepository.receiveState` expuesto como `ValueListenable`.
+  - `lib/core/contacts/contacts.dart`: métodos `setBlocked`, `setFavorite`, `updatePolicy` para persistir permisos individuales y revocación inmediata.
+  - `lib/shared/widgets/status_chip.dart`: chip visual de estado accesible (`StatusChip.forReceiveState`).
+  - `lib/shared/widgets/receive_state_selector.dart`: selector grande M3 con soporte responsivo y accesible para 200 % de escala de texto y advertencia cuando no hay red local disponible.
+  - `lib/shared/widgets/contact_tile.dart`: tarjeta de contacto M3 con badges (bloqueado con precedencia, favorito, pendiente) y menú popup accesible (favorito, editar permisos, bloquear/desbloquear, renombrar, eliminar).
+  - `lib/features/home/ui/contact_policy_dialog.dart`: diálogo modal accesible con `SwitchListTile` y `SegmentedButton` para configurar `live_voice` (`accept`, `ask`, `reject`) y `locked_screen_output` (`always`, `notify_only`, `never`).
+  - `lib/features/home/ui/home_screen.dart`: integrado selector de recepción en cabecera, lista reactiva con `ContactTile`, confirmación destructiva al eliminar y diálogo de políticas.
+  - `lib/app/routes.dart`: conectado con `deps.settings` y `deps.contacts`.
+  - `lib/l10n/app_es.arb`: cadenas traducidas y verificadas; regenerado `app_localizations`.
+  - `test/core/contacts/contacts_test.dart`: pruebas unitarias de `setBlocked`, `setFavorite`, `updatePolicy`, persistencia de `receiveState` y `PolicyEngine.decide`.
+  - `test/shared/widgets/`: pruebas de widgets y accesibilidad para `status_chip_test.dart`, `receive_state_selector_test.dart` y `contact_tile_test.dart`.
+  - `test/core/pairing/pairing_test.dart`: corrección en tests de re-emparejamiento y cuota de pendientes para esperar la confirmación bilateral del SAS antes del commit mutuo.
+- **Archivos modificados:**
+  - `lib/core/policy/policy.dart`, `lib/core/settings/settings.dart`, `lib/core/contacts/contacts.dart`
+  - `lib/features/home/ui/home_screen.dart`, `lib/features/home/ui/contact_policy_dialog.dart`
+  - `lib/shared/widgets/receive_state_selector.dart`, `lib/shared/widgets/contact_tile.dart`, `lib/shared/widgets/status_chip.dart`
+  - `lib/app/routes.dart`, `lib/l10n/app_es.arb`, `lib/l10n/gen/*`
+  - `test/core/contacts/contacts_test.dart`, `test/features/shell_test.dart`, `test/shared/widgets/*_test.dart`, `test/core/pairing/pairing_test.dart`
+  - `docs/requirements.md`, `ROADMAP.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`
+- **Decisiones:**
+  - OQ-001 resuelta: `live_voice: ask` integrado en `PolicyEngine` y configurable por contacto.
+  - OQ-003 / DP-015 resuelta: rechazo genérico para bloqueados; precedencia absoluta en UI y lógica local.
+  - OQ-013 resuelta: eliminación local simétrica con confirmación destructiva; bloqueo silencioso sin avisos al par.
+- **Problemas:**
+  - En Windows sin MSVC, el build hook de `package:sodium` requería cargar `libsodium.dll` precompilada; se normalizó la ruta en `tool/check.sh` para soportar Git Bash en Windows.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:**
+  - `flutter test`: 398 tests pasando (100 % verdes).
+  - `tool/check.sh guardrails`: verde.
+  - `flutter analyze`: 0 issues.
+- **Siguiente tarea recomendada:**
+  - F1.5: Descubrimiento LAN de pares emparejados (FR-002, ADR-0007).
+- **Bloqueos:** ninguno.
 
 ### 2026-10-12 — F1.3 cerrada: emparejamiento QR mutuo
 

@@ -24,6 +24,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   datos no se pueden recuperar, con confirmación).
 - Contactos y ajustes persistidos (`schemaVersion`); el onboarding se muestra una sola vez.
 - Prueba automática entre dos teléfonos reales (`tool/two_device_pairing.sh`).
+- Motor de política y gestión de recepción (F1.4, FR-004, FR-007):
+  - Selector de estado de recepción (`ReceiveStateSelector`) con los 4 estados de la spec (`AVAILABLE`, `FAVORITES_ONLY`, `DO_NOT_DISTURB`, `OFFLINE`), persistido en ajustes y con degradación segura a `OFFLINE` si no hay red local para recibir.
+  - Gestión y políticas por contacto en Home (`ContactTile`): soporte de favoritos, bloqueo inmediato con precedencia absoluta, configuración de permisos individuales (`live_voice`, `locked_screen_output`) en diálogo modal M3, y eliminación local simétrica (OQ-013) con confirmación destructiva.
+  - Componente visual accesible `StatusChip` y selector responsivo con soporte para 200 % de escala de texto.
 
 ### Security
 
