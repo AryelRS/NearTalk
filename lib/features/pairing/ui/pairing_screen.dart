@@ -7,6 +7,7 @@ import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_code_view.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_scanner_view.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/notice_banner.dart';
 import 'package:neartalk/shared/widgets/state_view.dart';
 import 'package:neartalk/shared/window_size.dart';
 
@@ -237,7 +238,13 @@ class _ChooseRoleState extends State<_ChooseRole> {
     final l10n = AppLocalizations.of(context);
     return _Centered(
       children: [
-        Text(l10n.pairingIntro, style: Theme.of(context).textTheme.bodyLarge),
+        const Center(child: Beacon(icon: Icons.qr_code_2)),
+        const SizedBox(height: Spacing.lg),
+        Text(
+          l10n.pairingIntro,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
         const SizedBox(height: Spacing.xl),
         TextField(
           controller: _name,
@@ -271,6 +278,9 @@ class _Invite extends StatelessWidget {
     required this.onCancel,
   });
 
+  /// Big enough to scan from arm's length, small enough to fit (ADR-0011).
+  static const double _qrMaxWidth = 320;
+
   final String qrText;
   final bool otherDeviceTried;
   final VoidCallback onCancel;
@@ -282,25 +292,26 @@ class _Invite extends StatelessWidget {
     return _Centered(
       children: [
         if (otherDeviceTried) ...[
-          Semantics(
-            liveRegion: true,
-            child: Card(
-              color: theme.colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(Spacing.lg),
-                child: Text(
-                  l10n.pairingOtherDevice,
-                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                ),
-              ),
-            ),
+          NoticeBanner(
+            tone: NoticeTone.warning,
+            icon: Icons.warning_amber,
+            message: l10n.pairingOtherDevice,
           ),
           const SizedBox(height: Spacing.lg),
         ],
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: QrCodeView(text: qrText, semanticLabel: l10n.pairingQrLabel),
+            constraints: const BoxConstraints(maxWidth: _qrMaxWidth),
+            child: Card(
+              color: theme.colorScheme.surfaceContainerHigh,
+              child: Padding(
+                padding: const EdgeInsets.all(Spacing.md),
+                child: QrCodeView(
+                  text: qrText,
+                  semanticLabel: l10n.pairingQrLabel,
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: Spacing.lg),
@@ -352,11 +363,28 @@ class _Verify extends StatelessWidget {
         Semantics(
           label: groups.join(', '),
           excludeSemantics: true,
-          child: Text(
-            groups.join(' '),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
+          child: Card(
+            color: theme.colorScheme.secondaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.lg,
+                vertical: Spacing.xl,
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: Spacing.md,
+                runSpacing: Spacing.sm,
+                children: [
+                  for (final group in groups)
+                    Text(
+                      group,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: theme.colorScheme.onSecondaryContainer,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

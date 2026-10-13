@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/brand_mark.dart';
+import 'package:neartalk/shared/widgets/signal_rings.dart';
 import 'package:neartalk/shared/window_size.dart';
 
 /// First-run explanation of NearTalk's privacy model (spec §0–§3).
@@ -11,9 +13,13 @@ class OnboardingScreen extends StatelessWidget {
 
   final VoidCallback onContinue;
 
+  /// The disc around the mark; its rings add [Spacing.md] × 3 each side.
+  static const double _heroDiameter = 96;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final margin = WindowSize.of(context).margin;
     return Scaffold(
       body: SafeArea(
@@ -23,12 +29,31 @@ class OnboardingScreen extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.all(margin),
               children: [
+                const SizedBox(height: Spacing.lg),
+                Center(
+                  child: SignalRings(
+                    diameter: _heroDiameter,
+                    rings: 3,
+                    gap: Spacing.md,
+                    color: theme.colorScheme.primary,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: theme.colorScheme.surfaceContainerHigh,
+                        shape: const CircleBorder(),
+                      ),
+                      child: const Center(
+                        child: BrandMark(size: _heroDiameter * 0.7),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: Spacing.xl),
                 Semantics(
                   header: true,
                   child: Text(
                     l10n.onboardingTitle,
-                    style: Theme.of(context).textTheme.headlineMedium,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium,
                   ),
                 ),
                 const SizedBox(height: Spacing.xl),
@@ -47,7 +72,7 @@ class OnboardingScreen extends StatelessWidget {
                   title: l10n.onboardingLocalTitle,
                   body: l10n.onboardingLocalBody,
                 ),
-                const SizedBox(height: Spacing.xl),
+                const SizedBox(height: Spacing.lg),
                 FilledButton(
                   onPressed: onContinue,
                   child: Text(l10n.onboardingContinue),
@@ -75,6 +100,7 @@ class _Principle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.xl),
       child: MergeSemantics(
@@ -82,7 +108,20 @@ class _Principle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ExcludeSemantics(
-              child: Icon(icon, color: theme.colorScheme.primary),
+              child: SizedBox.square(
+                dimension: minTouchTarget - Spacing.sm,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: scheme.secondaryContainer,
+                    shape: const CircleBorder(),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: IconSizes.md,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
             ),
             const SizedBox(width: Spacing.lg),
             Expanded(
@@ -91,7 +130,12 @@ class _Principle extends StatelessWidget {
                 children: [
                   Text(title, style: theme.textTheme.titleMedium),
                   const SizedBox(height: Spacing.xs),
-                  Text(body, style: theme.textTheme.bodyMedium),
+                  Text(
+                    body,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),

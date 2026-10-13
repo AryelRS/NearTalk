@@ -27,6 +27,7 @@ class RecoveryScreen extends StatelessWidget {
       body: SafeArea(
         child: StateMessage(
           icon: Icons.lock_outline,
+          tone: StateTone.problem,
           title: l10n.recoveryTitle,
           message: failure.permanent
               ? l10n.recoveryPermanentMessage
@@ -44,9 +45,11 @@ class RecoveryScreen extends StatelessWidget {
 
   Future<void> _confirmStartOver(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        icon: const Icon(Icons.delete_forever_outlined),
         title: Text(l10n.recoveryStartOverTitle),
         content: Text(l10n.recoveryStartOverMessage),
         actions: [
@@ -54,7 +57,12 @@ class RecoveryScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(context, false),
             child: Text(l10n.cancel),
           ),
-          TextButton(
+          // Destructive: the same look as deleting a contact.
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.recoveryStartOverConfirm),
           ),
