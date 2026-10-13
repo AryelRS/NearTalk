@@ -56,9 +56,15 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Ciclo de vida robusto con `NearTalkApplication` y `FlutterEngineCache`: el motor Dart y los canales de plataforma se inicializan a nivel de aplicación, desacoplados del ciclo de vida de `MainActivity`.
   - Detección de paradas agresivas por el sistema / fabricantes (`ApplicationExitInfo`, API 30+; R-004, spec §12) con banner M3 de degradación segura y acceso directo a los ajustes de optimización de batería.
   - Diálogo de rationale antes de solicitar permiso de notificaciones `POST_NOTIFICATIONS` en Android 13+.
+- Endurecimiento, verificación y demo P0 (F1.9, spec §17):
+  - Suite de pruebas de invariantes P0 de la especificación:
+    - Verificación automatizada de persistencia cero de audio (INV-001, ADR-0005) en memoria y disco (`test/core/storage/zero_audio_persistence_test.dart`).
+    - Verificación física en hardware real (Redmi Note 9S y Honor ELN-W09) confirmando 0 archivos de audio en almacenamiento privado y 0 fugas en logs.
+    - Verificación de ausencia total de controles de reproducción diferida o guardado de audio en interfaz (INV-002, `test/features/zero_audio_ui_test.dart`).
 
 ### Security
 
+- Auditoría automatizada del `AndroidManifest.xml` (TD-013, T-09, T-35) en `test/android/manifest_audit_test.dart` garantizando que los servicios y receptores se mantengan no exportados (`exported="false"`), sin permisos abusivos y con protecciones de audio (`android:allowAudioPlaybackCapture="false"`) y backup (`android:allowBackup="false"`).
 - Servicio foreground (F1.8): componente no exportado (`android:exported="false"`) y `PendingIntent` con `FLAG_IMMUTABLE` protegiendo contra secuestro de intents y ejecución remota indebida (OWASP MASVS).
 - Sesión PTT (F1.6): rechazo inmediato y silencioso de mensajes 1 repetidos mediante memoria efímera en RAM de las últimas 256 claves `e` (10 min TTL); limitación de tasa por contacto para solicitudes que reclaman atención (AS-020).
 
