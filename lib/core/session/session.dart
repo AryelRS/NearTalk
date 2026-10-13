@@ -8,6 +8,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:neartalk/core/audio/audio_service.dart';
+import 'package:neartalk/core/audio/native_audio.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/crypto/channel.dart';
 import 'package:neartalk/core/crypto/noise.dart';
@@ -19,6 +21,7 @@ import 'package:neartalk/core/protocol/wire.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/transport/discovery.dart';
 import 'package:neartalk/core/transport/frame_connection.dart';
+import 'package:neartalk/core/transport/media_transport.dart';
 import 'package:neartalk/core/transport/presence.dart';
 
 /// UI and internal state of PTT transmission (design.md §5, §6).
@@ -202,13 +205,21 @@ final class LanSessionManager implements SessionManager {
     required this.contacts,
     required this.discovery,
     required this.receiveState,
+    AudioService? audioService,
     this.maxTransmissionDuration = const Duration(seconds: 60),
     Future<ServerSocket> Function(dynamic, int)? bindServer,
     Future<Socket> Function(dynamic, int, {Duration? timeout})? connectSocket,
+    Future<RawDatagramSocket> Function(dynamic, int)? bindDatagramSocket,
     DateTime Function()? now,
     Random? random,
-  }) : _bindServer = bindServer ?? ServerSocket.bind,
+  }) : audioService =
+           audioService ??
+           (NativeAudio.open() != null
+               ? PlatformAudioService()
+               : MemoryAudioService()),
+       _bindServer = bindServer ?? ServerSocket.bind,
        _connectSocket = connectSocket ?? Socket.connect,
+       _bindDatagramSocket = bindDatagramSocket ?? RawDatagramSocket.bind,
        _now = now ?? DateTime.now,
        _random = random ?? Random.secure(),
        ephemeralMemory = EphemeralMemory(now: now),
@@ -218,10 +229,12 @@ final class LanSessionManager implements SessionManager {
   final ContactsRepository contacts;
   final PeerDiscovery discovery;
   final ValueListenable<ReceiveState> receiveState;
+  final AudioService audioService;
   final Duration maxTransmissionDuration;
   final Future<ServerSocket> Function(dynamic, int) _bindServer;
   final Future<Socket> Function(dynamic, int, {Duration? timeout})
   _connectSocket;
+  final Future<RawDatagramSocket> Function(dynamic, int) _bindDatagramSocket;
   final DateTime Function() _now;
   final Random _random;
 
@@ -259,6 +272,16 @@ final class LanSessionManager implements SessionManager {
   Timer? _vivacityTimer;
   Timer? _askingTimer;
   Timer? _rxReportTimer;
+
+  // UDP Media resources (protocol v1 §6.3, ADR-0008, ADR-0015)
+  RawDatagramSocket? _mediaSocket;
+  StreamSubscription<RawSocketEvent>? _mediaSocketSub;
+  MediaSender? _mediaSender;
+  MediaReceiver? _mediaReceiver;
+  var _framesSent = 0;
+  var _rxPacketsReceived = 0;
+  int? _rxFirstSeq;
+  int? _rxHighestSeq;
 
   int? _activeSessionId;
   Contact? _activeContact;
@@ -357,7 +380,7 @@ final class LanSessionManager implements SessionManager {
       connection.send([protocolVersion, Kind.hsSession2, ...m2]);
 
       final result = matchedHandshake.finish();
-      final keys = deriveChannelKeys(result, media: false);
+      final keys = deriveChannelKeys(result, media: true);
       final channel = SecureChannel(
         connection,
         sendKey: keys.controlR2I,
@@ -376,6 +399,7 @@ final class LanSessionManager implements SessionManager {
         createdAt: _now(),
         remoteAddress: socket.remoteAddress,
         remotePort: socket.remotePort,
+        mediaKey: keys.mediaI2R,
       );
 
       _inChannels[contactKeyHex]?.close();
@@ -427,9 +451,14 @@ final class LanSessionManager implements SessionManager {
     switch (msg) {
       case TxRequest(:final sessionId):
         await _handleIncomingTxRequest(managed, sessionId);
-      case TxEnd(:final sessionId):
+      case TxEnd(:final sessionId, :final frameCount):
         if (_activeSessionId == sessionId) {
-          _endIncomingTransmission();
+          audioService.endPlayback(frameCount);
+          await _endIncomingTransmission();
+        }
+      case TxStop(:final sessionId):
+        if (_activeSessionId == sessionId) {
+          await _endIncomingTransmission();
         }
       case Buzz():
         // Handled silently or buzz event in F2
@@ -469,13 +498,13 @@ final class LanSessionManager implements SessionManager {
 
     switch (decision) {
       case AcceptVoice():
-        _startReceiving(managed, sessionId, notifyOnly: false);
+        await _startReceiving(managed, sessionId, notifyOnly: false);
       case NotifyOnly():
         if (!identityQuotas.allow(managed.contact.publicKey)) {
           managed.channel.send(TxReject(sessionId));
           return;
         }
-        _startReceiving(managed, sessionId, notifyOnly: true);
+        await _startReceiving(managed, sessionId, notifyOnly: true);
       case AskReceiver():
         if (!identityQuotas.allow(managed.contact.publicKey)) {
           managed.channel.send(TxReject(sessionId));
@@ -501,15 +530,65 @@ final class LanSessionManager implements SessionManager {
     }
   }
 
-  void _startReceiving(
+  Future<void> _startReceiving(
     _ManagedChannel managed,
     int sessionId, {
     required bool notifyOnly,
-  }) {
+  }) async {
     final rxIndex = _nextRxIndex++;
     final mediaPort = discovery.ownPort > 0
         ? discovery.ownPort
         : (listeningPort ?? defaultControlPort);
+
+    _rxPacketsReceived = 0;
+    _rxFirstSeq = null;
+    _rxHighestSeq = null;
+
+    final mediaKey = managed.mediaKey;
+    if (mediaKey != null) {
+      final opener = MediaOpener(mediaKey.sub(0, mediaKey.length));
+      _mediaReceiver = MediaReceiver(
+        opener: opener,
+        expectedRxIndex: rxIndex,
+        expectedSessionId: sessionId,
+        expectedS: 60,
+        expectedFrameMs: 20,
+        onViolationThresholdExceeded: () {
+          managed.channel.send(TxStop(sessionId));
+          unawaited(_endIncomingTransmission());
+        },
+      );
+    }
+
+    try {
+      _mediaSocket = await _bindDatagramSocket(
+        InternetAddress.anyIPv4,
+        mediaPort,
+      );
+      _mediaSocketSub = _mediaSocket?.listen((event) {
+        final sock = _mediaSocket;
+        if (sock == null) return;
+        for (Datagram? d; (d = sock.receive()) != null;) {
+          final decoded = _mediaReceiver?.processDatagram(d!.data);
+          if (decoded != null) {
+            _rxPacketsReceived++;
+            _rxFirstSeq ??= decoded.frameSeq;
+            _rxHighestSeq =
+                (_rxHighestSeq == null || decoded.frameSeq > _rxHighestSeq!)
+                ? decoded.frameSeq
+                : _rxHighestSeq;
+            if (!notifyOnly && _sessionState.value is! SessionTalking) {
+              audioService.pushPlaybackFrame(decoded.opus, decoded.frameSeq);
+            }
+          }
+        }
+      });
+    } catch (_) {}
+
+    if (!notifyOnly) {
+      await audioService.startPlayback(frameMs: 20, fec: true);
+    }
+
     managed.channel.send(
       TxAccept(sessionId: sessionId, rxIndex: rxIndex, mediaPort: mediaPort),
     );
@@ -526,18 +605,39 @@ final class LanSessionManager implements SessionManager {
     _rxReportTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_sessionState.value is SessionReceiving &&
           !managed.channel.isClosed) {
-        managed.channel.send(RxReport(sessionId: sessionId, lossPermille: 0));
+        final totalExpected = (_rxHighestSeq != null && _rxFirstSeq != null)
+            ? _rxHighestSeq! - _rxFirstSeq! + 1
+            : _rxPacketsReceived;
+        final lost = (totalExpected - _rxPacketsReceived).clamp(
+          0,
+          totalExpected,
+        );
+        final permille = totalExpected > 0
+            ? (lost * 1000 ~/ totalExpected).clamp(0, 1000)
+            : 0;
+        managed.channel.send(
+          RxReport(sessionId: sessionId, lossPermille: permille),
+        );
       }
     });
   }
 
-  void _endIncomingTransmission() {
+  Future<void> _endIncomingTransmission() async {
     _rxReportTimer?.cancel();
     _rxReportTimer = null;
     _askingTimer?.cancel();
     _askingTimer = null;
     _activeSessionId = null;
     _activeContact = null;
+
+    await audioService.stopPlayback();
+    _mediaReceiver?.destroy();
+    _mediaReceiver = null;
+    await _mediaSocketSub?.cancel();
+    _mediaSocketSub = null;
+    _mediaSocket?.close();
+    _mediaSocket = null;
+
     _sessionState.value = const SessionIdle();
   }
 
@@ -643,6 +743,46 @@ final class LanSessionManager implements SessionManager {
                 remoteAddress: managed.remoteAddress,
               );
 
+              _framesSent = 0;
+              final mediaKey = managed.mediaKey;
+              if (mediaKey != null) {
+                final sealer = FrameSealer(mediaKey.sub(0, mediaKey.length));
+                _mediaSender = MediaSender(
+                  sealer: sealer,
+                  rxIndex: rxIndex,
+                  sessionId: sessionId,
+                );
+              }
+
+              try {
+                _mediaSocket = await _bindDatagramSocket(
+                  InternetAddress.anyIPv4,
+                  0,
+                );
+              } catch (_) {}
+
+              await audioService.startCapture(
+                bitrateKbps: 24,
+                frameMs: 20,
+                fec: true,
+                onFrame: (frame, seq) {
+                  if (_sessionState.value is SessionTalking &&
+                      _mediaSocket != null &&
+                      _mediaSender != null) {
+                    _framesSent++;
+                    final datagram = _mediaSender!.sealFrame(
+                      frameSeq: seq,
+                      opus: frame,
+                    );
+                    _mediaSocket!.send(
+                      datagram,
+                      managed.remoteAddress,
+                      mediaPort,
+                    );
+                  }
+                },
+              );
+
               // Max duration limit timer (§8.1, ADR-0015)
               _maxDurationTimer = Timer(
                 maxTransmissionDuration,
@@ -651,6 +791,8 @@ final class LanSessionManager implements SessionManager {
 
               if (!completer.isCompleted) completer.complete();
             }
+          case RxReport(:final lossPermille):
+            audioService.updatePacketLoss(lossPermille);
           case TxReject(sessionId: final incomingSessionId):
             if (incomingSessionId == sessionId) {
               responseTimer.cancel();
@@ -724,12 +866,20 @@ final class LanSessionManager implements SessionManager {
     _vivacityTimer?.cancel();
     _vivacityTimer = null;
 
+    await audioService.stopCapture();
+    _mediaSender?.destroy();
+    _mediaSender = null;
+    await _mediaSocketSub?.cancel();
+    _mediaSocketSub = null;
+    _mediaSocket?.close();
+    _mediaSocket = null;
+
     if (sessionId != null && managed != null && !managed.channel.isClosed) {
       if (state is SessionTalking) {
         managed.channel.send(
           TxEnd(
             sessionId: sessionId,
-            frameCount: 0,
+            frameCount: _framesSent,
             reason: TxEndReason.released,
           ),
         );
@@ -765,7 +915,7 @@ final class LanSessionManager implements SessionManager {
       return;
     }
 
-    _startReceiving(managed, sessionId, notifyOnly: false);
+    await _startReceiving(managed, sessionId, notifyOnly: false);
   }
 
   @override
@@ -893,6 +1043,7 @@ final class LanSessionManager implements SessionManager {
         createdAt: _now(),
         remoteAddress: address,
         remotePort: port,
+        mediaKey: keys.mediaI2R,
       );
     } catch (_) {
       handshake.abandon();
@@ -930,6 +1081,17 @@ final class LanSessionManager implements SessionManager {
     _askingTimer?.cancel();
     _rxReportTimer?.cancel();
 
+    _mediaSender?.destroy();
+    _mediaSender = null;
+    _mediaReceiver?.destroy();
+    _mediaReceiver = null;
+    await _mediaSocketSub?.cancel();
+    _mediaSocketSub = null;
+    _mediaSocket?.close();
+    _mediaSocket = null;
+    await audioService.stopCapture();
+    await audioService.stopPlayback();
+
     _activeSessionId = null;
     _activeContact = null;
     if (!_disposed) {
@@ -942,6 +1104,7 @@ final class LanSessionManager implements SessionManager {
     if (_disposed) return;
     _disposed = true;
     unawaited(stop());
+    unawaited(audioService.dispose());
     _sessionState.dispose();
     _presence.dispose();
   }
@@ -954,6 +1117,7 @@ final class _ManagedChannel {
     required this.createdAt,
     required this.remoteAddress,
     required this.remotePort,
+    this.mediaKey,
   });
 
   final SecureChannel channel;
@@ -961,8 +1125,12 @@ final class _ManagedChannel {
   final DateTime createdAt;
   final InternetAddress remoteAddress;
   final int remotePort;
+  final SecretKey? mediaKey;
 
-  void close() => channel.close();
+  void close() {
+    channel.close();
+    mediaKey?.destroy();
+  }
 }
 
 /// In-memory test double for [SessionManager].
