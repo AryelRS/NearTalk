@@ -95,6 +95,24 @@ abstract final class Device {
   }
 }
 
+/// The runtime permissions the UI asks for in context (spec §12), as plain
+/// functions: [Device] on Android, scripted answers in widget tests.
+final class RuntimePermissions {
+  const RuntimePermissions({
+    this.hasMicrophone = Device.hasRecordAudioPermission,
+    this.requestMicrophone = Device.requestRecordAudioPermission,
+    this.hasNotifications = Device.hasNotificationPermission,
+    this.requestNotifications = Device.requestNotificationPermission,
+    this.openSettings = Device.openAppSettings,
+  });
+
+  final Future<bool> Function() hasMicrophone;
+  final Future<bool> Function() requestMicrophone;
+  final Future<bool> Function() hasNotifications;
+  final Future<bool> Function() requestNotifications;
+  final Future<void> Function() openSettings;
+}
+
 /// Whether [target] is a host of one of [networks]: same subnet, and not its
 /// network or broadcast address (protocol v1 §4.3, §7.1, T-29).
 bool inLocalSubnet(InternetAddress target, List<LocalNetwork> networks) {

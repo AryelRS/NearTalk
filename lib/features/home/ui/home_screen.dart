@@ -13,15 +13,21 @@ import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/features/home/ui/contact_policy_dialog.dart';
+import 'package:neartalk/features/home/ui/widgets/ptt_dock.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/brand_mark.dart';
 import 'package:neartalk/shared/widgets/contact_tile.dart';
+import 'package:neartalk/shared/widgets/notice_banner.dart';
 import 'package:neartalk/shared/widgets/permission_rationale.dart';
 import 'package:neartalk/shared/widgets/ptt_button.dart';
 import 'package:neartalk/shared/widgets/receive_state_selector.dart';
+import 'package:neartalk/shared/widgets/section_label.dart';
+import 'package:neartalk/shared/widgets/signal_rings.dart';
 import 'package:neartalk/shared/widgets/state_view.dart';
 
-/// Main screen (spec §13). Displays the prominent reception state selector,
-/// the contact list with local policy controls, the PTT button, and the pairing trigger.
+/// Main screen (spec §13): reception state, the short list of contacts and
+/// the PTT for the selected one. Tapping a contact selects it; its options
+/// menu holds favorite, permissions, rename, block and delete.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -38,6 +44,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenBatterySettings,
     this.onStartTransmission,
     this.onStopTransmission,
+    this.permissions = const RuntimePermissions(),
     required this.onPair,
     required this.onRename,
     required this.onSetReceiveState,
@@ -54,12 +61,17 @@ class HomeScreen extends StatefulWidget {
   final ValueListenable<bool>? clientIsolationSuspected;
   final ValueListenable<Map<String, StatusState>>? presence;
   final SessionManager? session;
+
+  /// Overrides [session]'s state (tests and previews).
   final ValueListenable<SessionState>? sessionState;
   final ValueListenable<ExitInfo?>? lastExitInfo;
   final VoidCallback? onDismissExitInfo;
   final VoidCallback? onOpenBatterySettings;
+
+  /// Override [session]'s transmission (tests).
   final void Function(Contact contact)? onStartTransmission;
   final VoidCallback? onStopTransmission;
+  final RuntimePermissions permissions;
   final VoidCallback onPair;
 
   /// Saves a new local name for [contact]; the peer never sees it.
@@ -86,419 +98,474 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Contact? _selectedContact;
+  /// The PTT recipient, by public key: the contact itself is always read
+  /// from the current list, so a rename or a block shows at once.
+  Uint8List? _selectedKey;
 
-  ValueListenable<SessionState> get _effectiveSessionState =>
-      widget.sessionState ??
-      widget.session?.sessionState ??
-      ValueNotifier<SessionState>(const SessionIdle());
+  // Stand-ins when no live source is given (tests, previews).
+  final _idleSession = ValueNotifier<SessionState>(const SessionIdle());
+  final _noPresence = ValueNotifier<Map<String, StatusState>>(const {});
+  late final _fixedCanReceive = ValueNotifier<bool>(widget.canReceive);
 
-  Future<void> _handleSetReceiveState(ReceiveState state) async {
-    if (state == ReceiveState.available ||
-        state == ReceiveState.favoritesOnly) {
-      final hasNotificationPerm = await Device.hasNotificationPermission();
-      if (!hasNotificationPerm && mounted) {
-        final l10n = AppLocalizations.of(context);
-        final accepted = await PermissionRationaleDialog.show(
-          context,
-          title: l10n.permissionNotificationRationaleTitle,
-          message: l10n.permissionNotificationRationaleMessage,
-        );
-        if (accepted) {
-          await Device.requestNotificationPermission();
-        }
-      }
-    }
-    await widget.onSetReceiveState(state);
+  @override
+  void dispose() {
+    _idleSession.dispose();
+    _noPresence.dispose();
+    _fixedCanReceive.dispose();
+    super.dispose();
   }
 
-  Future<void> _handleStartTransmission(Contact contact) async {
-    if (contact.policy.blocked) return;
+  ValueListenable<SessionState> get _sessionState =>
+      widget.sessionState ?? widget.session?.sessionState ?? _idleSession;
 
-    final hasMic = await Device.hasRecordAudioPermission();
-    if (!hasMic) {
+  Contact? _target(List<Contact> contacts) {
+    if (contacts.isEmpty) return null;
+    final key = _selectedKey;
+    if (key != null) {
+      for (final c in contacts) {
+        if (listEquals(c.publicKey, key)) return c;
+      }
+    }
+    return contacts.first;
+  }
+
+  Future<void> _setReceiveState(ReceiveState state) async {
+    final receives =
+        state == ReceiveState.available || state == ReceiveState.favoritesOnly;
+    if (receives && !await widget.permissions.hasNotifications()) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
       final accepted = await PermissionRationaleDialog.show(
         context,
-        title: l10n.permissionMicrophoneRationaleTitle,
-        message: l10n.permissionMicrophoneRationaleMessage,
+        icon: Icons.notifications_active_outlined,
+        title: l10n.permissionNotificationRationaleTitle,
+        message: l10n.permissionNotificationRationaleMessage,
       );
-      if (!accepted || !mounted) return;
-      final granted = await Device.requestRecordAudioPermission();
-      if (!granted) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.permissionMicrophoneDenied),
-              action: SnackBarAction(
-                label: l10n.permissionActionSettings,
-                onPressed: Device.openAppSettings,
-              ),
-            ),
-          );
-        }
-        return;
-      }
+      if (accepted) await widget.permissions.requestNotifications();
     }
+    await widget.onSetReceiveState(state);
+  }
 
-    if (widget.onStartTransmission != null) {
-      widget.onStartTransmission!(contact);
-    } else if (widget.session != null) {
-      await widget.session!.startTransmission(contact);
+  Future<void> _startTransmission(Contact contact) async {
+    if (contact.policy.blocked) return;
+    if (!await _ensureMicrophone()) return;
+    final start = widget.onStartTransmission;
+    if (start != null) {
+      start(contact);
+    } else {
+      await widget.session?.startTransmission(contact);
     }
   }
 
-  void _handleStopTransmission() {
-    if (widget.onStopTransmission != null) {
-      widget.onStopTransmission!();
-    } else if (widget.session != null) {
-      unawaited(widget.session!.stopTransmission());
+  /// The rationale before the system prompt; a snack bar to settings after a
+  /// refusal (spec §12).
+  Future<bool> _ensureMicrophone() async {
+    final permissions = widget.permissions;
+    if (await permissions.hasMicrophone()) return true;
+    if (!mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    final accepted = await PermissionRationaleDialog.show(
+      context,
+      icon: Icons.mic_none,
+      title: l10n.permissionMicrophoneRationaleTitle,
+      message: l10n.permissionMicrophoneRationaleMessage,
+    );
+    if (!accepted || !mounted) return false;
+    if (await permissions.requestMicrophone()) return true;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.permissionMicrophoneDenied),
+          action: SnackBarAction(
+            label: l10n.permissionActionSettings,
+            onPressed: () => unawaited(permissions.openSettings()),
+          ),
+        ),
+      );
+    }
+    return false;
+  }
+
+  void _stopTransmission() {
+    final stop = widget.onStopTransmission;
+    if (stop != null) {
+      stop();
+    } else {
+      unawaited(widget.session?.stopTransmission());
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
-      body: SafeArea(
-        child: Column(
+      appBar: AppBar(
+        titleSpacing: Spacing.lg,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Spacing.lg,
-                vertical: Spacing.sm,
-              ),
-              child: ValueListenableBuilder<bool>(
-                valueListenable:
-                    widget.canReceiveListenable ??
-                    ValueNotifier(widget.canReceive),
-                builder: (context, canRecv, _) =>
-                    ValueListenableBuilder<ReceiveState>(
-                      valueListenable: widget.receiveState,
-                      builder: (context, state, _) => ReceiveStateSelector(
-                        current: state,
-                        canReceive: canRecv,
-                        onChanged: _handleSetReceiveState,
-                      ),
-                    ),
-              ),
-            ),
-            if (widget.lastExitInfo != null)
-              ValueListenableBuilder<ExitInfo?>(
-                valueListenable: widget.lastExitInfo!,
-                builder: (context, exit, _) {
-                  if (exit == null || !exit.wasKilledBySystem) {
-                    return const SizedBox.shrink();
-                  }
-                  final timeStr =
-                      '${exit.timestamp.hour.toString().padLeft(2, '0')}:${exit.timestamp.minute.toString().padLeft(2, '0')}';
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Spacing.lg,
-                      vertical: Spacing.xs,
-                    ),
-                    child: Card(
-                      color: theme.colorScheme.errorContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(Spacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.battery_alert,
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
-                                const SizedBox(width: Spacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    l10n.safeDegradationTitle,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      color: theme.colorScheme.onErrorContainer,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                if (widget.onDismissExitInfo != null)
-                                  IconButton(
-                                    icon: const Icon(Icons.close),
-                                    color: theme.colorScheme.onErrorContainer,
-                                    tooltip: l10n.safeDegradationActionDismiss,
-                                    onPressed: widget.onDismissExitInfo,
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: Spacing.xs),
-                            Text(
-                              l10n.safeDegradationMessage(timeStr),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                            if (widget.onOpenBatterySettings != null) ...[
-                              const SizedBox(height: Spacing.sm),
-                              FilledButton.tonal(
-                                onPressed: widget.onOpenBatterySettings,
-                                child: Text(l10n.safeDegradationActionBattery),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            if (widget.clientIsolationSuspected != null)
-              ValueListenableBuilder<bool>(
-                valueListenable: widget.clientIsolationSuspected!,
-                builder: (context, suspected, _) {
-                  if (!suspected) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Spacing.lg,
-                      vertical: Spacing.xs,
-                    ),
-                    child: Card(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      child: Padding(
-                        padding: const EdgeInsets.all(Spacing.md),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.wifi_find,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: Spacing.md),
-                            Expanded(
-                              child: Text(
-                                l10n.clientIsolationMessage,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            const Divider(height: 1),
-            Expanded(
-              child: ValueListenableBuilder<List<Contact>>(
-                valueListenable: widget.contacts,
-                builder: (context, list, _) {
-                  if (list.isEmpty) {
-                    return StateMessage(
-                      icon: Icons.people_outline,
-                      title: l10n.homeNoContactsTitle,
-                      message: l10n.homeNoContactsMessage,
-                      action: FilledButton(
-                        onPressed: widget.onPair,
-                        child: Text(l10n.homePair),
-                      ),
-                    );
-                  }
-
-                  // Keep selection synchronized with current list
-                  if (_selectedContact == null ||
-                      !list.any(
-                        (c) => listEquals(
-                          c.publicKey,
-                          _selectedContact!.publicKey,
-                        ),
-                      )) {
-                    _selectedContact = list.first;
-                  }
-
-                  return ValueListenableBuilder<Map<String, StatusState>>(
-                    valueListenable: widget.presence ?? ValueNotifier(const {}),
-                    builder: (context, presenceMap, _) => ListView.builder(
-                      padding: const EdgeInsets.only(bottom: Spacing.md),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) {
-                        final c = list[i];
-                        final contactPresence =
-                            presenceMap[base64.encode(c.publicKey)];
-                        final isSelected =
-                            _selectedContact != null &&
-                            listEquals(
-                              _selectedContact!.publicKey,
-                              c.publicKey,
-                            );
-                        return ContactTile(
-                          contact: c,
-                          selected: isSelected,
-                          presence: contactPresence,
-                          onTap: () {
-                            setState(() {
-                              _selectedContact = c;
-                            });
-                            _editPolicy(context, c);
-                          },
-                          onToggleFavorite: () => widget.onToggleFavorite(c),
-                          onToggleBlocked: () => widget.onToggleBlocked(c),
-                          onRename: () => _rename(context, c),
-                          onEditPolicy: () => _editPolicy(context, c),
-                          onDelete: () => _confirmDelete(context, c),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-            // PTT Controls Area (anchored at thumb reach zone, design.md §5)
-            ValueListenableBuilder<List<Contact>>(
-              valueListenable: widget.contacts,
-              builder: (context, list, _) {
-                if (list.isEmpty) return const SizedBox.shrink();
-
-                final targetContact = _selectedContact ?? list.first;
-                final targetName = targetContact.alias.isEmpty
-                    ? l10n.contactUnnamed
-                    : targetContact.alias;
-
-                return ValueListenableBuilder<SessionState>(
-                  valueListenable: _effectiveSessionState,
-                  builder: (context, sessState, _) {
-                    final receivingFrom = sessState is SessionReceiving
-                        ? sessState.contact
-                        : null;
-                    final receivingName = receivingFrom != null
-                        ? (receivingFrom.alias.isEmpty
-                              ? l10n.contactUnnamed
-                              : receivingFrom.alias)
-                        : null;
-
-                    return Container(
-                      padding: const EdgeInsets.only(
-                        top: Spacing.xs,
-                        bottom: Spacing.md,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (sessState is SessionReceiving &&
-                              receivingName != null)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: Spacing.xs,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.volume_up,
-                                    size: 18,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: Spacing.xs),
-                                  Text(
-                                    l10n.pttReceiving(receivingName),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          PttButton(
-                            sessionState: sessState,
-                            contactName: targetName,
-                            onStartTransmission: () =>
-                                _handleStartTransmission(targetContact),
-                            onStopTransmission: _handleStopTransmission,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+            const BrandMark(),
+            const SizedBox(width: Spacing.sm),
+            Flexible(child: Text(l10n.appTitle)),
           ],
         ),
+        actions: [
+          IconButton(
+            onPressed: widget.onPair,
+            icon: const Icon(Icons.qr_code_scanner),
+            tooltip: l10n.homePair,
+          ),
+          const SizedBox(width: Spacing.xs),
+        ],
       ),
-      floatingActionButton: ValueListenableBuilder<List<Contact>>(
+      body: ValueListenableBuilder<List<Contact>>(
         valueListenable: widget.contacts,
-        builder: (context, list, _) => list.isEmpty
-            ? const SizedBox.shrink()
-            : FloatingActionButton.extended(
-                onPressed: widget.onPair,
-                icon: const Icon(Icons.qr_code),
-                label: Text(l10n.homePair),
-              ),
+        builder: (context, contacts, _) {
+          final target = _target(contacts);
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final side = constraints.maxWidth >= Breakpoints.medium;
+              final panel = SafeArea(
+                bottom: target == null || side,
+                right: !side,
+                child: _ContactsPanel(
+                  contacts: contacts,
+                  target: target,
+                  screen: widget,
+                  presence: widget.presence ?? _noPresence,
+                  canReceive: widget.canReceiveListenable ?? _fixedCanReceive,
+                  onSetReceiveState: _setReceiveState,
+                  onSelect: (c) => setState(() => _selectedKey = c.publicKey),
+                ),
+              );
+              if (target == null) return panel;
+
+              final shortest = constraints.biggest.shortestSide;
+              final dock = ValueListenableBuilder<SessionState>(
+                valueListenable: _sessionState,
+                builder: (context, state, _) =>
+                    ValueListenableBuilder<Map<String, StatusState>>(
+                      valueListenable: widget.presence ?? _noPresence,
+                      builder: (context, presence, _) => PttDock(
+                        target: target,
+                        sessionState: state,
+                        presence: presence[base64.encode(target.publicKey)],
+                        side: side,
+                        pttDiameter: (shortest * 0.3).clamp(
+                          PttButton.minDiameter,
+                          PttButton.defaultDiameter,
+                        ),
+                        onStart: () => unawaited(_startTransmission(target)),
+                        onStop: _stopTransmission,
+                        onAccept: (id) =>
+                            unawaited(widget.session?.acceptIncoming(id)),
+                        onReject: (id) =>
+                            unawaited(widget.session?.rejectIncoming(id)),
+                      ),
+                    ),
+              );
+              if (!side) {
+                return Column(
+                  children: [
+                    Expanded(child: panel),
+                    // Huge text must not push the list off the screen: past
+                    // this height the dock scrolls inside.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * 0.7,
+                      ),
+                      child: dock,
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: panel),
+                  SizedBox(
+                    width: (constraints.maxWidth * 0.42).clamp(
+                      SignalRings.outerDiameter(PttButton.defaultDiameter) +
+                          Spacing.xxl * 2,
+                      maxContentWidth,
+                    ),
+                    child: dock,
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
+}
 
-  Future<void> _rename(BuildContext context, Contact contact) async {
+/// Reception state, notices and contacts, scrolling as one (design.md §10):
+/// the PTT dock stays put, everything else may scroll at large text sizes.
+class _ContactsPanel extends StatelessWidget {
+  const _ContactsPanel({
+    required this.contacts,
+    required this.target,
+    required this.screen,
+    required this.presence,
+    required this.canReceive,
+    required this.onSetReceiveState,
+    required this.onSelect,
+  });
+
+  final List<Contact> contacts;
+  final Contact? target;
+  final HomeScreen screen;
+  final ValueListenable<Map<String, StatusState>> presence;
+  final ValueListenable<bool> canReceive;
+  final ValueChanged<ReceiveState> onSetReceiveState;
+  final ValueChanged<Contact> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final target = this.target;
+    const gutter = EdgeInsets.symmetric(horizontal: Spacing.lg);
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.lg,
+            Spacing.sm,
+            Spacing.lg,
+            Spacing.md,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionLabel(l10n.homeReceiveSection),
+                const SizedBox(height: Spacing.sm),
+                ValueListenableBuilder<bool>(
+                  valueListenable: canReceive,
+                  builder: (context, canReceive, _) =>
+                      ValueListenableBuilder<ReceiveState>(
+                        valueListenable: screen.receiveState,
+                        builder: (context, state, _) => ReceiveStateSelector(
+                          current: state,
+                          canReceive: canReceive,
+                          onChanged: onSetReceiveState,
+                        ),
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(child: _Notices(screen: screen)),
+        if (target == null)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: StateMessage(
+              icon: Icons.people_outline,
+              title: l10n.homeNoContactsTitle,
+              message: l10n.homeNoContactsMessage,
+              action: FilledButton.icon(
+                onPressed: screen.onPair,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(l10n.homePair),
+              ),
+            ),
+          )
+        else ...[
+          SliverPadding(
+            padding: gutter.copyWith(top: Spacing.sm, bottom: Spacing.sm),
+            sliver: SliverToBoxAdapter(
+              child: SectionLabel(l10n.homeContactsSection),
+            ),
+          ),
+          ValueListenableBuilder<Map<String, StatusState>>(
+            valueListenable: presence,
+            builder: (context, presence, _) => SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.sm,
+                0,
+                Spacing.sm,
+                Spacing.lg,
+              ),
+              sliver: SliverList.separated(
+                itemCount: contacts.length,
+                separatorBuilder: (_, _) => const SizedBox(height: Spacing.xs),
+                itemBuilder: (context, i) {
+                  final c = contacts[i];
+                  return _ContactRow(
+                    key: ValueKey(base64.encode(c.publicKey)),
+                    contact: c,
+                    selected: identical(c, target),
+                    presence: presence[base64.encode(c.publicKey)],
+                    screen: screen,
+                    onSelect: () => onSelect(c),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One contact and the dialogs behind its menu.
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({
+    super.key,
+    required this.contact,
+    required this.selected,
+    required this.presence,
+    required this.screen,
+    required this.onSelect,
+  });
+
+  final Contact contact;
+  final bool selected;
+  final StatusState? presence;
+  final HomeScreen screen;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) => ContactTile(
+    contact: contact,
+    selected: selected,
+    presence: presence,
+    onTap: onSelect,
+    onToggleFavorite: () => unawaited(screen.onToggleFavorite(contact)),
+    onToggleBlocked: () => unawaited(screen.onToggleBlocked(contact)),
+    onRename: () => unawaited(_rename(context)),
+    onEditPolicy: () => unawaited(_editPolicy(context)),
+    onDelete: () => unawaited(_confirmDelete(context)),
+  );
+
+  Future<void> _rename(BuildContext context) async {
     final alias = await showDialog<String>(
       context: context,
       builder: (_) => _RenameDialog(initial: contact.alias),
     );
     if (alias == null) return;
-    final saved = await widget.onRename(contact, alias);
+    final saved = await screen.onRename(contact, alias);
     if (!saved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).contactRenameFailed),
-        ),
-      );
+      _showError(context, AppLocalizations.of(context).contactRenameFailed);
     }
   }
 
-  Future<void> _editPolicy(BuildContext context, Contact contact) async {
-    final newPolicy = await showDialog<ContactPolicy>(
+  Future<void> _editPolicy(BuildContext context) async {
+    final policy = await showDialog<ContactPolicy>(
       context: context,
       builder: (_) => ContactPolicyDialog(contact: contact),
     );
-    if (newPolicy == null) return;
-    final saved = await widget.onUpdatePolicy(contact, newPolicy);
+    if (policy == null) return;
+    final saved = await screen.onUpdatePolicy(contact, policy);
     if (!saved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).contactPolicyFailed),
-        ),
-      );
+      _showError(context, AppLocalizations.of(context).contactPolicyFailed);
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, Contact contact) async {
+  Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final title = contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias;
+    final scheme = Theme.of(context).colorScheme;
+    final name = contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.contactDeleteTitle(title)),
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.delete_outline),
+        title: Text(l10n.contactDeleteTitle(name)),
         content: Text(l10n.contactDeleteMessage),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
             ),
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(l10n.contactDeleteConfirm),
           ),
         ],
       ),
     );
-    if (confirmed == true) {
-      await widget.onDeleteContact(contact);
-    }
+    if (confirmed ?? false) await screen.onDeleteContact(contact);
+  }
+
+  static void _showError(BuildContext context, String message) =>
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// What may stop reception right now: the system killed the app before
+/// (spec §12), or the network blocks peers (R-005).
+class _Notices extends StatelessWidget {
+  const _Notices({required this.screen});
+
+  final HomeScreen screen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final lastExit = screen.lastExitInfo;
+    final isolation = screen.clientIsolationSuspected;
+    const padding = EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.md);
+    return Column(
+      children: [
+        if (lastExit != null)
+          ValueListenableBuilder<ExitInfo?>(
+            valueListenable: lastExit,
+            builder: (context, exit, _) {
+              if (exit == null || !exit.wasKilledBySystem) {
+                return const SizedBox.shrink();
+              }
+              final time = MaterialLocalizations.of(context).formatTimeOfDay(
+                TimeOfDay.fromDateTime(exit.timestamp),
+                alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                  context,
+                ),
+              );
+              final openSettings = screen.onOpenBatterySettings;
+              return Padding(
+                padding: padding,
+                child: NoticeBanner(
+                  tone: NoticeTone.warning,
+                  icon: Icons.battery_alert,
+                  title: l10n.safeDegradationTitle,
+                  message: l10n.safeDegradationMessage(time),
+                  onDismiss: screen.onDismissExitInfo,
+                  dismissTooltip: l10n.safeDegradationActionDismiss,
+                  actions: [
+                    if (openSettings != null)
+                      TextButton(
+                        onPressed: openSettings,
+                        child: Text(l10n.safeDegradationActionBattery),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        if (isolation != null)
+          ValueListenableBuilder<bool>(
+            valueListenable: isolation,
+            builder: (context, suspected, _) => suspected
+                ? Padding(
+                    padding: padding,
+                    child: NoticeBanner(
+                      icon: Icons.wifi_find,
+                      title: l10n.clientIsolationTitle,
+                      message: l10n.clientIsolationMessage,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+      ],
+    );
   }
 }
 
@@ -528,6 +595,7 @@ class _RenameDialogState extends State<_RenameDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
+        // Longest valid name: 32 code points (protocol v1 §2).
         maxLength: 32,
         decoration: InputDecoration(labelText: l10n.contactRenameLabel),
       ),
@@ -536,7 +604,7 @@ class _RenameDialogState extends State<_RenameDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
           child: Text(l10n.contactRenameSave),
         ),

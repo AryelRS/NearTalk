@@ -5,8 +5,11 @@ import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/section_label.dart';
 
-/// Modal dialog to edit a contact's local permissions (spec §5).
+/// A contact's local permissions (spec §5): favorite, block, live voice and
+/// the locked screen. Each option says what it does in one line, so the
+/// choice never needs a manual (spec §13).
 class ContactPolicyDialog extends StatefulWidget {
   const ContactPolicyDialog({super.key, required this.contact});
 
@@ -25,81 +28,102 @@ class _ContactPolicyDialogState extends State<ContactPolicyDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final title = widget.contact.alias.isEmpty
+    final scheme = Theme.of(context).colorScheme;
+    final name = widget.contact.alias.isEmpty
         ? l10n.contactUnnamed
         : widget.contact.alias;
+    const section = EdgeInsets.fromLTRB(
+      Spacing.md,
+      Spacing.lg,
+      Spacing.md,
+      Spacing.xs,
+    );
 
     return AlertDialog(
-      title: Text(l10n.contactPermissionsTitle(title)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SwitchListTile(
-              title: Text(l10n.contactFavorite),
-              value: _favorite,
-              onChanged: (val) => setState(() => _favorite = val),
-              contentPadding: EdgeInsets.zero,
+      icon: const Icon(Icons.tune),
+      title: Text(l10n.contactPermissionsTitle(name)),
+      scrollable: true,
+      contentPadding: const EdgeInsets.fromLTRB(
+        Spacing.md,
+        Spacing.lg,
+        Spacing.md,
+        0,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile(
+            title: Text(l10n.contactFavorite),
+            subtitle: Text(l10n.contactFavoriteHint),
+            value: _favorite,
+            onChanged: (value) => setState(() => _favorite = value),
+          ),
+          SwitchListTile(
+            title: Text(
+              l10n.contactBlock,
+              style: _blocked ? TextStyle(color: scheme.error) : null,
             ),
-            SwitchListTile(
-              title: Text(
-                l10n.contactBlock,
-                style: _blocked
-                    ? TextStyle(color: theme.colorScheme.error)
-                    : null,
-              ),
-              value: _blocked,
-              onChanged: (val) => setState(() => _blocked = val),
-              contentPadding: EdgeInsets.zero,
-            ),
-            const Divider(height: Spacing.xl),
-            Text(l10n.contactLiveVoice, style: theme.textTheme.titleSmall),
-            const SizedBox(height: Spacing.sm),
-            SegmentedButton<LiveVoice>(
-              segments: [
-                ButtonSegment(
+            subtitle: Text(l10n.contactBlockHint),
+            value: _blocked,
+            onChanged: (value) => setState(() => _blocked = value),
+          ),
+          Padding(padding: section, child: SectionLabel(l10n.contactLiveVoice)),
+          RadioGroup<LiveVoice>(
+            groupValue: _liveVoice,
+            onChanged: (value) {
+              if (value != null) setState(() => _liveVoice = value);
+            },
+            child: Column(
+              children: [
+                _Choice(
                   value: LiveVoice.allow,
-                  label: Text(l10n.contactLiveVoiceAllow),
+                  title: l10n.contactLiveVoiceAllow,
+                  hint: l10n.contactLiveVoiceAllowHint,
                 ),
-                ButtonSegment(
+                _Choice(
                   value: LiveVoice.askOrBlock,
-                  label: Text(l10n.contactLiveVoiceAsk),
+                  title: l10n.contactLiveVoiceAsk,
+                  hint: l10n.contactLiveVoiceAskHint,
                 ),
-                ButtonSegment(
+                _Choice(
                   value: LiveVoice.block,
-                  label: Text(l10n.contactLiveVoiceBlock),
+                  title: l10n.contactLiveVoiceBlock,
+                  hint: l10n.contactLiveVoiceBlockHint,
                 ),
               ],
-              selected: {_liveVoice},
-              onSelectionChanged: (set) =>
-                  setState(() => _liveVoice = set.first),
             ),
-            const SizedBox(height: Spacing.lg),
-            Text(l10n.contactLockedScreen, style: theme.textTheme.titleSmall),
-            const SizedBox(height: Spacing.sm),
-            SegmentedButton<LockedScreenOutput>(
-              segments: [
-                ButtonSegment(
+          ),
+          Padding(
+            padding: section,
+            child: SectionLabel(l10n.contactLockedScreen),
+          ),
+          RadioGroup<LockedScreenOutput>(
+            groupValue: _lockedScreen,
+            onChanged: (value) {
+              if (value != null) setState(() => _lockedScreen = value);
+            },
+            child: Column(
+              children: [
+                _Choice(
                   value: LockedScreenOutput.notifyOnly,
-                  label: Text(l10n.contactLockedScreenNotify),
+                  title: l10n.contactLockedScreenNotify,
+                  hint: l10n.contactLockedScreenNotifyHint,
                 ),
-                ButtonSegment(
+                _Choice(
                   value: LockedScreenOutput.speaker,
-                  label: Text(l10n.contactLockedScreenSpeaker),
+                  title: l10n.contactLockedScreenSpeaker,
+                  hint: l10n.contactLockedScreenSpeakerHint,
                 ),
-                ButtonSegment(
+                _Choice(
                   value: LockedScreenOutput.block,
-                  label: Text(l10n.contactLockedScreenBlock),
+                  title: l10n.contactLockedScreenBlock,
+                  hint: l10n.contactLockedScreenBlockHint,
                 ),
               ],
-              selected: {_lockedScreen},
-              onSelectionChanged: (set) =>
-                  setState(() => _lockedScreen = set.first),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -107,18 +131,31 @@ class _ContactPolicyDialogState extends State<ContactPolicyDialog> {
           child: Text(l10n.cancel),
         ),
         FilledButton(
-          onPressed: () {
-            final nextPolicy = widget.contact.policy.copyWith(
+          onPressed: () => Navigator.pop(
+            context,
+            widget.contact.policy.copyWith(
               liveVoice: _liveVoice,
               lockedScreen: _lockedScreen,
               favorite: _favorite,
               blocked: _blocked,
-            );
-            Navigator.pop(context, nextPolicy);
-          },
+            ),
+          ),
           child: Text(l10n.contactRenameSave),
         ),
       ],
     );
   }
+}
+
+/// One option of a [RadioGroup], with what it means underneath.
+class _Choice<T> extends StatelessWidget {
+  const _Choice({required this.value, required this.title, required this.hint});
+
+  final T value;
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) =>
+      RadioListTile<T>(value: value, title: Text(title), subtitle: Text(hint));
 }

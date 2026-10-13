@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +10,20 @@ import 'package:neartalk/app/app.dart';
 import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/pairing/pairing.dart';
+import 'package:neartalk/core/platform/foreground_service.dart';
 import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/transport/discovery.dart';
+import 'package:neartalk/features/home/ui/contact_policy_dialog.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
+import 'package:neartalk/features/home/ui/widgets/ptt_dock.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 import 'package:neartalk/features/recovery/ui/recovery_screen.dart';
+import 'package:neartalk/shared/widgets/contact_tile.dart';
 
 import '../test_app.dart';
 import '../test_deps.dart';
@@ -111,12 +120,14 @@ void main() {
     );
     var pairs = 0;
     await tester.pumpWidget(testApp(buildHome(deps, onPair: () => pairs++)));
-    expect(find.text('Ana'), findsOneWidget);
+    expect(find.widgetWithText(ContactTile, 'Ana'), findsOneWidget);
+    // The first contact is the PTT recipient until another is chosen.
+    expect(find.widgetWithText(PttDock, 'Ana'), findsOneWidget);
     expect(find.text('Contacto sin nombre'), findsOneWidget);
     expect(find.text('Emparejamiento sin completar'), findsOneWidget);
     expect(find.text('Disponible'), findsOneWidget);
     expect(find.text('No molestar'), findsOneWidget);
-    await tester.tap(find.text('Emparejar contacto'));
+    await tester.tap(find.byTooltip('Emparejar contacto'));
     expect(pairs, 1);
   });
 
@@ -136,16 +147,50 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Bob'));
+    await tester.tap(find.byTooltip('Opciones de Bob'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Permisos de Bob'));
     await tester.pumpAndSettle();
     expect(find.text('Permisos de Bob'), findsOneWidget);
-    // Switch favorite on
+    // Favorite on, and live voice from "ask" to "allow".
     await tester.tap(find.text('Favorito'));
+    await tester.tap(find.text('Permitir'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     expect(updated.length, 1);
     expect(updated.first.favorite, isTrue);
+    expect(updated.first.liveVoice, LiveVoice.allow);
+    expect(updated.first.blocked, isFalse, reason: 'untouched');
+  });
+
+  testWidgets('cancelling the permissions dialog changes nothing', (
+    tester,
+  ) async {
+    final deps = await testDependencies(tester);
+    await tester.runAsync(
+      () => deps.contacts.save(_contact('Bob', PairingStatus.paired)),
+    );
+    var updates = 0;
+    await tester.pumpWidget(
+      testApp(
+        buildHome(
+          deps,
+          onUpdatePolicy: (_, _) async {
+            updates++;
+            return true;
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Opciones de Bob'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Permisos de Bob'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bloquear contacto'));
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(updates, 0);
   });
 
   testWidgets('receive state selector changes state', (tester) async {
@@ -169,7 +214,25 @@ void main() {
 
   final screens = <String, Widget Function(AppDependencies)>{
     'onboarding': (_) => OnboardingScreen(onContinue: () {}),
-    'home': buildHome,
+    'home (empty)': buildHome,
+    'home (contacts)': (_) => _populatedHome(),
+    'home (talking)': (_) => _populatedHome(
+      session: SessionTalking(
+        contact: _ana,
+        sessionId: 1,
+        rxIndex: 1,
+        mediaPort: 47110,
+        remoteAddress: InternetAddress.loopbackIPv4,
+      ),
+    ),
+    'home (asked to listen)': (_) =>
+        _populatedHome(session: SessionAsking(contact: _ana, sessionId: 1)),
+    'home (receiving, silent)': (_) => _populatedHome(
+      session: SessionReceiving(contact: _ana, sessionId: 1, notifyOnly: true),
+    ),
+    'home (notices)': (_) => _populatedHome(notices: true),
+    'contact permissions': (_) =>
+        Scaffold(body: ContactPolicyDialog(contact: _ana)),
     'recovery (busy)': (_) => RecoveryScreen(
       failure: const StorageFailure(),
       onRetry: () {},
@@ -202,7 +265,13 @@ void main() {
           await tester.pumpWidget(
             testApp(screen(await testDependencies(tester))),
           );
-          expect(tester.takeException(), isNull);
+          final error = tester.takeException();
+          // The layout diagnostics name the overflowing widget.
+          expect(
+            error,
+            isNull,
+            reason: error is FlutterError ? error.toStringDeep() : null,
+          );
         });
       }
     }
@@ -221,6 +290,52 @@ void main() {
     }
   });
 }
+
+/// The longest name a contact can have (32 code points, protocol v1 §2).
+final _ana = _contact(
+  'Ana María de los Ángeles Fdez.',
+  PairingStatus.paired,
+).copyWith(policy: const ContactPolicy(favorite: true));
+
+/// A home with every kind of contact, in the given session state.
+Widget _populatedHome({
+  SessionState session = const SessionIdle(),
+  bool notices = false,
+}) => HomeScreen(
+  contacts: ValueNotifier([
+    _ana,
+    _contact(
+      'Bruno',
+      PairingStatus.paired,
+    ).copyWith(policy: const ContactPolicy(blocked: true)),
+    _contact('', PairingStatus.pending),
+  ]),
+  receiveState: ValueNotifier(ReceiveState.favoritesOnly),
+  presence: ValueNotifier({
+    base64.encode(_ana.publicKey): StatusState.available,
+  }),
+  sessionState: ValueNotifier(session),
+  clientIsolationSuspected: ValueNotifier(notices),
+  lastExitInfo: ValueNotifier(
+    notices
+        ? ExitInfo(
+            reason: 10,
+            description: 'OneKeyClean',
+            timestamp: DateTime(2026, 10, 12, 14, 30),
+            wasKilledBySystem: true,
+          )
+        : null,
+  ),
+  onDismissExitInfo: () {},
+  onOpenBatterySettings: () {},
+  onPair: () {},
+  onRename: (_, _) async => true,
+  onSetReceiveState: (_) async => true,
+  onToggleFavorite: (_) async => true,
+  onToggleBlocked: (_) async => true,
+  onUpdatePolicy: (_, _) async => true,
+  onDeleteContact: (_) async => true,
+);
 
 Contact _contact(String alias, PairingStatus status) => Contact(
   publicKey: Uint8List(32)..[0] = alias.length + status.index,
