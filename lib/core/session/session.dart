@@ -199,6 +199,11 @@ abstract interface class SessionManager implements PresenceManager {
 }
 
 /// Production implementation of [SessionManager] over TCP and Noise KK.
+///
+/// v0.1 runs one transmission at a time (ADR-0015): while one is requested,
+/// sent, asked for or received, another is refused. Each direction ends only
+/// through [_endOutgoing] or [_endIncoming], which free the microphone, the
+/// speaker, the media socket and the media keys (ADR-0005, ADR-0015).
 final class LanSessionManager implements SessionManager {
   LanSessionManager({
     required this.identity,
@@ -207,6 +212,8 @@ final class LanSessionManager implements SessionManager {
     required this.receiveState,
     AudioService? audioService,
     this.maxTransmissionDuration = const Duration(seconds: 60),
+    this.unavailableFeedback = const Duration(seconds: 3),
+    this.askTimeout = const Duration(seconds: 10),
     this._deviceConditionsProvider,
     Future<ServerSocket> Function(dynamic, int)? bindServer,
     Future<Socket> Function(dynamic, int, {Duration? timeout})? connectSocket,
@@ -231,7 +238,18 @@ final class LanSessionManager implements SessionManager {
   final PeerDiscovery discovery;
   final ValueListenable<ReceiveState> receiveState;
   final AudioService audioService;
+
+  /// Local limit of one transmission, sent or received (ADR-0015, AS-006).
   final Duration maxTransmissionDuration;
+
+  /// How long «No disponible» stays before the session is idle again, so the
+  /// user sees why nothing happened and can simply press again (§8.1).
+  final Duration unavailableFeedback;
+
+  /// How long an `AskReceiver` request waits for the user before `TX_REJECT`
+  /// (protocol v1 §8.2: 10 s). Tests shorten it.
+  final Duration askTimeout;
+
   final Future<DeviceConditions> Function()? _deviceConditionsProvider;
   final Future<ServerSocket> Function(dynamic, int) _bindServer;
   final Future<Socket> Function(dynamic, int, {Duration? timeout})
@@ -245,6 +263,22 @@ final class LanSessionManager implements SessionManager {
 
   @visibleForTesting
   final IdentityQuotas identityQuotas;
+
+  // Media parameters of v0.1 (ADR-0008): Opus 24 kbps CBR in 20 ms frames
+  // padded to S = 24 * 20 / 8 = 60 bytes (DP-016).
+  static const _frameMs = 20;
+  static const _bitrateKbps = 24;
+  static const _frameBytes = 60;
+
+  static const _responseTimeout = Duration(seconds: 12); // §8.1
+  static const _vivacityTimeout = Duration(seconds: 3); // §8.1
+  static const _mediaSilenceLimit = Duration(seconds: 2); // §8.2
+  static const _channelMaxAge = Duration(minutes: 9); // §7.4
+
+  // The sender's own limit starts later than ours (after TX_ACCEPT travels
+  // and its microphone opens), so the receiver waits a little longer and the
+  // sender's TX_END(limit), not our TX_STOP, normally ends the transmission.
+  static const _receiverLimitGrace = Duration(seconds: 2);
 
   final _sessionState = ValueNotifier<SessionState>(const SessionIdle());
   final _presence = ValueNotifier<Map<String, StatusState>>(const {});
@@ -262,31 +296,19 @@ final class LanSessionManager implements SessionManager {
   var _running = false;
   var _disposed = false;
   var _nextRxIndex = 1;
+  Timer? _unavailableTimer;
 
-  // Active outgoing channel if any
-  _ManagedChannel? _activeOutChannel;
+  /// Our outgoing channel (at most one, protocol v1 §7.2) and the
+  /// transmission sent through it, if any.
+  _ManagedChannel? _outChannel;
+  _Outgoing? _outgoing;
 
-  // Active incoming channels by remote contact pubKey hex
+  /// Incoming channels by contact public key (base64), and the transmission
+  /// received through one of them, if any.
   final _inChannels = <String, _ManagedChannel>{};
+  _Incoming? _incoming;
 
-  // Timers for active transmission
-  Timer? _maxDurationTimer;
-  Timer? _vivacityTimer;
-  Timer? _askingTimer;
-  Timer? _rxReportTimer;
-
-  // UDP Media resources (protocol v1 §6.3, ADR-0008, ADR-0015)
-  RawDatagramSocket? _mediaSocket;
-  StreamSubscription<RawSocketEvent>? _mediaSocketSub;
-  MediaSender? _mediaSender;
-  MediaReceiver? _mediaReceiver;
-  var _framesSent = 0;
-  var _rxPacketsReceived = 0;
-  int? _rxFirstSeq;
-  int? _rxHighestSeq;
-
-  int? _activeSessionId;
-  Contact? _activeContact;
+  bool get _isFree => _outgoing == null && _incoming == null;
 
   @override
   Future<void> start() async {
@@ -298,6 +320,8 @@ final class LanSessionManager implements SessionManager {
     }
 
     discovery.isNetworkAvailable.addListener(_onNetworkChanged);
+    receiveState.addListener(_onLocalPolicyChanged);
+    contacts.contacts.addListener(_onLocalPolicyChanged);
   }
 
   void _onNetworkChanged() {
@@ -309,13 +333,27 @@ final class LanSessionManager implements SessionManager {
     }
   }
 
+  /// The receiver's choice wins at any moment (INV-003, protocol v1 §8.2):
+  /// going to do-not-disturb or offline, blocking or deleting the sender, or
+  /// leaving it out of favorites-only ends its transmission at once.
+  void _onLocalPolicyChanged() {
+    final incoming = _incoming;
+    if (incoming == null) return;
+    final decision = decideVoice(
+      policy: contacts.find(incoming.contact.publicKey)?.policy,
+      state: receiveState.value,
+      device: incoming.device,
+    );
+    if (decision is RejectVoice) unawaited(_stopIncoming(incoming));
+  }
+
   Future<void> _bind() async {
     if (_server != null) return;
     try {
       _server = await _bindServer(InternetAddress.anyIPv4, discovery.ownPort);
       _server?.listen(_handleIncomingConnection);
-    } catch (_) {
-      // Port in use or network down
+    } on SocketException {
+      // Port in use or network down: the next network change retries.
     }
   }
 
@@ -326,6 +364,35 @@ final class LanSessionManager implements SessionManager {
       _presence.value = const {};
     }
   }
+
+  void _setState(SessionState state) {
+    if (_disposed) return;
+    _unavailableTimer?.cancel();
+    _unavailableTimer = null;
+    _sessionState.value = state;
+  }
+
+  /// «No disponible» for a moment, then idle (protocol v1 §8.1): never a
+  /// state that blocks the next press or the next incoming request.
+  void _showUnavailable(Contact? contact, String reason) {
+    if (_disposed) return;
+    _setState(SessionUnavailable(contact: contact, reason: reason));
+    _unavailableTimer = Timer(unavailableFeedback, () {
+      if (_sessionState.value is SessionUnavailable) {
+        _setState(const SessionIdle());
+      }
+    });
+  }
+
+  void _setPresence(Contact contact, StatusState state) {
+    if (_disposed) return;
+    final key = base64.encode(contact.publicKey);
+    if (_presence.value[key] == state) return;
+    _presence.value = Map.unmodifiable({..._presence.value, key: state});
+  }
+
+  // ---------------------------------------------------------------------
+  // Incoming side: responder of the channel, receiver of the voice (§8.2).
 
   void _handleIncomingConnection(Socket socket) {
     unawaited(_serveIncoming(socket));
@@ -389,26 +456,20 @@ final class LanSessionManager implements SessionManager {
         receiveKey: keys.controlI2R,
       );
 
-      final initialStatus = Status(
-        statusStateForContact(matchedContact, receiveState.value),
-      );
-      channel.send(initialStatus);
-
-      final contactKeyHex = base64.encode(matchedContact.publicKey);
-      final managed = _ManagedChannel(
-        channel: channel,
-        contact: matchedContact,
-        createdAt: _now(),
-        remoteAddress: socket.remoteAddress,
-        remotePort: socket.remotePort,
-        mediaKey: keys.mediaI2R,
+      channel.send(
+        Status(statusStateForContact(matchedContact, receiveState.value)),
       );
 
-      _inChannels[contactKeyHex]?.close();
-      _inChannels[contactKeyHex] = managed;
-
-      // Listen for control frames from initiator
-      await _runIncomingChannelLoop(managed);
+      await _runIncomingChannelLoop(
+        _ManagedChannel(
+          channel: channel,
+          contact: matchedContact,
+          createdAt: _now(),
+          remoteAddress: socket.remoteAddress,
+          remotePort: socket.remotePort,
+          mediaKey: keys.mediaI2R,
+        ),
+      );
     } catch (_) {
       connection.close();
     }
@@ -416,564 +477,562 @@ final class LanSessionManager implements SessionManager {
 
   Future<void> _runIncomingChannelLoop(_ManagedChannel managed) async {
     final contact = managed.contact;
-    final contactKeyHex = base64.encode(contact.publicKey);
-    var authenticatedEndpoint = false;
+    final key = base64.encode(contact.publicKey);
+    var authenticated = false;
 
     try {
-      while (!managed.channel.isClosed) {
+      while (true) {
         final msg = await managed.channel.receive();
         if (msg == null) break;
 
-        if (!authenticatedEndpoint) {
-          authenticatedEndpoint = true;
+        // Effects only after the first valid CONTROL, never after message 1
+        // alone (protocol v1 §7.2).
+        if (!authenticated) {
+          authenticated = true;
+          final previous = _inChannels[key];
+          _inChannels[key] = managed;
+          previous?.close();
+          // The source port of an incoming connection is ephemeral: learn
+          // the address and keep the control port we already knew.
           await contacts.updateEndpoint(
             contact.publicKey,
             address: managed.remoteAddress.address,
-            port: managed.remotePort,
+            port:
+                contacts.find(contact.publicKey)?.lastPort ??
+                defaultControlPort,
           );
-          final updated = Map<String, StatusState>.from(_presence.value);
-          updated[contactKeyHex] = StatusState.available;
-          _presence.value = Map.unmodifiable(updated);
+          _setPresence(contact, StatusState.available);
         }
 
-        await _handleIncomingControlMessage(managed, msg);
+        await _onIncomingMessage(managed, msg);
       }
     } finally {
       managed.close();
-      if (_inChannels[contactKeyHex] == managed) {
-        _inChannels.remove(contactKeyHex);
+      if (identical(_inChannels[key], managed)) _inChannels.remove(key);
+      final incoming = _incoming;
+      if (incoming != null && identical(incoming.channel, managed)) {
+        await _endIncoming(incoming);
       }
     }
   }
 
-  Future<void> _handleIncomingControlMessage(
+  Future<void> _onIncomingMessage(
     _ManagedChannel managed,
     ControlMessage msg,
   ) async {
     switch (msg) {
       case TxRequest(:final sessionId):
-        await _handleIncomingTxRequest(managed, sessionId);
+        await _onTxRequest(managed, sessionId);
       case TxEnd(:final sessionId, :final frameCount):
-        if (_activeSessionId == sessionId) {
+        final incoming = _incoming;
+        if (incoming != null &&
+            identical(incoming.channel, managed) &&
+            incoming.sessionId == sessionId) {
           audioService.endPlayback(frameCount);
-          await _endIncomingTransmission();
+          await _endIncoming(incoming);
         }
-      case TxStop(:final sessionId):
-        if (_activeSessionId == sessionId) {
-          await _endIncomingTransmission();
-        }
-      case Buzz():
-        // Handled silently or buzz event in F2
-        break;
       case Unpair():
         await contacts.remove(managed.contact.publicKey);
         managed.close();
       case Close():
         managed.close();
       default:
+        // Buzz arrives in F2.3; everything else is not for this side.
         break;
     }
   }
 
-  Future<void> _handleIncomingTxRequest(
-    _ManagedChannel managed,
-    int sessionId,
-  ) async {
-    // If already busy, reject (protocol v1 §8.2)
-    if (_sessionState.value is! SessionIdle) {
+  Future<void> _onTxRequest(_ManagedChannel managed, int sessionId) async {
+    // Busy: v0.1 receives one transmission at a time (protocol v1 §8.2).
+    if (!_isFree) {
       managed.channel.send(TxReject(sessionId));
       return;
     }
-
-    final currentContact =
-        contacts.find(managed.contact.publicKey) ?? managed.contact;
 
     final provider = _deviceConditionsProvider;
     final device = provider != null
         ? await provider()
         : const DeviceConditions();
 
+    // Decide with the state of now, not the one before reading the device.
+    if (!_isFree || managed.channel.isClosed) {
+      managed.channel.send(TxReject(sessionId));
+      return;
+    }
+    final current = contacts.find(managed.contact.publicKey);
     final decision = decideVoice(
-      policy: currentContact.policy,
+      policy: current?.policy,
       state: receiveState.value,
       device: device,
     );
 
     switch (decision) {
+      case RejectVoice():
+        managed.channel.send(TxReject(sessionId));
       case AcceptVoice():
-        await _startReceiving(managed, sessionId, notifyOnly: false);
+        await _accept(
+          _claim(managed, current, sessionId, device),
+          notifyOnly: false,
+        );
       case NotifyOnly():
         if (!identityQuotas.allow(managed.contact.publicKey)) {
           managed.channel.send(TxReject(sessionId));
           return;
         }
-        await _startReceiving(managed, sessionId, notifyOnly: true);
+        await _accept(
+          _claim(managed, current, sessionId, device),
+          notifyOnly: true,
+        );
       case AskReceiver():
         if (!identityQuotas.allow(managed.contact.publicKey)) {
           managed.channel.send(TxReject(sessionId));
           return;
         }
-        _activeSessionId = sessionId;
-        _activeContact = managed.contact;
-        _sessionState.value = SessionAsking(
-          contact: managed.contact,
-          sessionId: sessionId,
+        final incoming = _claim(managed, current, sessionId, device);
+        _setState(
+          SessionAsking(contact: incoming.contact, sessionId: sessionId),
         );
-
-        _askingTimer = Timer(const Duration(seconds: 10), () {
-          if (_sessionState.value is SessionAsking) {
-            managed.channel.send(TxReject(sessionId));
-            _sessionState.value = const SessionIdle();
-            _activeSessionId = null;
-            _activeContact = null;
-          }
+        incoming.askTimer = Timer(askTimeout, () {
+          if (!incoming.accepted) unawaited(_stopIncoming(incoming));
         });
-      case RejectVoice():
-        managed.channel.send(TxReject(sessionId));
     }
   }
 
-  Future<void> _startReceiving(
+  /// Takes the single incoming slot before any await, so a second request
+  /// arriving meanwhile is refused.
+  _Incoming _claim(
     _ManagedChannel managed,
-    int sessionId, {
-    required bool notifyOnly,
-  }) async {
+    Contact? current,
+    int sessionId,
+    DeviceConditions device,
+  ) => _incoming = _Incoming(
+    channel: managed,
+    contact: current ?? managed.contact,
+    sessionId: sessionId,
+    device: device,
+    startedAt: _now(),
+  );
+
+  Future<void> _accept(_Incoming incoming, {required bool notifyOnly}) async {
+    final managed = incoming.channel;
+    final sessionId = incoming.sessionId;
+    incoming
+      ..accepted = true
+      ..notifyOnly = notifyOnly;
+    incoming.askTimer?.cancel();
+
     final rxIndex = _nextRxIndex++;
     final mediaPort = discovery.ownPort > 0
         ? discovery.ownPort
         : (listeningPort ?? defaultControlPort);
 
-    _rxPacketsReceived = 0;
-    _rxFirstSeq = null;
-    _rxHighestSeq = null;
-
     final mediaKey = managed.mediaKey;
     if (mediaKey != null) {
-      final opener = MediaOpener(mediaKey.sub(0, mediaKey.length));
-      _mediaReceiver = MediaReceiver(
-        opener: opener,
+      incoming.receiver = MediaReceiver(
+        opener: MediaOpener(mediaKey.sub(0, mediaKey.length)),
         expectedRxIndex: rxIndex,
         expectedSessionId: sessionId,
-        expectedS: 60,
-        expectedFrameMs: 20,
-        onViolationThresholdExceeded: () {
-          managed.channel.send(TxStop(sessionId));
-          unawaited(_endIncomingTransmission());
-        },
+        expectedS: _frameBytes,
+        expectedFrameMs: _frameMs,
+        onViolationThresholdExceeded: () => unawaited(_stopIncoming(incoming)),
       );
     }
 
     try {
-      _mediaSocket = await _bindDatagramSocket(
+      final socket = await _bindDatagramSocket(
         InternetAddress.anyIPv4,
         mediaPort,
       );
-      _mediaSocketSub = _mediaSocket?.listen((event) {
-        final sock = _mediaSocket;
-        if (sock == null) return;
-        for (Datagram? d; (d = sock.receive()) != null;) {
-          final decoded = _mediaReceiver?.processDatagram(d!.data);
-          if (decoded != null) {
-            _rxPacketsReceived++;
-            _rxFirstSeq ??= decoded.frameSeq;
-            _rxHighestSeq =
-                (_rxHighestSeq == null || decoded.frameSeq > _rxHighestSeq!)
-                ? decoded.frameSeq
-                : _rxHighestSeq;
-            if (!notifyOnly && _sessionState.value is! SessionTalking) {
-              audioService.pushPlaybackFrame(decoded.opus, decoded.frameSeq);
-            }
-          }
-        }
-      });
-    } catch (_) {}
+      incoming.socket = socket;
+      incoming.socketSubscription = socket.listen(
+        (_) => _drainMedia(incoming, socket),
+      );
+    } on SocketException {
+      // No media can arrive: the silence limit below ends the transmission.
+    }
 
-    if (!notifyOnly) {
-      await audioService.startPlayback(frameMs: 20, fec: true);
+    // Playback is open before TX_ACCEPT so the first frames are not lost.
+    if (!notifyOnly && identical(_incoming, incoming)) {
+      await audioService.startPlayback(frameMs: _frameMs, fec: true);
+    }
+    if (!identical(_incoming, incoming)) {
+      // Ended while opening the socket or the speaker.
+      await incoming.release(audioService);
+      return;
     }
 
     managed.channel.send(
       TxAccept(sessionId: sessionId, rxIndex: rxIndex, mediaPort: mediaPort),
     );
-
-    _activeSessionId = sessionId;
-    _activeContact = managed.contact;
-    _sessionState.value = SessionReceiving(
-      contact: managed.contact,
-      sessionId: sessionId,
-      notifyOnly: notifyOnly,
-    );
-
-    // Send RxReport every 1 second (vivacity requirement §8.2)
-    _rxReportTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_sessionState.value is SessionReceiving &&
-          !managed.channel.isClosed) {
-        final totalExpected = (_rxHighestSeq != null && _rxFirstSeq != null)
-            ? _rxHighestSeq! - _rxFirstSeq! + 1
-            : _rxPacketsReceived;
-        final lost = (totalExpected - _rxPacketsReceived).clamp(
-          0,
-          totalExpected,
-        );
-        final permille = totalExpected > 0
-            ? (lost * 1000 ~/ totalExpected).clamp(0, 1000)
-            : 0;
-        managed.channel.send(
-          RxReport(sessionId: sessionId, lossPermille: permille),
-        );
-      }
-    });
-  }
-
-  Future<void> _endIncomingTransmission() async {
-    _rxReportTimer?.cancel();
-    _rxReportTimer = null;
-    _askingTimer?.cancel();
-    _askingTimer = null;
-    _activeSessionId = null;
-    _activeContact = null;
-
-    await audioService.stopPlayback();
-    _mediaReceiver?.destroy();
-    _mediaReceiver = null;
-    await _mediaSocketSub?.cancel();
-    _mediaSocketSub = null;
-    _mediaSocket?.close();
-    _mediaSocket = null;
-
-    _sessionState.value = const SessionIdle();
-  }
-
-  @override
-  Future<Result<void>> startTransmission(Contact contact) async {
-    if (_sessionState.value is! SessionIdle) {
-      return const Err(NetworkFailure());
-    }
-
-    final channelResult = await _getOrConnectOutChannel(contact);
-    if (channelResult == null) {
-      _sessionState.value = SessionUnavailable(
-        contact: contact,
-        reason: 'unreachable',
-      );
-      return const Err(NetworkFailure());
-    }
-
-    final managed = channelResult;
-    final sessionId = _random.nextInt(0x7fffffff) + 1;
-    _activeSessionId = sessionId;
-    _activeContact = contact;
-
-    _sessionState.value = SessionConnecting(
-      contact: contact,
-      sessionId: sessionId,
-    );
-
-    managed.channel.send(
-      TxRequest(sessionId: sessionId, frameMs: 20, bitrateKbps: 24, fec: true),
-    );
-
-    final completer = Completer<void>();
-
-    // 12-second response timeout (§8.1)
-    final responseTimer = Timer(const Duration(seconds: 12), () {
-      if (!completer.isCompleted) {
-        managed.channel.send(
-          TxEnd(
-            sessionId: sessionId,
-            frameCount: 0,
-            reason: TxEndReason.cancelled,
-          ),
-        );
-        _sessionState.value = SessionUnavailable(
-          contact: contact,
-          reason: 'timeout',
-        );
-        _activeSessionId = null;
-        _activeContact = null;
-        completer.complete();
-      }
-    });
-
-    // Listen on outgoing channel for responses
-    unawaited(
-      _listenToOutgoingChannel(
-        managed,
-        sessionId,
-        contact,
-        responseTimer,
-        completer,
+    incoming.lastMediaAt = _now();
+    _setState(
+      SessionReceiving(
+        contact: incoming.contact,
+        sessionId: sessionId,
+        notifyOnly: notifyOnly,
       ),
     );
 
-    await completer.future;
+    // RX_REPORT every second in every mode, so the sender cannot tell
+    // notify-only apart (§8.2, ADR-0014).
+    incoming.reportTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _report(incoming),
+    );
+    incoming.limitTimer = Timer(
+      maxTransmissionDuration + _receiverLimitGrace,
+      () => unawaited(_stopIncoming(incoming)),
+    );
+  }
 
-    if (_sessionState.value is SessionTalking) {
-      return const Ok(null);
-    } else {
-      return const Err(NetworkFailure());
+  void _drainMedia(_Incoming incoming, RawDatagramSocket socket) {
+    for (Datagram? d; (d = socket.receive()) != null;) {
+      final frame = incoming.receiver?.processDatagram(d!.data);
+      if (frame == null) continue;
+      incoming
+        ..packets += 1
+        ..firstSeq ??= frame.frameSeq
+        ..lastMediaAt = _now();
+      final highest = incoming.highestSeq;
+      if (highest == null || frame.frameSeq > highest) {
+        incoming.highestSeq = frame.frameSeq;
+      }
+      if (!incoming.notifyOnly && identical(_incoming, incoming)) {
+        audioService.pushPlaybackFrame(frame.opus, frame.frameSeq);
+      }
     }
   }
 
-  Future<void> _listenToOutgoingChannel(
-    _ManagedChannel managed,
-    int sessionId,
-    Contact contact,
-    Timer responseTimer,
-    Completer<void> completer,
-  ) async {
-    try {
-      while (!managed.channel.isClosed) {
-        final msg = await managed.channel.receive();
-        if (msg == null) break;
-
-        _resetVivacityTimer(managed, sessionId);
-
-        switch (msg) {
-          case TxAccept(
-            sessionId: final incomingSessionId,
-            :final rxIndex,
-            :final mediaPort,
-          ):
-            if (incomingSessionId == sessionId &&
-                _sessionState.value is SessionConnecting) {
-              responseTimer.cancel();
-              _sessionState.value = SessionTalking(
-                contact: contact,
-                sessionId: sessionId,
-                rxIndex: rxIndex,
-                mediaPort: mediaPort,
-                remoteAddress: managed.remoteAddress,
-              );
-
-              _framesSent = 0;
-              final mediaKey = managed.mediaKey;
-              if (mediaKey != null) {
-                final sealer = FrameSealer(mediaKey.sub(0, mediaKey.length));
-                _mediaSender = MediaSender(
-                  sealer: sealer,
-                  rxIndex: rxIndex,
-                  sessionId: sessionId,
-                );
-              }
-
-              try {
-                _mediaSocket = await _bindDatagramSocket(
-                  InternetAddress.anyIPv4,
-                  0,
-                );
-              } catch (_) {}
-
-              await audioService.startCapture(
-                bitrateKbps: 24,
-                frameMs: 20,
-                fec: true,
-                onFrame: (frame, seq) {
-                  if (_sessionState.value is SessionTalking &&
-                      _mediaSocket != null &&
-                      _mediaSender != null) {
-                    _framesSent++;
-                    final datagram = _mediaSender!.sealFrame(
-                      frameSeq: seq,
-                      opus: frame,
-                    );
-                    _mediaSocket!.send(
-                      datagram,
-                      managed.remoteAddress,
-                      mediaPort,
-                    );
-                  }
-                },
-              );
-
-              // Max duration limit timer (§8.1, ADR-0015)
-              _maxDurationTimer = Timer(
-                maxTransmissionDuration,
-                stopTransmission,
-              );
-
-              if (!completer.isCompleted) completer.complete();
-            }
-          case RxReport(:final lossPermille):
-            audioService.updatePacketLoss(lossPermille);
-          case TxReject(sessionId: final incomingSessionId):
-            if (incomingSessionId == sessionId) {
-              responseTimer.cancel();
-              _sessionState.value = SessionUnavailable(
-                contact: contact,
-                reason: 'rejected',
-              );
-              _activeSessionId = null;
-              _activeContact = null;
-              if (!completer.isCompleted) completer.complete();
-            }
-          case TxStop(sessionId: final incomingSessionId):
-            if (incomingSessionId == sessionId) {
-              _sessionState.value = const SessionIdle();
-              _activeSessionId = null;
-              _activeContact = null;
-            }
-          case Status(:final state):
-            final keyHex = base64.encode(contact.publicKey);
-            final updated = Map<String, StatusState>.from(_presence.value);
-            updated[keyHex] = state;
-            _presence.value = Map.unmodifiable(updated);
-          case Close():
-            managed.close();
-            if (_sessionState.value is SessionTalking ||
-                _sessionState.value is SessionConnecting) {
-              _sessionState.value = SessionUnavailable(
-                contact: contact,
-                reason: 'closed',
-              );
-              _activeSessionId = null;
-              _activeContact = null;
-              if (!completer.isCompleted) completer.complete();
-            }
-          default:
-            break;
-        }
-      }
-    } finally {
-      if (!completer.isCompleted) completer.complete();
+  void _report(_Incoming incoming) {
+    if (!identical(_incoming, incoming) || incoming.channel.channel.isClosed) {
+      return;
     }
+    // Protocol v1 §8.2: 2 s without media ends the transmission.
+    if (_now().difference(incoming.lastMediaAt) > _mediaSilenceLimit) {
+      unawaited(_stopIncoming(incoming));
+      return;
+    }
+    final first = incoming.firstSeq;
+    final highest = incoming.highestSeq;
+    final expected = first != null && highest != null
+        ? highest - first + 1
+        : incoming.packets;
+    final lost = (expected - incoming.packets).clamp(0, expected);
+    final permille = expected > 0
+        ? (lost * 1000 ~/ expected).clamp(0, 1000)
+        : 0;
+    incoming.channel.channel.send(
+      RxReport(sessionId: incoming.sessionId, lossPermille: permille),
+    );
   }
 
-  void _resetVivacityTimer(_ManagedChannel managed, int sessionId) {
-    if (_sessionState.value is! SessionTalking) return;
-    _vivacityTimer?.cancel();
-    // 3 seconds without CONTROL messages from receiver terminates transmission (§8.1)
-    _vivacityTimer = Timer(const Duration(seconds: 3), () {
-      if (_sessionState.value is SessionTalking) {
-        managed.channel.send(
-          TxEnd(sessionId: sessionId, frameCount: 0, reason: TxEndReason.error),
-        );
-        _sessionState.value = SessionUnavailable(
-          contact: _activeContact,
-          reason: 'no_control',
-        );
-        _activeSessionId = null;
-        _activeContact = null;
-      }
-    });
+  /// Ends an incoming transmission from this side (§8.2): `TX_STOP` once
+  /// accepted, `TX_REJECT` while it was still being asked for.
+  Future<void> _stopIncoming(_Incoming incoming) async {
+    if (!identical(_incoming, incoming)) return;
+    incoming.channel.channel.send(
+      incoming.accepted
+          ? TxStop(incoming.sessionId)
+          : TxReject(incoming.sessionId),
+    );
+    await _endIncoming(incoming);
   }
 
-  @override
-  Future<void> stopTransmission() async {
-    final state = _sessionState.value;
-    final sessionId = _activeSessionId;
-    final managed = _activeOutChannel;
-
-    _maxDurationTimer?.cancel();
-    _maxDurationTimer = null;
-    _vivacityTimer?.cancel();
-    _vivacityTimer = null;
-
-    await audioService.stopCapture();
-    _mediaSender?.destroy();
-    _mediaSender = null;
-    await _mediaSocketSub?.cancel();
-    _mediaSocketSub = null;
-    _mediaSocket?.close();
-    _mediaSocket = null;
-
-    if (sessionId != null && managed != null && !managed.channel.isClosed) {
-      if (state is SessionTalking) {
-        managed.channel.send(
-          TxEnd(
-            sessionId: sessionId,
-            frameCount: _framesSent,
-            reason: TxEndReason.released,
-          ),
-        );
-      } else if (state is SessionConnecting) {
-        managed.channel.send(
-          TxEnd(
-            sessionId: sessionId,
-            frameCount: 0,
-            reason: TxEndReason.cancelled,
-          ),
-        );
-      }
-    }
-
-    _activeSessionId = null;
-    _activeContact = null;
-    _sessionState.value = const SessionIdle();
+  /// The single way an incoming transmission ends (ADR-0015).
+  Future<void> _endIncoming(_Incoming incoming) async {
+    if (!identical(_incoming, incoming)) return;
+    _incoming = null;
+    _setState(const SessionIdle());
+    await incoming.release(audioService);
   }
 
   @override
   Future<void> acceptIncoming(int sessionId) async {
-    if (_sessionState.value is! SessionAsking) return;
-    final contact = _activeContact;
-    if (contact == null) return;
-
-    _askingTimer?.cancel();
-    _askingTimer = null;
-
-    final contactKeyHex = base64.encode(contact.publicKey);
-    final managed = _inChannels[contactKeyHex];
-    if (managed == null || managed.channel.isClosed) {
-      _sessionState.value = const SessionIdle();
+    final incoming = _incoming;
+    if (incoming == null ||
+        incoming.accepted ||
+        incoming.sessionId != sessionId) {
       return;
     }
-
-    await _startReceiving(managed, sessionId, notifyOnly: false);
+    if (incoming.channel.channel.isClosed) {
+      await _endIncoming(incoming);
+      return;
+    }
+    await _accept(incoming, notifyOnly: false);
   }
 
   @override
   Future<void> rejectIncoming(int sessionId) async {
-    if (_sessionState.value is! SessionAsking) return;
-    final contact = _activeContact;
-    if (contact == null) return;
-
-    _askingTimer?.cancel();
-    _askingTimer = null;
-
-    final contactKeyHex = base64.encode(contact.publicKey);
-    final managed = _inChannels[contactKeyHex];
-    if (managed != null && !managed.channel.isClosed) {
-      managed.channel.send(TxReject(sessionId));
+    final incoming = _incoming;
+    if (incoming == null ||
+        incoming.accepted ||
+        incoming.sessionId != sessionId) {
+      return;
     }
-
-    _activeSessionId = null;
-    _activeContact = null;
-    _sessionState.value = const SessionIdle();
+    await _stopIncoming(incoming);
   }
 
-  Future<_ManagedChannel?> _getOrConnectOutChannel(Contact contact) async {
-    final existing = _activeOutChannel;
+  // ---------------------------------------------------------------------
+  // Outgoing side: initiator of the channel, sender of the voice (§8.1).
+
+  @override
+  Future<Result<void>> startTransmission(Contact contact) async {
+    if (!_isFree) return const Err(NetworkFailure());
+
+    final out = _outgoing = _Outgoing(contact, _random.nextInt(0x7fffffff) + 1);
+    // Feedback before the network: reaching the peer may take seconds.
+    _setState(SessionConnecting(contact: contact, sessionId: out.sessionId));
+
+    final managed = await _outChannelTo(contact);
+    if (!identical(_outgoing, out)) {
+      // Released while connecting: stopTransmission already went idle.
+      return const Err(NetworkFailure());
+    }
+    if (managed == null) {
+      _outgoing = null;
+      _showUnavailable(contact, 'unreachable');
+      return const Err(NetworkFailure());
+    }
+
+    out.channel = managed;
+    managed.channel.send(
+      TxRequest(
+        sessionId: out.sessionId,
+        frameMs: _frameMs,
+        bitrateKbps: _bitrateKbps,
+        fec: true,
+      ),
+    );
+    out.responseTimer = Timer(_responseTimeout, () {
+      if (!out.talking) {
+        unawaited(
+          _endOutgoing(out, TxEndReason.cancelled, unavailable: 'timeout'),
+        );
+      }
+    });
+
+    await out.answered.future;
+    return out.talking && identical(_outgoing, out)
+        ? const Ok(null)
+        : const Err(NetworkFailure());
+  }
+
+  @override
+  Future<void> stopTransmission() async {
+    final out = _outgoing;
+    if (out == null) return;
+    await _endOutgoing(
+      out,
+      out.channel == null
+          ? null // TX_REQUEST was never sent
+          : (out.talking ? TxEndReason.released : TxEndReason.cancelled),
+    );
+  }
+
+  /// One listener per outgoing channel for its whole life: transmissions
+  /// come and go, the reader stays (two readers would split the frames).
+  Future<void> _runOutgoingChannelLoop(_ManagedChannel managed) async {
+    try {
+      while (true) {
+        final msg = await managed.channel.receive();
+        if (msg == null) break;
+        await _onOutgoingMessage(managed, msg);
+      }
+    } finally {
+      managed.close();
+      if (identical(_outChannel, managed)) _outChannel = null;
+      final out = _outgoing;
+      if (out != null && identical(out.channel, managed)) {
+        await _endOutgoing(out, null, unavailable: 'closed');
+      }
+    }
+  }
+
+  Future<void> _onOutgoingMessage(
+    _ManagedChannel managed,
+    ControlMessage msg,
+  ) async {
+    switch (msg) {
+      case Status(:final state):
+        _setPresence(managed.contact, state);
+      case Close():
+        managed.close();
+      default:
+        break;
+    }
+
+    final out = _outgoing;
+    if (out == null || !identical(out.channel, managed)) return;
+    if (out.talking) _armVivacity(out);
+
+    switch (msg) {
+      case TxAccept(:final sessionId, :final rxIndex, :final mediaPort)
+          when sessionId == out.sessionId && !out.talking:
+        await _beginTalking(out, rxIndex, mediaPort);
+      case TxReject(:final sessionId)
+          when sessionId == out.sessionId && !out.talking:
+        await _endOutgoing(out, null, unavailable: 'rejected');
+      case TxStop(:final sessionId) when sessionId == out.sessionId:
+        await _endOutgoing(out, null, unavailable: 'stopped');
+      case RxReport(:final lossPermille) when out.talking:
+        audioService.updatePacketLoss(lossPermille);
+      default:
+        break;
+    }
+  }
+
+  Future<void> _beginTalking(_Outgoing out, int rxIndex, int mediaPort) async {
+    final managed = out.channel!;
+    out
+      ..talking = true
+      ..responseTimer?.cancel();
+
+    final mediaKey = managed.mediaKey;
+    if (mediaKey != null) {
+      out.sender = MediaSender(
+        sealer: FrameSealer(mediaKey.sub(0, mediaKey.length)),
+        rxIndex: rxIndex,
+        sessionId: out.sessionId,
+      );
+    }
+
+    _setState(
+      SessionTalking(
+        contact: out.contact,
+        sessionId: out.sessionId,
+        rxIndex: rxIndex,
+        mediaPort: mediaPort,
+        remoteAddress: managed.remoteAddress,
+      ),
+    );
+    out.limitTimer = Timer(
+      maxTransmissionDuration,
+      () => unawaited(_endOutgoing(out, TxEndReason.limit)),
+    );
+    _armVivacity(out);
+
+    try {
+      out.socket = await _bindDatagramSocket(InternetAddress.anyIPv4, 0);
+    } on SocketException {
+      // No media leaves; the receiver's silence limit ends the transmission.
+    }
+    if (!identical(_outgoing, out)) {
+      out.socket?.close();
+      return;
+    }
+
+    await audioService.startCapture(
+      bitrateKbps: _bitrateKbps,
+      frameMs: _frameMs,
+      fec: true,
+      onFrame: (frame, seq) {
+        final socket = out.socket;
+        final sender = out.sender;
+        if (!identical(_outgoing, out) || socket == null || sender == null) {
+          return;
+        }
+        out.framesSent++;
+        socket.send(
+          sender.sealFrame(frameSeq: seq, opus: frame),
+          managed.remoteAddress,
+          mediaPort,
+        );
+      },
+    );
+    // Released while the microphone was opening: close it again.
+    if (!identical(_outgoing, out)) {
+      await audioService.stopCapture();
+      return;
+    }
+    // startTransmission answers once the microphone is live.
+    out.answer();
+  }
+
+  /// Protocol v1 §8.1: 3 s without any CONTROL from the receiver end the
+  /// transmission and close the channel, without waiting for TCP.
+  void _armVivacity(_Outgoing out) {
+    out.vivacityTimer?.cancel();
+    out.vivacityTimer = Timer(_vivacityTimeout, () {
+      unawaited(
+        _endOutgoing(
+          out,
+          TxEndReason.error,
+          unavailable: 'no_control',
+          closeChannel: true,
+        ),
+      );
+    });
+  }
+
+  /// The single way an outgoing transmission ends (ADR-0015): `TX_END` with
+  /// [reason] when given, then microphone, socket and media key are freed.
+  /// With [unavailable] the user sees «No disponible» for a moment.
+  Future<void> _endOutgoing(
+    _Outgoing out,
+    TxEndReason? reason, {
+    String? unavailable,
+    bool closeChannel = false,
+  }) async {
+    if (!identical(_outgoing, out)) return;
+    _outgoing = null;
+    out.cancelTimers();
+    // No frame leaves after this point: onFrame checks _outgoing.
+    final managed = out.channel;
+    if (managed != null && reason != null) {
+      managed.channel.send(
+        TxEnd(
+          sessionId: out.sessionId,
+          frameCount: out.framesSent,
+          reason: reason,
+        ),
+      );
+    }
+    if (closeChannel) managed?.close();
+    if (unavailable != null) {
+      _showUnavailable(out.contact, unavailable);
+    } else {
+      _setState(const SessionIdle());
+    }
+    out.answer();
+    if (out.talking) await audioService.stopCapture();
+    out.sender?.destroy();
+    out.socket?.close();
+  }
+
+  Future<_ManagedChannel?> _outChannelTo(Contact contact) async {
+    final existing = _outChannel;
     if (existing != null &&
         !existing.channel.isClosed &&
-        existing.contact.publicKey == contact.publicKey &&
-        _now().difference(existing.createdAt) < const Duration(minutes: 9)) {
+        listEquals(existing.contact.publicKey, contact.publicKey) &&
+        _now().difference(existing.createdAt) < _channelMaxAge) {
       return existing;
     }
 
     existing?.close();
+    _outChannel = null;
 
     final endpoints = <({InternetAddress address, int port})>[];
-    if (contact.lastAddress != null && contact.lastPort != null) {
-      try {
-        endpoints.add((
-          address: InternetAddress(contact.lastAddress!),
-          port: contact.lastPort!,
-        ));
-      } catch (_) {}
+    final last = InternetAddress.tryParse(contact.lastAddress ?? '');
+    final lastPort = contact.lastPort;
+    if (last != null && lastPort != null) {
+      endpoints.add((address: last, port: lastPort));
     }
-
     for (final peer in discovery.discoveredPeers.value) {
-      endpoints.add((address: peer.address, port: peer.port));
-    }
-
-    for (final ep in endpoints) {
-      final ch = await _tryConnectEndpoint(contact, ep.address, ep.port);
-      if (ch != null) {
-        _activeOutChannel = ch;
-        return ch;
+      if (!endpoints.any(
+        (e) => e.address == peer.address && e.port == peer.port,
+      )) {
+        endpoints.add((address: peer.address, port: peer.port));
       }
     }
 
+    for (final ep in endpoints) {
+      final managed = await _tryConnectEndpoint(contact, ep.address, ep.port);
+      if (managed != null) {
+        _outChannel = managed;
+        unawaited(_runOutgoingChannelLoop(managed));
+        return managed;
+      }
+    }
     return null;
   }
 
@@ -1026,13 +1085,14 @@ final class LanSessionManager implements SessionManager {
         receiveKey: keys.controlR2I,
       );
 
-      final firstMsg = await channel.receive();
-      if (firstMsg is Status) {
-        final keyHex = base64.encode(contact.publicKey);
-        final updated = Map<String, StatusState>.from(_presence.value);
-        updated[keyHex] = firstMsg.state;
-        _presence.value = Map.unmodifiable(updated);
+      // The responder speaks first with STATUS (protocol v1 §7.3).
+      final first = await channel.receive();
+      if (first is! Status) {
+        channel.close();
+        keys.mediaI2R?.destroy();
+        return null;
       }
+      _setPresence(contact, first.state);
 
       await contacts.updateEndpoint(
         contact.publicKey,
@@ -1057,10 +1117,11 @@ final class LanSessionManager implements SessionManager {
 
   @override
   Future<StatusState?> probe(Contact contact) async {
-    final ch = await _getOrConnectOutChannel(contact);
-    if (ch == null) return null;
-    final keyHex = base64.encode(contact.publicKey);
-    return _presence.value[keyHex];
+    final key = base64.encode(contact.publicKey);
+    // Never swap the channel under a transmission.
+    if (!_isFree) return _presence.value[key];
+    final managed = await _outChannelTo(contact);
+    return managed == null ? null : _presence.value[key];
   }
 
   @override
@@ -1069,34 +1130,24 @@ final class LanSessionManager implements SessionManager {
     _running = false;
 
     discovery.isNetworkAvailable.removeListener(_onNetworkChanged);
+    receiveState.removeListener(_onLocalPolicyChanged);
+    contacts.contacts.removeListener(_onLocalPolicyChanged);
     await _unbind();
 
-    _activeOutChannel?.close();
-    _activeOutChannel = null;
+    final out = _outgoing;
+    if (out != null) await stopTransmission();
+    final incoming = _incoming;
+    if (incoming != null) await _stopIncoming(incoming);
 
-    for (final inCh in _inChannels.values) {
-      inCh.close();
+    _outChannel?.close();
+    _outChannel = null;
+    for (final managed in _inChannels.values) {
+      managed.close();
     }
     _inChannels.clear();
 
-    _maxDurationTimer?.cancel();
-    _vivacityTimer?.cancel();
-    _askingTimer?.cancel();
-    _rxReportTimer?.cancel();
-
-    _mediaSender?.destroy();
-    _mediaSender = null;
-    _mediaReceiver?.destroy();
-    _mediaReceiver = null;
-    await _mediaSocketSub?.cancel();
-    _mediaSocketSub = null;
-    _mediaSocket?.close();
-    _mediaSocket = null;
-    await audioService.stopCapture();
-    await audioService.stopPlayback();
-
-    _activeSessionId = null;
-    _activeContact = null;
+    _unavailableTimer?.cancel();
+    _unavailableTimer = null;
     if (!_disposed) {
       _sessionState.value = const SessionIdle();
     }
@@ -1110,6 +1161,81 @@ final class LanSessionManager implements SessionManager {
     unawaited(audioService.dispose());
     _sessionState.dispose();
     _presence.dispose();
+  }
+}
+
+/// One outgoing transmission, from the press to its end (§8.1).
+final class _Outgoing {
+  _Outgoing(this.contact, this.sessionId);
+
+  final Contact contact;
+  final int sessionId;
+
+  /// Null until the channel is up and `TX_REQUEST` is sent.
+  _ManagedChannel? channel;
+  var talking = false;
+  var framesSent = 0;
+  RawDatagramSocket? socket;
+  MediaSender? sender;
+  Timer? responseTimer;
+  Timer? vivacityTimer;
+  Timer? limitTimer;
+
+  /// Completes on the receiver's answer or when the transmission ends.
+  final answered = Completer<void>();
+
+  void answer() {
+    if (!answered.isCompleted) answered.complete();
+  }
+
+  void cancelTimers() {
+    responseTimer?.cancel();
+    vivacityTimer?.cancel();
+    limitTimer?.cancel();
+  }
+}
+
+/// One incoming transmission, from `TX_REQUEST` to its end (§8.2).
+final class _Incoming {
+  _Incoming({
+    required this.channel,
+    required this.contact,
+    required this.sessionId,
+    required this.device,
+    required DateTime startedAt,
+  }) : lastMediaAt = startedAt;
+
+  final _ManagedChannel channel;
+  final Contact contact;
+  final int sessionId;
+
+  /// Device conditions the request was decided with; later policy changes
+  /// are judged against them (INV-003).
+  final DeviceConditions device;
+
+  var accepted = false;
+  var notifyOnly = false;
+  RawDatagramSocket? socket;
+  StreamSubscription<RawSocketEvent>? socketSubscription;
+  MediaReceiver? receiver;
+  Timer? askTimer;
+  Timer? reportTimer;
+  Timer? limitTimer;
+  var packets = 0;
+  int? firstSeq;
+  int? highestSeq;
+  DateTime lastMediaAt;
+
+  /// Frees speaker, socket and media key (ADR-0005).
+  Future<void> release(AudioService audio) async {
+    askTimer?.cancel();
+    reportTimer?.cancel();
+    limitTimer?.cancel();
+    if (accepted && !notifyOnly) await audio.stopPlayback();
+    receiver?.destroy();
+    receiver = null;
+    await socketSubscription?.cancel();
+    socket?.close();
   }
 }
 

@@ -1,170 +1,77 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neartalk/core/audio/audio_service.dart';
-import 'package:neartalk/core/contacts/contacts.dart';
-import 'package:neartalk/core/identity/identity.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/session/session.dart';
-import 'package:neartalk/core/storage/secure_store.dart';
-import 'package:neartalk/core/transport/discovery.dart';
 
-import '../fake_keystore.dart';
+import 'session_harness.dart';
 
 void main() {
-  group('LanSessionManager end-to-end audio media transmission', () {
-    late Directory dirA;
-    late Directory dirB;
-    late Identity idA;
-    late Identity idB;
-    late ContactsRepository contactsA;
-    late ContactsRepository contactsB;
-    late MemoryPeerDiscovery discoveryA;
-    late MemoryPeerDiscovery discoveryB;
-    late ValueNotifier<ReceiveState> receiveStateA;
-    late ValueNotifier<ReceiveState> receiveStateB;
-    late MemoryAudioService audioA;
-    late MemoryAudioService audioB;
-    late LanSessionManager managerA;
-    late LanSessionManager managerB;
+  group('LanSessionManager media over encrypted UDP', () {
+    late Peer alice;
+    late Peer bob;
 
     setUp(() async {
-      dirA = await Directory.systemTemp.createTemp('session_media_a');
-      dirB = await Directory.systemTemp.createTemp('session_media_b');
-
-      final storeA = SecureStore(dirA, FakeKeystore());
-      final storeB = SecureStore(dirB, FakeKeystore());
-
-      idA = (await IdentityRepository(storeA).loadOrCreate() as Ok<Identity>)
-          .value;
-      idB = (await IdentityRepository(storeB).loadOrCreate() as Ok<Identity>)
-          .value;
-
-      contactsA = ContactsRepository(storeA);
-      contactsB = ContactsRepository(storeB);
-      await contactsA.load();
-      await contactsB.load();
-
-      await contactsA.save(
-        Contact(
-          publicKey: idB.publicKey,
-          deviceId: idB.deviceId,
-          alias: 'Bob',
-          pairingHash: Uint8List(32),
-          status: PairingStatus.paired,
-          since: DateTime.now(),
-        ),
-      );
-      await contactsB.save(
-        Contact(
-          publicKey: idA.publicKey,
-          deviceId: idA.deviceId,
-          alias: 'Alice',
-          pairingHash: Uint8List(32),
-          status: PairingStatus.paired,
-          since: DateTime.now(),
-        ),
-      );
-
-      discoveryA = MemoryPeerDiscovery(
-        ownInstanceName: 'nt-aaaa1111',
-        ownPort: 0,
-      );
-      discoveryB = MemoryPeerDiscovery(
-        ownInstanceName: 'nt-bbbb2222',
-        ownPort: 0,
-      );
-      discoveryA.setNetworkAvailable(true);
-      discoveryB.setNetworkAvailable(true);
-
-      receiveStateA = ValueNotifier(ReceiveState.available);
-      receiveStateB = ValueNotifier(ReceiveState.available);
-
-      audioA = MemoryAudioService(syntheticCapture: true);
-      audioB = MemoryAudioService();
-
-      managerA = LanSessionManager(
-        identity: idA,
-        contacts: contactsA,
-        discovery: discoveryA,
-        receiveState: receiveStateA,
-        audioService: audioA,
-        bindServer: (address, port) => ServerSocket.bind(address, 0),
-      );
-      managerB = LanSessionManager(
-        identity: idB,
-        contacts: contactsB,
-        discovery: discoveryB,
-        receiveState: receiveStateB,
-        audioService: audioB,
-        bindServer: (address, port) => ServerSocket.bind(address, 0),
-      );
+      alice = await Peer.create(syntheticCapture: true);
+      bob = await Peer.create();
+      await alice.pair(bob);
+      await bob.pair(alice);
     });
 
     tearDown(() async {
-      await managerA.stop();
-      await managerB.stop();
-      managerA.dispose();
-      managerB.dispose();
-      discoveryA.dispose();
-      discoveryB.dispose();
-      receiveStateA.dispose();
-      receiveStateB.dispose();
-      idA.privateKey.destroy();
-      idB.privateKey.destroy();
-      try {
-        await dirA.delete(recursive: true);
-      } catch (_) {}
-      try {
-        await dirB.delete(recursive: true);
-      } catch (_) {}
+      await alice.dispose();
+      await bob.dispose();
     });
 
-    test('transmits Opus audio frames over encrypted UDP datagrams', () async {
-      await managerB.start();
-      await managerA.start();
-      final serverBPort = managerB.listeningPort!;
-
-      await contactsA.updateEndpoint(
-        idB.publicKey,
-        address: InternetAddress.loopbackIPv4.address,
-        port: serverBPort,
-      );
-
-      await contactsB.updatePolicy(
-        idA.publicKey,
+    test('Opus frames reach the receiver\'s player intact', () async {
+      await bob.contacts.updatePolicy(
+        alice.identity.publicKey,
         const ContactPolicy(liveVoice: LiveVoice.allow),
       );
 
-      final contactBob = contactsA.find(idB.publicKey)!;
-      final resultFuture = managerA.startTransmission(contactBob);
+      expect(
+        await alice.manager.startTransmission(alice.contactOf(bob)),
+        isA<Ok<void>>(),
+      );
+      expect(alice.audio.isCapturing, isTrue);
+      await eventually(() => bob.audio.playedFrames.length >= 3);
 
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(managerA.sessionState.value, isA<SessionTalking>());
-      expect(managerB.sessionState.value, isA<SessionReceiving>());
+      final played = bob.audio.playedFrames;
+      expect(played.first.frame, hasLength(60), reason: 'constant S (DP-016)');
+      expect(played.first.frame[0], 0x48, reason: 'TOC survived the AEAD');
+      final seqs = [for (final f in played) f.frameSeq];
+      expect(seqs, orderedEquals([...seqs]..sort()), reason: 'in order');
 
-      final result = await resultFuture;
-      expect(result, isA<Ok<void>>());
-
-      // Wait for synthetic frames to be captured, sealed, transmitted, decrypted and pushed
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-
-      expect(audioA.isCapturing, isTrue);
-      expect(audioB.isPlaying, isTrue);
-      expect(audioB.playedFrames, isNotEmpty);
-      expect(audioB.playedFrames.first.frame.length, 60);
-
-      // Stop transmission
-      await managerA.stopTransmission();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-
-      expect(managerA.sessionState.value, isA<SessionIdle>());
-      expect(managerB.sessionState.value, isA<SessionIdle>());
-      expect(audioA.isCapturing, isFalse);
-      expect(audioB.isPlaying, isFalse);
+      await alice.manager.stopTransmission();
+      expect(alice.audio.isCapturing, isFalse);
+      await eventually(() => bob.state is SessionIdle);
+      expect(bob.audio.isPlaying, isFalse);
+      expect(bob.audio.playedFrames, isEmpty, reason: 'nothing kept');
     });
+
+    test(
+      'notify-only receives the stream but plays nothing (ADR-0014)',
+      () async {
+        bob.device = const DeviceConditions(screenLocked: true);
+
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Ok<void>>(),
+        );
+        await eventually(() => bob.state is SessionReceiving);
+        expect((bob.state as SessionReceiving).notifyOnly, isTrue);
+
+        // Frames arrive for a while: the media-silence rule keeps quiet,
+        // and the player stays closed.
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        expect(bob.state, isA<SessionReceiving>());
+        expect(bob.audio.isPlaying, isFalse);
+        expect(bob.audio.playedFrames, isEmpty);
+
+        await alice.manager.stopTransmission();
+        await eventually(() => bob.state is SessionIdle);
+      },
+    );
   });
 }
