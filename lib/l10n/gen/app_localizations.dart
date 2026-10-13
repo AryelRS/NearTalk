@@ -951,6 +951,114 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Entendido'**
   String get safeDegradationActionDismiss;
+
+  /// Rótulo sobre el selector de estado de recepción.
+  ///
+  /// In es, this message translates to:
+  /// **'Recepción'**
+  String get homeReceiveSection;
+
+  /// No description provided for @homeContactsSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Contactos'**
+  String get homeContactsSection;
+
+  /// Rótulo sobre el contacto al que se transmite al pulsar el PTT.
+  ///
+  /// In es, this message translates to:
+  /// **'Hablar con'**
+  String get pttTargetSection;
+
+  /// No description provided for @pttBlocked.
+  ///
+  /// In es, this message translates to:
+  /// **'Bloqueado'**
+  String get pttBlocked;
+
+  /// PTT desactivado mientras se recibe o se responde a una solicitud.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocupado'**
+  String get pttBusy;
+
+  /// No description provided for @incomingRequestTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'{name} quiere hablarte'**
+  String incomingRequestTitle(String name);
+
+  /// No description provided for @incomingRequestHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Si no respondes, se rechaza en unos segundos.'**
+  String get incomingRequestHint;
+
+  /// No description provided for @incomingRequestAccept.
+  ///
+  /// In es, this message translates to:
+  /// **'Escuchar'**
+  String get incomingRequestAccept;
+
+  /// No description provided for @incomingRequestReject.
+  ///
+  /// In es, this message translates to:
+  /// **'Rechazar'**
+  String get incomingRequestReject;
+
+  /// Recepción en modo solo aviso (pantalla bloqueada, ADR-0014): el audio no se reproduce.
+  ///
+  /// In es, this message translates to:
+  /// **'{name} está hablando · sin sonido'**
+  String pttReceivingSilent(String name);
+
+  /// No description provided for @contactFavoriteHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Puede sonar aunque elijas «Solo favoritos».'**
+  String get contactFavoriteHint;
+
+  /// No description provided for @contactBlockHint.
+  ///
+  /// In es, this message translates to:
+  /// **'No podrá hablarte. No se le avisa.'**
+  String get contactBlockHint;
+
+  /// No description provided for @contactLiveVoiceAllowHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Su voz suena en cuanto habla.'**
+  String get contactLiveVoiceAllowHint;
+
+  /// No description provided for @contactLiveVoiceAskHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Te pregunta antes de que suene.'**
+  String get contactLiveVoiceAskHint;
+
+  /// No description provided for @contactLiveVoiceBlockHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Su voz nunca suena.'**
+  String get contactLiveVoiceBlockHint;
+
+  /// No description provided for @contactLockedScreenNotifyHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ves que habla, sin sonido.'**
+  String get contactLockedScreenNotifyHint;
+
+  /// No description provided for @contactLockedScreenSpeakerHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Suena aunque el teléfono esté bloqueado.'**
+  String get contactLockedScreenSpeakerHint;
+
+  /// No description provided for @contactLockedScreenBlockHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ni sonido ni aviso.'**
+  String get contactLockedScreenBlockHint;
 }
 
 class _AppLocalizationsDelegate

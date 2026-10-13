@@ -502,4 +502,65 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get safeDegradationActionDismiss => 'Entendido';
+
+  @override
+  String get homeReceiveSection => 'Recepción';
+
+  @override
+  String get homeContactsSection => 'Contactos';
+
+  @override
+  String get pttTargetSection => 'Hablar con';
+
+  @override
+  String get pttBlocked => 'Bloqueado';
+
+  @override
+  String get pttBusy => 'Ocupado';
+
+  @override
+  String incomingRequestTitle(String name) {
+    return '$name quiere hablarte';
+  }
+
+  @override
+  String get incomingRequestHint =>
+      'Si no respondes, se rechaza en unos segundos.';
+
+  @override
+  String get incomingRequestAccept => 'Escuchar';
+
+  @override
+  String get incomingRequestReject => 'Rechazar';
+
+  @override
+  String pttReceivingSilent(String name) {
+    return '$name está hablando · sin sonido';
+  }
+
+  @override
+  String get contactFavoriteHint =>
+      'Puede sonar aunque elijas «Solo favoritos».';
+
+  @override
+  String get contactBlockHint => 'No podrá hablarte. No se le avisa.';
+
+  @override
+  String get contactLiveVoiceAllowHint => 'Su voz suena en cuanto habla.';
+
+  @override
+  String get contactLiveVoiceAskHint => 'Te pregunta antes de que suene.';
+
+  @override
+  String get contactLiveVoiceBlockHint => 'Su voz nunca suena.';
+
+  @override
+  String get contactLockedScreenNotifyHint => 'Ves que habla, sin sonido.';
+
+  @override
+  String get contactLockedScreenSpeakerHint =>
+      'Suena aunque el teléfono esté bloqueado.';
+
+  @override
+  String get contactLockedScreenBlockHint => 'Ni sonido ni aviso.';
 }

@@ -240,5 +240,49 @@
     }
   },
   "safeDegradationActionBattery": "Ajustes de batería",
-  "safeDegradationActionDismiss": "Entendido"
+  "safeDegradationActionDismiss": "Entendido",
+  "homeReceiveSection": "Recepción",
+  "@homeReceiveSection": {
+    "description": "Rótulo sobre el selector de estado de recepción."
+  },
+  "homeContactsSection": "Contactos",
+  "pttTargetSection": "Hablar con",
+  "@pttTargetSection": {
+    "description": "Rótulo sobre el contacto al que se transmite al pulsar el PTT."
+  },
+  "pttBlocked": "Bloqueado",
+  "pttBusy": "Ocupado",
+  "@pttBusy": {
+    "description": "PTT desactivado mientras se recibe o se responde a una solicitud."
+  },
+  "incomingRequestTitle": "{name} quiere hablarte",
+  "@incomingRequestTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "incomingRequestHint": "Si no respondes, se rechaza en unos segundos.",
+  "incomingRequestAccept": "Escuchar",
+  "incomingRequestReject": "Rechazar",
+  "pttReceivingSilent": "{name} está hablando · sin sonido",
+  "@pttReceivingSilent": {
+    "description": "Recepción en modo solo aviso (pantalla bloqueada, ADR-0014): el audio no se reproduce.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "contactFavoriteHint": "Puede sonar aunque elijas «Solo favoritos».",
+  "contactBlockHint": "No podrá hablarte. No se le avisa.",
+  "contactLiveVoiceAllowHint": "Su voz suena en cuanto habla.",
+  "contactLiveVoiceAskHint": "Te pregunta antes de que suene.",
+  "contactLiveVoiceBlockHint": "Su voz nunca suena.",
+  "contactLockedScreenNotifyHint": "Ves que habla, sin sonido.",
+  "contactLockedScreenSpeakerHint": "Suena aunque el teléfono esté bloqueado.",
+  "contactLockedScreenBlockHint": "Ni sonido ni aviso."
 }
