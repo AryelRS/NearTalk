@@ -132,6 +132,71 @@ void main() {
     expect(r.contacts.value, hasLength(1));
   });
 
+  test('the last endpoint persists and can be forgotten (R-020)', () async {
+    final r = repository();
+    await r.load();
+    final key = Uint8List(32)..fillRange(0, 32, 1);
+    await r.save(_contact(1));
+
+    await r.updateEndpoint(key, address: '192.168.1.20', port: 47110);
+    final again = repository();
+    await again.load();
+    expect(again.find(key)!.lastAddress, '192.168.1.20');
+    expect(again.find(key)!.lastPort, 47110);
+
+    await again.clearEndpoint(key);
+    final third = repository();
+    await third.load();
+    expect(third.find(key)!.lastAddress, isNull);
+    expect(third.find(key)!.lastPort, isNull);
+  });
+
+  test(
+    'a changed contact keeps changes made meanwhile (no stale copy)',
+    () async {
+      final r = repository();
+      await r.load();
+      final key = Uint8List(32)..fillRange(0, 32, 1);
+      await r.save(_contact(1));
+
+      // Two writers that each read "their" contact first.
+      await Future.wait([
+        r.setFavorite(key, true),
+        r.updateEndpoint(key, address: '10.0.0.2', port: 47110),
+        r.rename(key, 'Ana'),
+      ]);
+      final c = r.find(key)!;
+      expect(c.policy.favorite, isTrue);
+      expect(c.lastAddress, '10.0.0.2');
+      expect(c.alias, 'Ana');
+    },
+  );
+
+  test(
+    'a malformed contacts document fails for good, never half-read',
+    () async {
+      await store.writeJson(
+        'contacts',
+        schemaVersion: 1,
+        document: {
+          'contacts': [
+            {'publicKey': 'not base64!', 'alias': 3},
+          ],
+        },
+      );
+      final r = repository();
+      expect(
+        await r.load(),
+        isA<Err<void>>().having(
+          (e) => (e.failure as StorageFailure).permanent,
+          'permanent',
+          isTrue,
+        ),
+      );
+      expect(r.contacts.value, isEmpty);
+    },
+  );
+
   test('a document of another schema version is refused', () async {
     await store.writeJson(
       'contacts',
