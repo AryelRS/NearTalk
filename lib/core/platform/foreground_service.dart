@@ -85,15 +85,20 @@ abstract class ForegroundPlatform {
 
 /// Production implementation of [ForegroundPlatform] using MethodChannel.
 class MethodChannelForegroundPlatform implements ForegroundPlatform {
-  MethodChannelForegroundPlatform({MethodChannel? channel})
+  MethodChannelForegroundPlatform({MethodChannel? channel, bool? isAndroid})
     : _channel =
-          channel ?? const MethodChannel('org.neartalk/foreground_service') {
+          channel ?? const MethodChannel('org.neartalk/foreground_service'),
+      _isAndroid = isAndroid ?? Platform.isAndroid {
     try {
       _channel.setMethodCallHandler(_handleMethodCall);
     } catch (_) {}
   }
 
   final MethodChannel _channel;
+
+  /// Off Android every call is a no-op; tests pretend to be Android.
+  final bool _isAndroid;
+
   final _actionsController = StreamController<ForegroundAction>.broadcast();
   final _restartsController = StreamController<bool>.broadcast();
 
@@ -123,7 +128,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<void> startService({required ReceiveState state}) async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod('startService', {'state': state.name});
     } catch (_) {}
@@ -131,7 +136,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<void> updateService({required ReceiveState state}) async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod('updateService', {'state': state.name});
     } catch (_) {}
@@ -139,7 +144,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<void> stopService() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod('stopService');
     } catch (_) {}
@@ -147,7 +152,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<bool> isServiceRunning() async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     try {
       final res = await _channel.invokeMethod<bool>('isServiceRunning');
       return res ?? false;
@@ -158,7 +163,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<bool> isSystemDndActive() async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     try {
       final res = await _channel.invokeMethod<bool>('isSystemDndActive');
       return res ?? false;
@@ -169,7 +174,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<bool> isScreenLocked() async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     try {
       final res = await _channel.invokeMethod<bool>('isScreenLocked');
       return res ?? false;
@@ -180,7 +185,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<ExitInfo?> getLastExitInfo() async {
-    if (!Platform.isAndroid) return null;
+    if (!_isAndroid) return null;
     try {
       final map = await _channel.invokeMapMethod<String, dynamic>(
         'getLastExitInfo',
@@ -200,7 +205,7 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<void> openBatteryOptimizationSettings() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod('openBatteryOptimizationSettings');
     } catch (_) {}

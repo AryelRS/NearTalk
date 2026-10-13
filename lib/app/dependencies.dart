@@ -18,13 +18,26 @@ import 'package:neartalk/core/storage/secure_store.dart';
 import 'package:neartalk/core/transport/discovery.dart';
 import 'package:neartalk/core/transport/presence.dart';
 
+/// What the receiver policy needs from the device, read again for every
+/// incoming request (OQ-011, ADR-0014).
+@visibleForTesting
+Future<DeviceConditions> readDeviceConditions(ForegroundPlatform fg) async {
+  final (screenLocked, systemDoNotDisturb) = await (
+    fg.isScreenLocked(),
+    fg.isSystemDndActive(),
+  ).wait;
+  return DeviceConditions(
+    screenLocked: screenLocked,
+    systemDoNotDisturb: systemDoNotDisturb,
+  );
+}
+
 /// App-wide services, created once by `main.dart` and passed down explicitly
 /// (ADR-0004, `architecture.md` §7).
 final class AppDependencies {
   AppDependencies._(
     this.identity,
     this._actionsSubscription,
-    this._restartsSubscription,
     this._receiveStateListener, {
     required this.contacts,
     required this.settings,
@@ -48,7 +61,6 @@ final class AppDependencies {
   final ValueNotifier<ExitInfo?> lastExitInfo;
 
   final StreamSubscription<ForegroundAction> _actionsSubscription;
-  final StreamSubscription<bool> _restartsSubscription;
   final VoidCallback _receiveStateListener;
 
   /// Exposes [session] as a [PresenceManager] for backwards compatibility.
@@ -105,53 +117,40 @@ final class AppDependencies {
                     discovery: disc,
                     receiveState: settings.receiveState,
                     audioService: audio,
-                    deviceConditionsProvider: () async {
-                      final dnd = await fg.isSystemDndActive();
-                      final locked = await fg.isScreenLocked();
-                      return DeviceConditions(
-                        screenLocked: locked,
-                        systemDoNotDisturb: dnd,
-                        inPhoneCall: false,
-                      );
-                    },
+                    deviceConditionsProvider: () => readDeviceConditions(fg),
                   ));
 
-        // Synchronize foreground service with receive state
+        // The service keeps reception alive while it can happen (ADR-0002).
         final initialState = settings.receiveState.value;
         if (initialState == ReceiveState.available ||
             initialState == ReceiveState.favoritesOnly) {
           await fg.startService(state: initialState);
         }
 
+        // Platform calls never throw (MethodChannelForegroundPlatform swallows
+        // errors), so the listeners below fire and forget.
         void onReceiveStateChanged() {
           final currentState = settings.receiveState.value;
           switch (currentState) {
             case ReceiveState.available || ReceiveState.favoritesOnly:
-              fg.startService(state: currentState);
+              unawaited(fg.startService(state: currentState));
             case ReceiveState.doNotDisturb:
-              fg.updateService(state: currentState);
+              unawaited(fg.updateService(state: currentState));
             case ReceiveState.offline:
-              fg.stopService();
+              unawaited(fg.stopService());
           }
         }
 
         settings.receiveState.addListener(onReceiveStateChanged);
 
-        // ignore: cancel_subscriptions
+        // ignore: cancel_subscriptions, cancelled in dispose
         final actionsSub = fg.actions.listen((action) {
-          switch (action) {
-            case ForegroundAction.dnd:
-              settings.update(receiveState: ReceiveState.doNotDisturb);
-            case ForegroundAction.disconnect:
-              settings.update(receiveState: ReceiveState.offline);
-          }
-        });
-
-        // ignore: cancel_subscriptions
-        final restartsSub = fg.restarts.listen((restarted) {
-          if (restarted) {
-            // Service was restarted by system: start in conservative state (ADR-0002).
-          }
+          final next = switch (action) {
+            ForegroundAction.dnd => ReceiveState.doNotDisturb,
+            ForegroundAction.disconnect => ReceiveState.offline,
+          };
+          // A failed write keeps the previous state visible (T-38).
+          unawaited(settings.update(receiveState: next));
         });
 
         await disc.start();
@@ -161,7 +160,6 @@ final class AppDependencies {
           AppDependencies._(
             value,
             actionsSub,
-            restartsSub,
             onReceiveStateChanged,
             contacts: contacts,
             settings: settings,
@@ -178,12 +176,12 @@ final class AppDependencies {
   /// Stops discovery, session, foreground listeners and audio.
   void dispose() {
     settings.receiveState.removeListener(_receiveStateListener);
-    _actionsSubscription.cancel();
-    _restartsSubscription.cancel();
+    unawaited(_actionsSubscription.cancel());
     discovery.dispose();
     session.dispose();
-    audioService.dispose();
+    unawaited(audioService.dispose());
     foreground.dispose();
+    lastExitInfo.dispose();
   }
 
   /// Starts over after a permanent failure (T-34): deletes every document

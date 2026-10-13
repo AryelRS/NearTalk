@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/app/dependencies.dart';
 import 'package:neartalk/core/platform/foreground_service.dart';
@@ -15,141 +16,228 @@ import '../fake_keystore.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  group('MemoryForegroundPlatform', () {
-    test('tracks service running state and updates', () async {
-      final fg = MemoryForegroundPlatform();
-      expect(await fg.isServiceRunning(), isFalse);
+  group('MethodChannelForegroundPlatform (the Kotlin contract)', () {
+    const channel = MethodChannel('org.neartalk/foreground_service');
+    late List<MethodCall> calls;
+    late Object? Function(MethodCall call) answer;
+    late MethodChannelForegroundPlatform platform;
 
-      await fg.startService(state: ReceiveState.available);
-      expect(await fg.isServiceRunning(), isTrue);
-      expect(fg.lastState, ReceiveState.available);
-
-      await fg.updateService(state: ReceiveState.favoritesOnly);
-      expect(fg.lastState, ReceiveState.favoritesOnly);
-
-      await fg.stopService();
-      expect(await fg.isServiceRunning(), isFalse);
+    setUp(() {
+      calls = [];
+      answer = (_) => null;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return answer(call);
+      });
+      platform = MethodChannelForegroundPlatform(isAndroid: true);
     });
 
-    test('emits notification actions and restart events', () async {
-      final fg = MemoryForegroundPlatform();
-
-      final actions = <ForegroundAction>[];
-      final sub = fg.actions.listen(actions.add);
-
-      fg.emitAction(ForegroundAction.dnd);
-      fg.emitAction(ForegroundAction.disconnect);
-      await pumpEventQueue();
-
-      expect(actions, [ForegroundAction.dnd, ForegroundAction.disconnect]);
-      await sub.cancel();
+    tearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      platform.dispose();
     });
 
-    test('reports system DND and screen lock conditions', () async {
-      final fg = MemoryForegroundPlatform(
-        systemDndActive: true,
-        screenLocked: true,
-        lastExitInfo: ExitInfo(
-          reason: 10,
-          description: 'OneKeyClean',
-          timestamp: DateTime(2026, 10, 12, 14, 30),
-          wasKilledBySystem: true,
-        ),
+    test('sends the receive state by name', () async {
+      await platform.startService(state: ReceiveState.favoritesOnly);
+      await platform.updateService(state: ReceiveState.doNotDisturb);
+      await platform.stopService();
+
+      expect(
+        [for (final c in calls) c.method],
+        ['startService', 'updateService', 'stopService'],
       );
+      expect(calls[0].arguments, {'state': 'favoritesOnly'});
+      expect(calls[1].arguments, {'state': 'doNotDisturb'});
+    });
 
-      expect(await fg.isSystemDndActive(), isTrue);
-      expect(await fg.isScreenLocked(), isTrue);
-      final exit = await fg.getLastExitInfo();
-      expect(exit?.wasKilledBySystem, isTrue);
-      expect(exit?.description, 'OneKeyClean');
+    test('reads device conditions', () async {
+      answer = (call) => switch (call.method) {
+        'isSystemDndActive' => true,
+        'isScreenLocked' => false,
+        'isServiceRunning' => true,
+        _ => null,
+      };
+      expect(await platform.isSystemDndActive(), isTrue);
+      expect(await platform.isScreenLocked(), isFalse);
+      expect(await platform.isServiceRunning(), isTrue);
+    });
 
-      await fg.openBatteryOptimizationSettings();
-      expect(fg.batterySettingsOpenedCount, 1);
+    test('parses the previous exit (spec §12)', () async {
+      answer = (_) => {
+        'reason': 10,
+        'description': 'OneKeyClean',
+        'timestamp': DateTime.utc(2026, 10, 12, 14, 30).millisecondsSinceEpoch,
+        'wasKilledBySystem': true,
+      };
+      final exit = await platform.getLastExitInfo();
+      expect(exit, isNotNull);
+      expect(exit!.reason, 10);
+      expect(exit.description, 'OneKeyClean');
+      expect(exit.wasKilledBySystem, isTrue);
+      expect(exit.timestamp.toUtc(), DateTime.utc(2026, 10, 12, 14, 30));
+    });
+
+    test('a missing exit or missing fields never throw', () async {
+      expect(await platform.getLastExitInfo(), isNull);
+
+      answer = (_) => <String, Object?>{};
+      final exit = await platform.getLastExitInfo();
+      expect(exit!.wasKilledBySystem, isFalse, reason: 'safe default');
+      expect(exit.description, isEmpty);
+    });
+
+    test('platform errors degrade to safe answers', () async {
+      answer = (_) => throw PlatformException(code: 'unavailable');
+      await platform.startService(state: ReceiveState.available);
+      expect(await platform.isServiceRunning(), isFalse);
+      expect(
+        await platform.isSystemDndActive(),
+        isFalse,
+        reason: 'the receiver policy still applies its own state',
+      );
+      expect(await platform.isScreenLocked(), isFalse);
+      expect(await platform.getLastExitInfo(), isNull);
+    });
+
+    test(
+      'notification buttons arrive as actions; unknown ones are ignored',
+      () async {
+        final actions = <ForegroundAction>[];
+        final restarts = <bool>[];
+        final subscriptions = [
+          platform.actions.listen(actions.add),
+          platform.restarts.listen(restarts.add),
+        ];
+        addTearDown(() async {
+          for (final s in subscriptions) {
+            await s.cancel();
+          }
+        });
+
+        Future<void> fromKotlin(String method, Object? arguments) =>
+            messenger.handlePlatformMessage(
+              channel.name,
+              channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+              (_) {},
+            );
+
+        await fromKotlin('onNotificationAction', 'dnd');
+        await fromKotlin('onNotificationAction', 'disconnect');
+        await fromKotlin('onNotificationAction', 'unexpected');
+        await fromKotlin('onServiceStarted', {'restarted': true});
+        await pumpEventQueue();
+
+        expect(actions, [ForegroundAction.dnd, ForegroundAction.disconnect]);
+        expect(restarts, [true]);
+      },
+    );
+
+    test('off Android nothing reaches the channel', () async {
+      final desktop = MethodChannelForegroundPlatform(isAndroid: false);
+      addTearDown(desktop.dispose);
+      await desktop.startService(state: ReceiveState.available);
+      expect(await desktop.isSystemDndActive(), isFalse);
+      expect(calls, isEmpty);
     });
   });
 
-  group('Foreground service integration with AppDependencies', () {
-    late Directory tempDir;
-    late SecureStore store;
+  group('AppDependencies and the foreground service', () {
+    late Directory dir;
+    late FakeKeystore keystore;
     late MemoryForegroundPlatform fg;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('neartalk_fg_test');
-      store = SecureStore(tempDir, FakeKeystore());
+      dir = await Directory.systemTemp.createTemp('neartalk_fg_test');
+      keystore = FakeKeystore();
       fg = MemoryForegroundPlatform();
     });
 
-    tearDown(() async {
-      try {
-        if (tempDir.existsSync()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
-    });
+    tearDown(() => dir.delete(recursive: true));
 
-    test('synchronizes service lifecycle with receive state', () async {
-      final depsResult = await AppDependencies.open(
-        store,
+    Future<AppDependencies> open() async {
+      final opened = await AppDependencies.open(
+        SecureStore(dir, keystore),
         foregroundPlatform: fg,
         discovery: MemoryPeerDiscovery(),
         session: MemorySessionManager(),
       );
-      expect(depsResult, isA<Ok<AppDependencies>>());
-      final deps = (depsResult as Ok<AppDependencies>).value;
+      final deps = (opened as Ok<AppDependencies>).value;
+      addTearDown(deps.dispose);
+      return deps;
+    }
 
-      // Initial state is available: service started
-      expect(await fg.isServiceRunning(), isTrue);
+    test('the service follows the receive state', () async {
+      final deps = await open();
+      expect(await fg.isServiceRunning(), isTrue, reason: 'available at boot');
       expect(fg.lastState, ReceiveState.available);
 
-      // Transition to DND
       await deps.settings.update(receiveState: ReceiveState.doNotDisturb);
       expect(fg.lastState, ReceiveState.doNotDisturb);
 
-      // Transition to Offline
       await deps.settings.update(receiveState: ReceiveState.offline);
       expect(await fg.isServiceRunning(), isFalse);
 
-      deps.dispose();
+      await deps.settings.update(receiveState: ReceiveState.favoritesOnly);
+      expect(await fg.isServiceRunning(), isTrue);
+      expect(fg.lastState, ReceiveState.favoritesOnly);
     });
 
-    test('notification action buttons update settings state', () async {
-      final depsResult = await AppDependencies.open(
-        store,
-        foregroundPlatform: fg,
-        discovery: MemoryPeerDiscovery(),
-        session: MemorySessionManager(),
-      );
-      final deps = (depsResult as Ok<AppDependencies>).value;
+    test('no service at boot when the saved state is offline', () async {
+      final first = await open();
+      await first.settings.update(receiveState: ReceiveState.offline);
+      fg = MemoryForegroundPlatform();
 
-      // Notification action: DND
+      await open();
+      expect(await fg.isServiceRunning(), isFalse);
+    });
+
+    test('notification buttons change the saved receive state', () async {
+      final deps = await open();
+
       fg.emitAction(ForegroundAction.dnd);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await pumpEventQueue();
+      await deps.settings.update(); // waits for the queued write
       expect(deps.settings.receiveState.value, ReceiveState.doNotDisturb);
 
-      // Notification action: Disconnect
       fg.emitAction(ForegroundAction.disconnect);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await pumpEventQueue();
+      await deps.settings.update();
       expect(deps.settings.receiveState.value, ReceiveState.offline);
-
-      deps.dispose();
+      expect(await fg.isServiceRunning(), isFalse);
     });
 
-    test('reads system conditions through foreground platform', () async {
-      fg.systemDndActive = true;
-      fg.screenLocked = true;
-      final depsResult = await AppDependencies.open(
-        store,
-        foregroundPlatform: fg,
-        discovery: MemoryPeerDiscovery(),
-        session: MemorySessionManager(),
+    test('the previous system kill is offered once, then dismissed', () async {
+      fg.lastExitInfo = ExitInfo(
+        reason: 10,
+        description: 'OneKeyClean',
+        timestamp: DateTime(2026, 10, 12, 14, 30),
+        wasKilledBySystem: true,
       );
-      final deps = (depsResult as Ok<AppDependencies>).value;
-
-      expect(await deps.foreground.isSystemDndActive(), isTrue);
-      expect(await deps.foreground.isScreenLocked(), isTrue);
-
-      deps.dispose();
+      final deps = await open();
+      expect(deps.lastExitInfo.value?.wasKilledBySystem, isTrue);
+      deps.dismissLastExitInfo();
+      expect(deps.lastExitInfo.value, isNull);
     });
+  });
+
+  test('receiver policy reads lock screen and system DND (OQ-011)', () async {
+    final fg = MemoryForegroundPlatform(
+      systemDndActive: true,
+      screenLocked: true,
+    );
+    final conditions = await readDeviceConditions(fg);
+    expect(conditions.systemDoNotDisturb, isTrue);
+    expect(conditions.screenLocked, isTrue);
+    expect(conditions.inPhoneCall, isFalse);
+
+    fg
+      ..systemDndActive = false
+      ..screenLocked = false;
+    final later = await readDeviceConditions(fg);
+    expect(later.systemDoNotDisturb, isFalse, reason: 'read on every request');
+    expect(later.screenLocked, isFalse);
   });
 }
