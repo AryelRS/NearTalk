@@ -6,6 +6,8 @@ import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 import 'package:neartalk/shared/ui_state.dart';
+import 'package:neartalk/shared/widgets/notice_banner.dart';
+import 'package:neartalk/shared/widgets/signal_rings.dart';
 
 /// Renders every [UiState] consistently (design.md §6). Screens only provide
 /// the success content and, optionally, their own empty state and actions.
@@ -56,6 +58,7 @@ class StateView<T> extends StatelessWidget {
             ),
       Failed() => StateMessage(
         icon: Icons.error_outline,
+        tone: StateTone.problem,
         title: l10n.stateErrorTitle,
         message: l10n.stateErrorMessage,
         action: onRetry == null
@@ -106,8 +109,13 @@ class StateView<T> extends StatelessWidget {
       };
 }
 
-/// Centered icon + title + message + optional action. Scrolls when the text
-/// is scaled up so nothing is clipped.
+/// What a [StateMessage] is about: its beacon is tonal for neutral and good
+/// news, error-toned when something went wrong.
+enum StateTone { neutral, problem }
+
+/// Centered beacon + title + message + optional action. Scrolls when the
+/// text is scaled up so nothing is clipped. The beacon (icon in a tonal disc
+/// with signal rings) is the shared look of empty, result and error states.
 class StateMessage extends StatelessWidget {
   const StateMessage({
     super.key,
@@ -115,12 +123,14 @@ class StateMessage extends StatelessWidget {
     required this.title,
     required this.message,
     this.action,
+    this.tone = StateTone.neutral,
   });
 
   final IconData icon;
   final String title;
   final String message;
   final Widget? action;
+  final StateTone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -134,14 +144,8 @@ class StateMessage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ExcludeSemantics(
-                child: Icon(
-                  icon,
-                  size: Spacing.xxxl,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: Spacing.md),
+              Beacon(icon: icon, tone: tone),
+              const SizedBox(height: Spacing.lg),
               Semantics(
                 header: true,
                 child: Text(
@@ -170,6 +174,42 @@ class StateMessage extends StatelessWidget {
   }
 }
 
+/// An icon in a tonal disc with signal rings: the head of every state
+/// message and of screens that introduce a step (design.md §4.9).
+class Beacon extends StatelessWidget {
+  const Beacon({super.key, required this.icon, this.tone = StateTone.neutral});
+
+  final IconData icon;
+  final StateTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (disc, glyph, rings) = switch (tone) {
+      StateTone.neutral => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+        scheme.primary,
+      ),
+      StateTone.problem => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        scheme.error,
+      ),
+    };
+    return ExcludeSemantics(
+      child: SignalRings(
+        diameter: IconSizes.hero + Spacing.xl,
+        color: rings,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: disc, shape: const CircleBorder()),
+          child: Icon(icon, size: IconSizes.xl, color: glyph),
+        ),
+      ),
+    );
+  }
+}
+
 /// Content with a discreet notice on top (offline with cached data, partial).
 class _WithNotice extends StatelessWidget {
   const _WithNotice({
@@ -184,34 +224,11 @@ class _WithNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Semantics(
-          liveRegion: true,
-          child: ColoredBox(
-            color: scheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Spacing.lg,
-                vertical: Spacing.sm,
-              ),
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(icon, color: scheme.onSecondaryContainer),
-                  ),
-                  const SizedBox(width: Spacing.sm),
-                  Expanded(
-                    child: Text(
-                      notice,
-                      style: TextStyle(color: scheme.onSecondaryContainer),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        Padding(
+          padding: const EdgeInsets.all(Spacing.sm),
+          child: NoticeBanner(icon: icon, message: notice),
         ),
         Expanded(child: child),
       ],
