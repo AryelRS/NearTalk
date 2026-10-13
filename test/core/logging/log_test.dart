@@ -5,9 +5,16 @@ import 'package:neartalk/core/logging/log.dart';
 
 void main() {
   final lines = <String>[];
+  final originalSink = Log.sink;
+  final originalThreshold = Log.threshold;
   setUp(() {
     lines.clear();
     Log.sink = lines.add;
+  });
+  // Log is global: leave it as other test files expect it.
+  tearDown(() {
+    Log.sink = originalSink;
+    Log.threshold = originalThreshold;
   });
 
   test(
