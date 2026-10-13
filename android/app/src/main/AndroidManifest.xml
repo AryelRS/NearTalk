@@ -13,13 +13,20 @@
         tools:replace="android:required" />
     <!-- Capturing microphone for PTT voice transmission (FR-003, F1.7). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Persistent foreground service for receiving audio with screen locked (FR-006, F1.8). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Notification permission for persistent receiver notification on Android 13+ (API 33+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Keep CPU awake during active reception sessions (F1.8). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <!-- Implied by CameraX's storage permission, and added by media3 (camera video). -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <application
         android:label="NearTalk"
-        android:name="${applicationName}"
+        android:name=".NearTalkApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:allowAudioPlaybackCapture="false"
@@ -55,6 +62,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Persistent receiver service keeping process alive while AVAILABLE/FAVORITES_ONLY (ADR-0002). -->
+        <service
+            android:name=".ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- BroadcastReceiver for immutable action buttons in the persistent notification (DND, Disconnect). -->
+        <receiver
+            android:name=".NotificationActionReceiver"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

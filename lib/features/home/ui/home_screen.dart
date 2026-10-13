@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/platform/device.dart';
+import 'package:neartalk/core/platform/foreground_service.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/core/session/session.dart';
@@ -32,6 +33,9 @@ class HomeScreen extends StatefulWidget {
     this.presence,
     this.session,
     this.sessionState,
+    this.lastExitInfo,
+    this.onDismissExitInfo,
+    this.onOpenBatterySettings,
     this.onStartTransmission,
     this.onStopTransmission,
     required this.onPair,
@@ -51,6 +55,9 @@ class HomeScreen extends StatefulWidget {
   final ValueListenable<Map<String, StatusState>>? presence;
   final SessionManager? session;
   final ValueListenable<SessionState>? sessionState;
+  final ValueListenable<ExitInfo?>? lastExitInfo;
+  final VoidCallback? onDismissExitInfo;
+  final VoidCallback? onOpenBatterySettings;
   final void Function(Contact contact)? onStartTransmission;
   final VoidCallback? onStopTransmission;
   final VoidCallback onPair;
@@ -85,6 +92,25 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.sessionState ??
       widget.session?.sessionState ??
       ValueNotifier<SessionState>(const SessionIdle());
+
+  Future<void> _handleSetReceiveState(ReceiveState state) async {
+    if (state == ReceiveState.available ||
+        state == ReceiveState.favoritesOnly) {
+      final hasNotificationPerm = await Device.hasNotificationPermission();
+      if (!hasNotificationPerm && mounted) {
+        final l10n = AppLocalizations.of(context);
+        final accepted = await PermissionRationaleDialog.show(
+          context,
+          title: l10n.permissionNotificationRationaleTitle,
+          message: l10n.permissionNotificationRationaleMessage,
+        );
+        if (accepted) {
+          await Device.requestNotificationPermission();
+        }
+      }
+    }
+    await widget.onSetReceiveState(state);
+  }
 
   Future<void> _handleStartTransmission(Contact contact) async {
     if (contact.policy.blocked) return;
@@ -155,11 +181,78 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (context, state, _) => ReceiveStateSelector(
                         current: state,
                         canReceive: canRecv,
-                        onChanged: widget.onSetReceiveState,
+                        onChanged: _handleSetReceiveState,
                       ),
                     ),
               ),
             ),
+            if (widget.lastExitInfo != null)
+              ValueListenableBuilder<ExitInfo?>(
+                valueListenable: widget.lastExitInfo!,
+                builder: (context, exit, _) {
+                  if (exit == null || !exit.wasKilledBySystem) {
+                    return const SizedBox.shrink();
+                  }
+                  final timeStr =
+                      '${exit.timestamp.hour.toString().padLeft(2, '0')}:${exit.timestamp.minute.toString().padLeft(2, '0')}';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Spacing.lg,
+                      vertical: Spacing.xs,
+                    ),
+                    child: Card(
+                      color: theme.colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(Spacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.battery_alert,
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: Spacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    l10n.safeDegradationTitle,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: theme.colorScheme.onErrorContainer,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.onDismissExitInfo != null)
+                                  IconButton(
+                                    icon: const Icon(Icons.close),
+                                    color: theme.colorScheme.onErrorContainer,
+                                    tooltip: l10n.safeDegradationActionDismiss,
+                                    onPressed: widget.onDismissExitInfo,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: Spacing.xs),
+                            Text(
+                              l10n.safeDegradationMessage(timeStr),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
+                            if (widget.onOpenBatterySettings != null) ...[
+                              const SizedBox(height: Spacing.sm),
+                              FilledButton.tonal(
+                                onPressed: widget.onOpenBatterySettings,
+                                child: Text(l10n.safeDegradationActionBattery),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             if (widget.clientIsolationSuspected != null)
               ValueListenableBuilder<bool>(
                 valueListenable: widget.clientIsolationSuspected!,

@@ -67,6 +67,32 @@ abstract final class Device {
       return false;
     }
   }
+
+  /// Checks if POST_NOTIFICATIONS permission is currently granted (API 33+).
+  static Future<bool> hasNotificationPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final res = await _channel.invokeMethod<bool>(
+        'hasNotificationPermission',
+      );
+      return res ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Requests POST_NOTIFICATIONS permission at runtime (API 33+).
+  static Future<bool> requestNotificationPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final res = await _channel.invokeMethod<bool>(
+        'requestNotificationPermission',
+      );
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 /// Whether [target] is a host of one of [networks]: same subnet, and not its

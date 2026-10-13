@@ -207,6 +207,7 @@ final class LanSessionManager implements SessionManager {
     required this.receiveState,
     AudioService? audioService,
     this.maxTransmissionDuration = const Duration(seconds: 60),
+    this._deviceConditionsProvider,
     Future<ServerSocket> Function(dynamic, int)? bindServer,
     Future<Socket> Function(dynamic, int, {Duration? timeout})? connectSocket,
     Future<RawDatagramSocket> Function(dynamic, int)? bindDatagramSocket,
@@ -231,6 +232,7 @@ final class LanSessionManager implements SessionManager {
   final ValueListenable<ReceiveState> receiveState;
   final AudioService audioService;
   final Duration maxTransmissionDuration;
+  final Future<DeviceConditions> Function()? _deviceConditionsProvider;
   final Future<ServerSocket> Function(dynamic, int) _bindServer;
   final Future<Socket> Function(dynamic, int, {Duration? timeout})
   _connectSocket;
@@ -486,14 +488,15 @@ final class LanSessionManager implements SessionManager {
     final currentContact =
         contacts.find(managed.contact.publicKey) ?? managed.contact;
 
+    final provider = _deviceConditionsProvider;
+    final device = provider != null
+        ? await provider()
+        : const DeviceConditions();
+
     final decision = decideVoice(
       policy: currentContact.policy,
       state: receiveState.value,
-      device: const DeviceConditions(
-        screenLocked: false,
-        systemDoNotDisturb: false,
-        inPhoneCall: false,
-      ),
+      device: device,
     );
 
     switch (decision) {

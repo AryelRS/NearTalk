@@ -62,6 +62,9 @@ class _Home extends StatelessWidget {
     clientIsolationSuspected: deps.discovery.clientIsolationSuspected,
     presence: deps.presence.presence,
     session: deps.session,
+    lastExitInfo: deps.lastExitInfo,
+    onDismissExitInfo: deps.dismissLastExitInfo,
+    onOpenBatterySettings: deps.foreground.openBatteryOptimizationSettings,
     onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
     onRename: (contact, alias) async =>
         await deps.contacts.rename(contact.publicKey, alias) is Ok,

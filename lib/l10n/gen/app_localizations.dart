@@ -909,6 +909,48 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Ahora no'**
   String get permissionActionNotNow;
+
+  /// No description provided for @permissionNotificationRationaleTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'NearTalk necesita mostrar notificaciones'**
+  String get permissionNotificationRationaleTitle;
+
+  /// No description provided for @permissionNotificationRationaleMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Para mantener el servicio de recepción activo en segundo plano y recibir voz con la pantalla bloqueada.'**
+  String get permissionNotificationRationaleMessage;
+
+  /// No description provided for @permissionNotificationDenied.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin notificación, el sistema detendrá la recepción al bloquear la pantalla.'**
+  String get permissionNotificationDenied;
+
+  /// No description provided for @safeDegradationTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'El sistema detuvo NearTalk en segundo plano'**
+  String get safeDegradationTitle;
+
+  /// No description provided for @safeDegradationMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'La recepción fue interrumpida por el ahorro de batería del fabricante ({time}). Para recibir con la pantalla bloqueada, desactiva las restricciones de batería.'**
+  String safeDegradationMessage(String time);
+
+  /// No description provided for @safeDegradationActionBattery.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes de batería'**
+  String get safeDegradationActionBattery;
+
+  /// No description provided for @safeDegradationActionDismiss.
+  ///
+  /// In es, this message translates to:
+  /// **'Entendido'**
+  String get safeDegradationActionDismiss;
 }
 
 class _AppLocalizationsDelegate
