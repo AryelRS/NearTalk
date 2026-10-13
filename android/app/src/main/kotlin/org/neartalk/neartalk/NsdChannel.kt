@@ -190,7 +190,7 @@ object NsdChannel {
 
     private fun resolveNext(nsd: NsdManager) {
         if (resolving) return
-        val next = resolveQueue.removeFirstOrNull() ?: return
+        val next = resolveQueue.pollFirst() ?: return
         resolving = true
         try {
             @Suppress("DEPRECATION")

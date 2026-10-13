@@ -13,6 +13,7 @@ class ContactTile extends StatelessWidget {
   const ContactTile({
     super.key,
     required this.contact,
+    this.selected = false,
     this.onTap,
     this.presence,
     required this.onToggleFavorite,
@@ -23,6 +24,7 @@ class ContactTile extends StatelessWidget {
   });
 
   final Contact contact;
+  final bool selected;
   final StatusState? presence;
   final VoidCallback? onTap;
   final VoidCallback onToggleFavorite;
@@ -100,6 +102,7 @@ class ContactTile extends StatelessWidget {
     }
 
     return ListTile(
+      selected: selected,
       leading: Icon(leadingIcon, color: leadingColor),
       title: Text(title),
       subtitle: subtitle,

@@ -416,4 +416,63 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get contactOffline => 'No disponible';
+
+  @override
+  String get pttHoldToTalk => 'Mantén pulsado para hablar';
+
+  @override
+  String get pttTapToTalk => 'Toca para hablar';
+
+  @override
+  String get pttReleaseToEnd => 'Suelta para terminar';
+
+  @override
+  String get pttTapToEnd => 'Toca para terminar';
+
+  @override
+  String get pttConnecting => 'Conectando…';
+
+  @override
+  String get pttTalking => 'Hablando';
+
+  @override
+  String get pttUnavailable => 'No disponible';
+
+  @override
+  String pttSemanticsIdle(String name) {
+    return 'Hablar con $name';
+  }
+
+  @override
+  String pttSemanticsTalking(String name) {
+    return 'Transmitiendo voz a $name';
+  }
+
+  @override
+  String pttRemainingTime(int seconds) {
+    return 'Tiempo restante: $seconds segundos';
+  }
+
+  @override
+  String get permissionMicrophoneRationaleTitle =>
+      'NearTalk necesita el micrófono';
+
+  @override
+  String get permissionMicrophoneRationaleMessage =>
+      'Para transmitir tu voz en vivo al mantener pulsado el botón de hablar. El audio nunca se guarda ni se graba.';
+
+  @override
+  String get permissionMicrophoneDenied =>
+      'Se necesita permiso de micrófono para transmitir voz.';
+
+  @override
+  String pttReceiving(String name) {
+    return 'Escuchando a $name…';
+  }
+
+  @override
+  String get permissionActionContinue => 'Continuar';
+
+  @override
+  String get permissionActionNotNow => 'Ahora no';
 }

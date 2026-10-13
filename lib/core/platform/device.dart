@@ -43,6 +43,30 @@ abstract final class Device {
   /// The app's page in the system settings (permissions denied for good).
   static Future<void> openAppSettings() =>
       _channel.invokeMethod('openAppSettings');
+
+  /// Checks if the RECORD_AUDIO permission is currently granted.
+  static Future<bool> hasRecordAudioPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final res = await _channel.invokeMethod<bool>('hasRecordAudioPermission');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Requests the RECORD_AUDIO permission at runtime.
+  static Future<bool> requestRecordAudioPermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final res = await _channel.invokeMethod<bool>(
+        'requestRecordAudioPermission',
+      );
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 /// Whether [target] is a host of one of [networks]: same subnet, and not its

@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.7 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.7 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.8 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (432 tests verdes) · pruebas físicas en dispositivos en `integration_test/` y `tool/two_device_pairing.sh` ✅ (100% en ambos sentidos) |
-| Siguiente tarea recomendada | F1.7: audio y PTT 1:1 de extremo a extremo (`AudioService` nativo con AAudio/Oboe u Opus, `PttButton`, permiso de micrófono contextual, límite de 60 s, único camino de cierre). |
+| Salud | `tool/check.sh` ✅ (447 tests verdes) · APK debug compilado con libopus nativo y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ |
+| Siguiente tarea recomendada | F1.8: servicio foreground y notificación persistente (`ForegroundService`, `PendingIntent` inmutables para DND y desconexión, exenciones de fabricantes MIUI/MagicOS, visibilidad en pantalla bloqueada OQ-009). |
 | Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; siguiente: F1.7 |
+| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; F1.7 ✅; siguiente: F1.8 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -69,6 +69,61 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.7 cerrada: audio y PTT 1:1 de extremo a extremo
+
+- **Fase:** F1.7 (FR-003, FR-005, ADR-0008, ADR-0015, spec §3, §6, §12).
+- **Objetivo:** Implementación completa del pipeline nativo de audio (libopus 1.6.1 + AAudio), transporte seguro UDP cifrado con `mediaI2R` según protocolo v1 §6.3, componente de interfaz `PttButton` (≥ 120 dp, press-and-hold y alternativa accesible tap-to-talk OQ-008, cronómetro tabular de 60 s con corte estricto DP-007 / ADR-0015), diálogo de beneficio contextual de micrófono (`PermissionRationaleDialog`, spec §12), integración en `HomeScreen`, único camino de cierre de recursos y validación en dispositivos físicos.
+- **Trabajo completado:**
+  - **C nativo y CMake:**
+    - `android/app/src/main/cpp/CMakeLists.txt`: Configurado con `FetchContent` de `opus-1.6.1.tar.gz` (SHA-256 fijado `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1`), fallback a `.cache/` local y URL de Xiph/OSL.
+    - `android/app/src/main/cpp/ntaudio.c`: Motor de captura (AAudio `VOICE_COMMUNICATION` con AEC y NS, Opus CBR 24 kbps con padding RFC 6716 §3.2.5 a tamaño fijo $S=60$ bytes, FEC in-band, complejidad 3) y reproducción (AAudio `USAGE_MEDIA` de baja latencia, jitter buffer adaptativo 40–120 ms, PLC y soft limiter contra saturación). Limpieza determinista en `nt_tx_stop`/`nt_rx_stop`.
+    - `android/app/build.gradle.kts`: `externalNativeBuild` con CMake.
+    - `android/app/src/main/AndroidManifest.xml`: Permiso `RECORD_AUDIO` activo.
+    - `android/app/src/main/kotlin/org/neartalk/neartalk/DeviceChannel.kt` y `MainActivity.kt`: Métodos `hasRecordAudioPermission` y `requestRecordAudioPermission` con delegación nativa `onRequestPermissionsResult` sin plugins pesados.
+  - **Protocolo de media y validación Opus:**
+    - `lib/core/protocol/opus_packet.dart`: Validador puro en Dart de estructura TOC RFC 6716 §3 y tamaño constante $S$.
+    - `lib/core/transport/media_transport.dart`: `MediaSender` (cifrado AEAD ChaCha20-Poly1305 con AD de cabecera de 14 bytes y `FrameSealer`) y `MediaReceiver` (deserialización, anti-replay con ventana deslizante de 128 contadores, límites de tasa de 2000 dgram/s sin autenticar y 150 dgram/s autenticados, y umbral de 50 violaciones en 5 s disparando `TX_STOP`).
+    - `test/core/transport/media_transport_test.dart`: Suite completa pasando vectores de `test/fixtures/protocol/v1/frames.json`.
+  - **Servicio de audio y FFI:**
+    - `lib/core/audio/native_audio.dart`: Enlace `dart:ffi` a `libntaudio.so`.
+    - `lib/core/audio/audio_service.dart`: Interfaz `AudioService`, dobles en memoria `MemoryAudioService` (cero persistencia INV-001) y `PlatformAudioService` (isolate dedicado en Dart para captura no bloqueante).
+    - `test/core/audio/audio_service_test.dart`: Pruebas unitarias pasando.
+  - **Integración en sesión:**
+    - `lib/core/session/session.dart`: Actualizado `LanSessionManager` para derivar `mediaI2R` en el handshake bilateral Noise KK, transmitir frames Opus vía UDP en `SessionTalking`, recibir y reproducir en `SessionReceiving`, emitir `RxReport` con pérdidas reales por mil, descartar audio entrante en modo `notifyOnly` o cuando el usuario local habla (semidúplex OQ-012), y camino unificado de cierre `stopTransmission()`.
+    - `lib/app/dependencies.dart`: Inyección de `AudioService` en dependencias de la aplicación.
+    - `test/core/session/session_media_test.dart`: Prueba de integración extremo a extremo pasando (transmisión completa Alice -> Bob -> detención -> reposo).
+  - **Componentes de UI y Localización:**
+    - `lib/l10n/app_es.arb`: Claves de localización añadidas para PTT (`pttHoldToTalk`, `pttTapToTalk`, `pttConnecting`, `pttTalking`, `pttReceiving`, `pttUnavailable`, semántica y temporizador) y `PermissionRationale`. Regeneradas con `flutter gen-l10n`.
+    - `lib/shared/widgets/permission_rationale.dart`: Diálogo de beneficio antes de solicitar permiso de micrófono con opciones "Continuar" y "Ahora no".
+    - `lib/shared/widgets/ptt_button.dart`: Widget M3 de PTT (≥ 120 dp, press-and-hold, tap-to-talk toggle OQ-008, countdown tabular de 60 s, respuesta táctil háptica y semántica).
+    - `lib/shared/widgets/contact_tile.dart`: Soporte para selección visual activa (`selected`).
+    - `lib/features/home/ui/home_screen.dart`: Integración reactiva del área de control PTT anclada abajo, selección de contacto, solicitud contextual de micrófono e indicador de voz entrante.
+    - `test/shared/widgets/ptt_button_test.dart` y `test/features/home/home_screen_ptt_test.dart`: Suites de widget tests 100% verdes.
+  - **Validación completa:**
+    - `tool/check.sh`: 100% verde (guardrails, formateo, análisis estático sin errores, 447 tests unitarios y de interfaz pasando).
+    - `flutter build apk --debug`: Compilación exitosa ensamblando `libntaudio.so` con CMake y libopus 1.6.1.
+    - Instalación y arranque exitoso en dispositivos físicos reales: Redmi Note 9S (`1ea64fa8`, Android 12) y Honor ELN-W09 (`AA3M9X4307G02359`, Android 13) vía ADB.
+- **Archivos modificados:**
+  - `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`
+  - `android/app/src/main/cpp/CMakeLists.txt` (nuevo), `android/app/src/main/cpp/ntaudio.c` (nuevo)
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/DeviceChannel.kt`, `MainActivity.kt`
+  - `lib/core/protocol/opus_packet.dart` (nuevo), `lib/core/transport/media_transport.dart` (nuevo)
+  - `lib/core/audio/native_audio.dart` (nuevo), `lib/core/audio/audio_service.dart` (nuevo)
+  - `lib/core/session/session.dart`, `lib/core/platform/device.dart`, `lib/app/dependencies.dart`, `lib/app/routes.dart`
+  - `lib/shared/widgets/permission_rationale.dart` (nuevo), `lib/shared/widgets/ptt_button.dart` (nuevo), `lib/shared/widgets/contact_tile.dart`
+  - `lib/features/home/ui/home_screen.dart`
+  - `lib/l10n/app_es.arb`, `lib/l10n/gen/*`
+  - `.gitignore`, `ROADMAP.md`, `PROJECT_STATUS.md`
+  - Suites de pruebas: `test/core/audio/audio_service_test.dart`, `test/core/transport/media_transport_test.dart`, `test/core/session/session_media_test.dart`, `test/shared/widgets/ptt_button_test.dart`, `test/features/home/home_screen_ptt_test.dart`
+- **Decisiones:**
+  - `MediaReceiver` registra contadores descartados silenciosamente como descarte no autenticado en paso 1, mientras que las violaciones al umbral de 50 datagramas requieren contadores frescos autenticados con sesión incorrecta, TOC inválido o tamaño anómalo.
+  - La captura de micrófono y reproducción se realizan en un isolate secundario en Dart (`PlatformAudioService`) comunicándose por puertos efímeros de paso de memoria, garantizando 60 fps estables en la UI principal.
+- **Problemas:** Ninguno.
+- **Deuda técnica introducida:** Ninguna.
+- **Pruebas ejecutadas:** `tool/check.sh` (447 tests pasando), `flutter build apk --debug`, despliegue y lanzamiento en Redmi Note 9S y Honor ELN-W09.
+- **Siguiente tarea recomendada:** F1.8: servicio foreground y notificación persistente (`ForegroundService`).
+- **Bloqueos:** Ninguno.
 
 ### 2026-10-12 — F1.6 cerrada: canal seguro y sesión PTT, plano de control
 

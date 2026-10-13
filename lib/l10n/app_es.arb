@@ -177,5 +177,53 @@
   "clientIsolationTitle": "Posible bloqueo en la red",
   "clientIsolationMessage": "Si hay otros teléfonos en esta red y no aparecen, puede que la red bloquee la comunicación entre dispositivos; prueba con una zona Wi-Fi portátil.",
   "contactOnline": "En red local",
-  "contactOffline": "No disponible"
+  "contactOffline": "No disponible",
+  "pttHoldToTalk": "Mantén pulsado para hablar",
+  "pttTapToTalk": "Toca para hablar",
+  "pttReleaseToEnd": "Suelta para terminar",
+  "pttTapToEnd": "Toca para terminar",
+  "pttConnecting": "Conectando…",
+  "pttTalking": "Hablando",
+  "pttUnavailable": "No disponible",
+  "pttSemanticsIdle": "Hablar con {name}",
+  "@pttSemanticsIdle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "pttSemanticsTalking": "Transmitiendo voz a {name}",
+  "@pttSemanticsTalking": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "pttRemainingTime": "Tiempo restante: {seconds} segundos",
+  "@pttRemainingTime": {
+    "placeholders": {
+      "seconds": {
+        "type": "int",
+        "example": "45"
+      }
+    }
+  },
+  "permissionMicrophoneRationaleTitle": "NearTalk necesita el micrófono",
+  "permissionMicrophoneRationaleMessage": "Para transmitir tu voz en vivo al mantener pulsado el botón de hablar. El audio nunca se guarda ni se graba.",
+  "permissionMicrophoneDenied": "Se necesita permiso de micrófono para transmitir voz.",
+  "pttReceiving": "Escuchando a {name}…",
+  "@pttReceiving": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ana"
+      }
+    }
+  },
+  "permissionActionContinue": "Continuar",
+  "permissionActionNotNow": "Ahora no"
 }
