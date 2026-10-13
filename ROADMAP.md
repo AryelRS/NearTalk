@@ -308,13 +308,23 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Suite completa de pruebas unitarias y de widgets (`audio_service_test.dart`, `media_transport_test.dart`, `session_media_test.dart`, `ptt_button_test.dart`, `home_screen_ptt_test.dart`), 447 tests verdes al 100%, y verificación en dispositivos físicos (Redmi Note 9S y Honor ELN-W09).
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
-### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004)
+### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004) ✅
 
 - **Alcance:** servicio según F0.4, notificación con `No molestar` y `Desconectar` (`PendingIntent` inmutables), visibilidad en pantalla bloqueada (OQ-009), DND del sistema (OQ-011), degradación segura comunicada (spec §12): detectar al abrir la app que el sistema la detuvo (`ApplicationExitInfo`, API 30+) y guiar a las exenciones de cada fabricante (ADR-0002).
 - **Dependencias:** F1.7.
 - **Criterios de aceptación:** desconectar en un toque desde la notificación; recepción con pantalla bloqueada donde el dispositivo lo sostiene; mensaje claro donde no.
 - **Pruebas:** dispositivos de ≥ 2 fabricantes; una noche completa por fabricante con las exenciones de la guía aplicadas (MIUI y MagicOS mataron el servicio sin ellas en F0.4).
 - **Riesgos:** R-001, R-003, R-004.
+- **Progreso:**
+  - [x] `NearTalkApplication.kt` con inicialización y caché de `FlutterEngine` ("core") de ámbito de proceso (ADR-0002) para ejecución continua sin `Activity`.
+  - [x] `ForegroundService.kt` nativo en Android con tipo `mediaPlayback`, canal silencioso de baja prioridad, `PendingIntent` inmutables para acciones rápidas "No molestar" y "Desconectar", y versión pública genérica para pantalla bloqueada (OQ-009).
+  - [x] `NotificationActionReceiver.kt` despachando acciones directas de la notificación a Dart para conmutación inmediata de `ReceiveState` a `doNotDisturb` o `offline`.
+  - [x] `ForegroundServiceChannel.kt` con lectura de DND del sistema Android (`NotificationManager.currentInterruptionFilter`, OQ-011), estado de bloqueo de pantalla (`KeyguardManager.isKeyguardLocked`, ADR-0014), consulta de paradas agresivas (`ApplicationExitInfo`, API 30+, spec §12) y lanzamiento de ajustes de batería (`Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`).
+  - [x] Abstracción `ForegroundPlatform` (`lib/core/platform/foreground_service.dart`) con sincronización reactiva en `AppDependencies` según `ReceiveState` y dobles herméticos `MemoryForegroundPlatform`.
+  - [x] Banner M3 de degradación segura en `HomeScreen` con detección de paradas por el sistema/fabricante, hora del evento y acceso a ajustes de batería.
+  - [x] Solicitud contextual de permiso de notificación `POST_NOTIFICATIONS` (Android 13+, API 33+) con diálogo explicativo (`PermissionRationaleDialog`) antes de activar el servicio.
+  - [x] Verificación física en hardware real en Redmi Note 9S (Android 12/MIUI) y Honor ELN-W09 (Android 13/MagicOS) pasando la suite de integración `integration_test/foreground_service_test.dart`.
+- **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
 ### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0
 

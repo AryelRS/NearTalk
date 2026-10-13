@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.7 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.8 |
+| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.7 ✅ · F1.8 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.9 |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (447 tests verdes) · APK debug compilado con libopus nativo y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ |
-| Siguiente tarea recomendada | F1.8: servicio foreground y notificación persistente (`ForegroundService`, `PendingIntent` inmutables para DND y desconexión, exenciones de fabricantes MIUI/MagicOS, visibilidad en pantalla bloqueada OQ-009). |
-| Bloqueos | Ninguno. DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
+| Salud | `tool/check.sh` ✅ (456 tests verdes) · APK debug compilado con ForegroundService, libopus nativo y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ |
+| Siguiente tarea recomendada | F1.9: endurecimiento, verificación y demo P0 (cero fugas de audio INV-001, perfilado de rendimiento, i18n, DP-002 para release). |
+| Bloqueos | DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
 
 ## Resumen por fase
 
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; F1.7 ✅; siguiente: F1.8 |
+| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; F1.7 ✅; F1.8 ✅; siguiente: F1.9 |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -69,6 +69,62 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.8 cerrada: servicio foreground y notificación persistente
+
+- **Fase:** F1.8 (FR-006, FR-004, ADR-0002, ADR-0014, spec §3, §12).
+- **Objetivo:** Mantener la recepción activa y responsive en segundo plano con pantalla apagada o app fuera de recientes mediante un servicio en primer plano nativo (`ForegroundService`), notificación interactiva con acciones directas para `DND` y `Desconectar`, privacidad en pantalla bloqueada (OQ-009), integración reactiva de DND del sistema (OQ-011) y degradación segura ante paradas por fabricantes (MIUI/MagicOS).
+- **Trabajo completado:**
+  - **Componentes Nativos Android en Kotlin:**
+    - `NearTalkApplication.kt`: `Application` que crea y cachea `FlutterEngine` ("core"), registra canales de plataforma antes del entrypoint Dart y lo aloja en `FlutterEngineCache` (`shouldDestroyEngineWithHost = false`).
+    - `ForegroundService.kt`: Servicio en primer plano de tipo `mediaPlayback`, canal con `IMPORTANCE_LOW` y `VISIBILITY_PRIVATE`, notificación con versión pública genérica ("NearTalk activo", OQ-009) y acciones `PendingIntent` inmutables para "No molestar" y "Desconectar".
+    - `NotificationActionReceiver.kt`: Captura las pulsaciones de los botones de la notificación y las despacha a Dart vía canal de plataforma.
+    - `ForegroundServiceChannel.kt`: Canal de plataforma bidireccional para iniciar/detener servicio, consultar DND del sistema (`NotificationManager.currentInterruptionFilter`, OQ-011), bloqueo de pantalla (`KeyguardManager.isKeyguardLocked`), salidas del proceso (`ApplicationExitInfo`, API 30+, spec §12) y apertura directa de ajustes de optimización de batería.
+    - `DeviceChannel.kt`: Ajustado para context de `Application`, soporte para adjuntar/desadjuntar Activity dinámicamente y solicitar `POST_NOTIFICATIONS` (Android 13+).
+    - `MainActivity.kt`: Configurado para reusar `cachedEngineId = "core"`.
+    - `AndroidManifest.xml`: Declarados permisos `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, servicio no exportado `ForegroundService` y receptor `NotificationActionReceiver`.
+  - **Capa Dart & UI:**
+    - `lib/core/platform/foreground_service.dart`: Abstracción `ForegroundPlatform`, modelo `ExitInfo`, `ForegroundAction`, `MethodChannelForegroundPlatform` y doble de prueba `MemoryForegroundPlatform`.
+    - `lib/core/platform/device.dart`: Soporte para verificar y solicitar `POST_NOTIFICATIONS`.
+    - `lib/core/session/session.dart`: Integración de `deviceConditionsProvider` en `LanSessionManager` para evaluar DND del sistema y pantalla bloqueada de forma reactiva al procesar solicitudes de transmisión.
+    - `lib/app/dependencies.dart`: Coordinación reactiva de `ReceiveState` con el inicio/parada del servicio y sus acciones de notificación ("DND" conmuta a `DO_NOT_DISTURB`, "Desconectar" conmuta a `OFFLINE`).
+    - `lib/features/home/ui/home_screen.dart`: Diálogo de rationale para notificaciones (`POST_NOTIFICATIONS`) y banner M3 de degradación segura ante paradas agresivas por el sistema con enlace a ajustes de batería.
+    - `lib/l10n/app_es.arb`: Cadenas localizadas para notificaciones y degradación segura.
+  - **Pruebas y Verificación:**
+    - `test/core/platform/foreground_service_test.dart`: 6 pruebas unitarias de plataforma y coordinación.
+    - `test/features/home/safe_degradation_banner_test.dart`: 3 pruebas de widgets para el banner de degradación segura.
+    - `tool/check.sh`: **456 tests pasando al 100%**, 0 errores de análisis, formato limpio, guardrails pasando.
+    - **Pruebas físicas en hardware real (`integration_test/foreground_service_test.dart`):**
+      - **Redmi Note 9S (`1ea64fa8`, Android 12 API 31):** 2/2 tests pasados exitosamente (`All tests passed!`).
+      - **Honor ELN-W09 (`AA3M9X4307G02359`, Android 13 API 33):** 2/2 tests pasados exitosamente (`All tests passed!`).
+      - Verificación de arranque, recepción, acciones de notificación y ciclo de vida en ambos dispositivos.
+- **Archivos modificados:**
+  - `android/app/src/main/AndroidManifest.xml`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/NearTalkApplication.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/ForegroundService.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/NotificationActionReceiver.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/ForegroundServiceChannel.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/DeviceChannel.kt`
+  - `android/app/src/main/kotlin/org/neartalk/neartalk/MainActivity.kt`
+  - `lib/core/platform/foreground_service.dart`
+  - `lib/core/platform/device.dart`
+  - `lib/core/session/session.dart`
+  - `lib/app/dependencies.dart`
+  - `lib/app/routes.dart`
+  - `lib/features/home/ui/home_screen.dart`
+  - `lib/l10n/app_es.arb`
+  - `test/core/platform/foreground_service_test.dart`
+  - `test/features/home/safe_degradation_banner_test.dart`
+  - `integration_test/foreground_service_test.dart`
+  - `ROADMAP.md`
+- **Decisiones:**
+  - OQ-009 resuelta: notificación con `VISIBILITY_PRIVATE` y versión pública genérica ("NearTalk activo") para proteger la privacidad en pantalla bloqueada.
+  - OQ-011 resuelta: DND del sistema verificado en tiempo real y respetado con precedencia sobre solicitudes entrantes.
+- **Problemas:** Ninguno.
+- **Deuda técnica:** Ninguna introducida.
+- **Pruebas ejecutadas:** `tool/check.sh` verde (456 tests); `integration_test/foreground_service_test.dart` en Redmi Note 9S y Honor ELN-W09 (100% verde).
+- **Siguiente tarea recomendada:** F1.9: Endurecimiento, verificación y demo P0 (cero fugas de audio INV-001, perfilado de rendimiento contra presupuesto, resolución de DP-002 antes de empaquetado release).
+- **Bloqueos:** DP-002 (`applicationId` definitivo) bloquea solo la versión release distribuible de F1.9.
 
 ### 2026-10-12 — F1.7 cerrada: audio y PTT 1:1 de extremo a extremo
 

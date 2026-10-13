@@ -48,9 +48,18 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Componente de interfaz `PttButton` (≥ 120 dp, soporte para press-and-hold y alternativa accesible tap-to-talk OQ-008, cronómetro tabular de 60 s con corte automático DP-007 / ADR-0015 y feedback háptico inmediato).
   - Integración en `HomeScreen`: anclado ergonómico en zona del pulgar, selección visual de contacto (`selected`), diálogo explicativo de beneficio antes de solicitar permiso de micrófono `RECORD_AUDIO` (`PermissionRationaleDialog`, spec §12) e indicador visual de voz entrante con nombre de contacto.
   - Canal nativo de plataforma `DeviceChannel.kt` para comprobación y solicitud de permiso de micrófono sin dependencias pesadas de terceros.
+- Servicio foreground y notificación persistente (F1.8, FR-006, FR-004, ADR-0002):
+  - Servicio foreground nativo en Android (`ForegroundService`, `mediaPlayback`) con `NotificationChannel` de baja importancia (`IMPORTANCE_LOW`) para garantizar recepción y operación en segundo plano con pantalla apagada.
+  - Notificación persistente con acciones directas para `No molestar` (`DND`) y `Desconectar`, despachadas mediante `NotificationActionReceiver` y `PendingIntent` inmutables.
+  - Privacidad estricta en pantalla bloqueada (OQ-009, ADR-0014): `VISIBILITY_PRIVATE` con `setPublicVersion` genérica ("NearTalk activo") protegiendo la identidad de contactos y el contenido cuando el dispositivo está bloqueado.
+  - Soporte de "No molestar" del sistema Android (OQ-011): lectura de `NotificationManager.currentInterruptionFilter` integrada reactivamente en `LanSessionManager.deviceConditionsProvider`.
+  - Ciclo de vida robusto con `NearTalkApplication` y `FlutterEngineCache`: el motor Dart y los canales de plataforma se inicializan a nivel de aplicación, desacoplados del ciclo de vida de `MainActivity`.
+  - Detección de paradas agresivas por el sistema / fabricantes (`ApplicationExitInfo`, API 30+; R-004, spec §12) con banner M3 de degradación segura y acceso directo a los ajustes de optimización de batería.
+  - Diálogo de rationale antes de solicitar permiso de notificaciones `POST_NOTIFICATIONS` en Android 13+.
 
 ### Security
 
+- Servicio foreground (F1.8): componente no exportado (`android:exported="false"`) y `PendingIntent` con `FLAG_IMMUTABLE` protegiendo contra secuestro de intents y ejecución remota indebida (OWASP MASVS).
 - Sesión PTT (F1.6): rechazo inmediato y silencioso de mensajes 1 repetidos mediante memoria efímera en RAM de las últimas 256 claves `e` (10 min TTL); limitación de tasa por contacto para solicitudes que reclaman atención (AS-020).
 
 - `tool/check.sh` verifica el SHA-256 del código fuente de libsodium que compila el paquete `sodium` (la firma
