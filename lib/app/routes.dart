@@ -61,6 +61,7 @@ class _Home extends StatelessWidget {
     canReceiveListenable: deps.discovery.isNetworkAvailable,
     clientIsolationSuspected: deps.discovery.clientIsolationSuspected,
     presence: deps.presence.presence,
+    session: deps.session,
     onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
     onRename: (contact, alias) async =>
         await deps.contacts.rename(contact.publicKey, alias) is Ok,

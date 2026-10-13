@@ -813,6 +813,102 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No disponible'**
   String get contactOffline;
+
+  /// No description provided for @pttHoldToTalk.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantén pulsado para hablar'**
+  String get pttHoldToTalk;
+
+  /// No description provided for @pttTapToTalk.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca para hablar'**
+  String get pttTapToTalk;
+
+  /// No description provided for @pttReleaseToEnd.
+  ///
+  /// In es, this message translates to:
+  /// **'Suelta para terminar'**
+  String get pttReleaseToEnd;
+
+  /// No description provided for @pttTapToEnd.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca para terminar'**
+  String get pttTapToEnd;
+
+  /// No description provided for @pttConnecting.
+  ///
+  /// In es, this message translates to:
+  /// **'Conectando…'**
+  String get pttConnecting;
+
+  /// No description provided for @pttTalking.
+  ///
+  /// In es, this message translates to:
+  /// **'Hablando'**
+  String get pttTalking;
+
+  /// No description provided for @pttUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'No disponible'**
+  String get pttUnavailable;
+
+  /// No description provided for @pttSemanticsIdle.
+  ///
+  /// In es, this message translates to:
+  /// **'Hablar con {name}'**
+  String pttSemanticsIdle(String name);
+
+  /// No description provided for @pttSemanticsTalking.
+  ///
+  /// In es, this message translates to:
+  /// **'Transmitiendo voz a {name}'**
+  String pttSemanticsTalking(String name);
+
+  /// No description provided for @pttRemainingTime.
+  ///
+  /// In es, this message translates to:
+  /// **'Tiempo restante: {seconds} segundos'**
+  String pttRemainingTime(int seconds);
+
+  /// No description provided for @permissionMicrophoneRationaleTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'NearTalk necesita el micrófono'**
+  String get permissionMicrophoneRationaleTitle;
+
+  /// No description provided for @permissionMicrophoneRationaleMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Para transmitir tu voz en vivo al mantener pulsado el botón de hablar. El audio nunca se guarda ni se graba.'**
+  String get permissionMicrophoneRationaleMessage;
+
+  /// No description provided for @permissionMicrophoneDenied.
+  ///
+  /// In es, this message translates to:
+  /// **'Se necesita permiso de micrófono para transmitir voz.'**
+  String get permissionMicrophoneDenied;
+
+  /// No description provided for @pttReceiving.
+  ///
+  /// In es, this message translates to:
+  /// **'Escuchando a {name}…'**
+  String pttReceiving(String name);
+
+  /// No description provided for @permissionActionContinue.
+  ///
+  /// In es, this message translates to:
+  /// **'Continuar'**
+  String get permissionActionContinue;
+
+  /// No description provided for @permissionActionNotNow.
+  ///
+  /// In es, this message translates to:
+  /// **'Ahora no'**
+  String get permissionActionNotNow;
 }
 
 class _AppLocalizationsDelegate
