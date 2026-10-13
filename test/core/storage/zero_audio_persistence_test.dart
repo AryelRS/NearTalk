@@ -1,134 +1,71 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// INV-001 / ADR-0005: voice never reaches the file system. Complements the
+// grep guardrail in tool/check.sh and the device inspection (docs/testing.md).
+
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neartalk/core/audio/audio_service.dart';
-import 'package:neartalk/core/storage/secure_store.dart';
+import 'package:neartalk/core/policy/policy.dart';
+import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 
-import '../fake_keystore.dart';
+import '../session/session_harness.dart';
+
+/// Records every [File] the code under test creates, in this zone and in
+/// every callback it schedules (timers, sockets).
+final class _FileRecorder extends IOOverrides {
+  final paths = <String>[];
+
+  @override
+  File createFile(String path) {
+    paths.add(path);
+    return super.createFile(path);
+  }
+}
+
+/// The encrypted documents of SecureStore, written atomically through a
+/// temporary file (ADR-0016).
+final _storeDocument = RegExp(
+  r'[\\/](identity|settings|contacts)\.bin(\.tmp)?$',
+);
 
 void main() {
-  group('INV-001: Zero audio persistence', () {
-    late Directory appDataDir;
-    late FakeKeystore keystore;
-    late SecureStore secureStore;
+  test('a whole transmission creates no file but store documents', () async {
+    final recorder = _FileRecorder();
+    var framesPlayed = 0;
 
-    setUp(() async {
-      appDataDir = await Directory.systemTemp.createTemp(
-        'neartalk_storage_audit',
-      );
-      keystore = FakeKeystore();
-      secureStore = SecureStore(
-        Directory('${appDataDir.path}/no_backup'),
-        keystore,
-      );
-    });
-
-    tearDown(() async {
-      if (appDataDir.existsSync()) {
-        await appDataDir.delete(recursive: true);
-      }
-    });
-
-    test(
-      'storage directory contains only encrypted non-audio .bin documents',
-      () async {
-        // Simulate normal application persistence
-        await secureStore.write('identity', Uint8List.fromList([1, 2, 3]));
-        await secureStore.write('settings', Uint8List.fromList([4, 5, 6]));
-        await secureStore.write('contacts', Uint8List.fromList([7, 8, 9]));
-
-        final allFiles = appDataDir
-            .listSync(recursive: true)
-            .whereType<File>()
-            .toList();
-
-        expect(allFiles, isNotEmpty);
-        for (final file in allFiles) {
-          final ext = file.path.split('.').last.toLowerCase();
-          // Audio extensions are strictly forbidden
-          expect(
-            [
-              'pcm',
-              'opus',
-              'wav',
-              'aac',
-              'mp3',
-              'm4a',
-              'ogg',
-              'flac',
-              'raw',
-            ].contains(ext),
-            isFalse,
-            reason: 'Forbidden audio file found: ${file.path}',
-          );
-          // Only .bin or .tmp during atomic rename is expected
-          expect(
-            ext == 'bin' || ext == 'tmp',
-            isTrue,
-            reason: 'Unexpected file type in secure store: ${file.path}',
-          );
-        }
-      },
-    );
-
-    test(
-      'MemoryAudioService operates purely in RAM with 0 file system writes',
-      () async {
-        final audioService = MemoryAudioService();
-        final beforeFiles = appDataDir.listSync(recursive: true);
-
-        // Start capture
-        await audioService.startCapture(
-          bitrateKbps: 24,
-          frameMs: 20,
-          fec: true,
-          onFrame: (frame, seq) {},
+    await IOOverrides.runWithIOOverrides(() async {
+      final alice = await Peer.create(syntheticCapture: true);
+      final bob = await Peer.create();
+      try {
+        await alice.pair(bob);
+        await bob.pair(
+          alice,
+          policy: const ContactPolicy(liveVoice: LiveVoice.allow),
         );
 
-        // Start playback
-        await audioService.startPlayback(frameMs: 20, fec: true);
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Ok<void>>(),
+        );
+        await eventually(() => bob.audio.playedFrames.length >= 5);
+        framesPlayed = bob.audio.playedFrames.length;
+        await alice.manager.stopTransmission();
+        await eventually(() => bob.state is SessionIdle);
+      } finally {
+        await alice.dispose();
+        await bob.dispose();
+      }
+    }, recorder);
 
-        // Push received chunk
-        final chunk = Uint8List(60);
-        audioService.pushPlaybackFrame(chunk, 1);
-
-        // Stop audio
-        await audioService.stopCapture();
-        await audioService.stopPlayback();
-        await audioService.dispose();
-
-        final afterFiles = appDataDir.listSync(recursive: true);
-        expect(afterFiles.length, equals(beforeFiles.length));
-      },
-    );
-
-    test(
-      'filesystem scanner confirms zero audio artifacts across directories',
-      () {
-        final bannedPatterns = [
-          RegExp(
-            r'\.(pcm|opus|wav|aac|mp3|m4a|ogg|flac|raw)$',
-            caseSensitive: false,
-          ),
-          RegExp(r'audio_.*', caseSensitive: false),
-          RegExp(r'voice_.*', caseSensitive: false),
-          RegExp(r'recording_.*', caseSensitive: false),
-        ];
-
-        final files = appDataDir.listSync(recursive: true).whereType<File>();
-        for (final file in files) {
-          final name = file.uri.pathSegments.last;
-          for (final pattern in bannedPatterns) {
-            expect(
-              pattern.hasMatch(name),
-              isFalse,
-              reason: 'File $name matched banned audio pattern',
-            );
-          }
-        }
-      },
-    );
+    expect(framesPlayed, greaterThanOrEqualTo(5), reason: 'audio did flow');
+    expect(recorder.paths, isNotEmpty, reason: 'the recorder sees the store');
+    for (final path in recorder.paths) {
+      expect(
+        _storeDocument.hasMatch(path),
+        isTrue,
+        reason: 'unexpected file during a transmission: $path',
+      );
+    }
   });
 }
