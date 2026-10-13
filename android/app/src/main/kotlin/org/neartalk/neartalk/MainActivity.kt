@@ -14,6 +14,16 @@ class MainActivity : FlutterActivity() {
         NsdChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (!DeviceChannel.onRequestPermissionsResult(requestCode, grantResults)) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        }
+    }
+
     override fun onDestroy() {
         NsdChannel.cleanup()
         super.onDestroy()
