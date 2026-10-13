@@ -475,4 +475,31 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get permissionActionNotNow => 'Ahora no';
+
+  @override
+  String get permissionNotificationRationaleTitle =>
+      'NearTalk necesita mostrar notificaciones';
+
+  @override
+  String get permissionNotificationRationaleMessage =>
+      'Para mantener el servicio de recepción activo en segundo plano y recibir voz con la pantalla bloqueada.';
+
+  @override
+  String get permissionNotificationDenied =>
+      'Sin notificación, el sistema detendrá la recepción al bloquear la pantalla.';
+
+  @override
+  String get safeDegradationTitle =>
+      'El sistema detuvo NearTalk en segundo plano';
+
+  @override
+  String safeDegradationMessage(String time) {
+    return 'La recepción fue interrumpida por el ahorro de batería del fabricante ($time). Para recibir con la pantalla bloqueada, desactiva las restricciones de batería.';
+  }
+
+  @override
+  String get safeDegradationActionBattery => 'Ajustes de batería';
+
+  @override
+  String get safeDegradationActionDismiss => 'Entendido';
 }

@@ -225,5 +225,20 @@
     }
   },
   "permissionActionContinue": "Continuar",
-  "permissionActionNotNow": "Ahora no"
+  "permissionActionNotNow": "Ahora no",
+  "permissionNotificationRationaleTitle": "NearTalk necesita mostrar notificaciones",
+  "permissionNotificationRationaleMessage": "Para mantener el servicio de recepción activo en segundo plano y recibir voz con la pantalla bloqueada.",
+  "permissionNotificationDenied": "Sin notificación, el sistema detendrá la recepción al bloquear la pantalla.",
+  "safeDegradationTitle": "El sistema detuvo NearTalk en segundo plano",
+  "safeDegradationMessage": "La recepción fue interrumpida por el ahorro de batería del fabricante ({time}). Para recibir con la pantalla bloqueada, desactiva las restricciones de batería.",
+  "@safeDegradationMessage": {
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:32"
+      }
+    }
+  },
+  "safeDegradationActionBattery": "Ajustes de batería",
+  "safeDegradationActionDismiss": "Entendido"
 }
