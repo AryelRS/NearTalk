@@ -2,16 +2,28 @@
 
 package org.neartalk.neartalk
 
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
 
+/**
+ * Main Activity attaching to the application-scoped FlutterEngine (ADR-0002).
+ *
+ * It only acts as the UI host and never destroys the underlying engine,
+ * allowing background audio reception and network sockets to continue uninterrupted.
+ */
 class MainActivity : FlutterActivity() {
-    // Moves to the Application with the application-scoped engine (ADR-0002, F1.5).
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        KeystoreChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
-        DeviceChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
-        NsdChannel.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+    override fun getCachedEngineId(): String = ENGINE_ID
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        DeviceChannel.attach(this)
+    }
+
+    override fun onDestroy() {
+        DeviceChannel.detach()
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(
@@ -22,10 +34,5 @@ class MainActivity : FlutterActivity() {
         if (!DeviceChannel.onRequestPermissionsResult(requestCode, grantResults)) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
-    }
-
-    override fun onDestroy() {
-        NsdChannel.cleanup()
-        super.onDestroy()
     }
 }
