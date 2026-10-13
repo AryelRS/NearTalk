@@ -4,20 +4,24 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:neartalk/app/theme/motion.dart';
 import 'package:neartalk/app/theme/status_colors.dart';
 import 'package:neartalk/app/theme/tokens.dart';
 import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/signal_rings.dart';
 
-/// Push-to-Talk button component (design.md §5, FR-003, ADR-0015).
+/// Push-to-talk (design.md §5, FR-003, ADR-0015, OQ-008).
 ///
-/// Features:
-/// - Large circular touch area (diameter >= 120 dp).
-/// - Dual mode: Press-and-hold (default) and accessible Tap-to-talk toggle (OQ-008).
-/// - States: Idle, Connecting, Talking, Unavailable, Disabled.
-/// - Immediate visual and haptic feedback (HapticFeedback).
-/// - 60s max transmission countdown with tabular figures (DP-007, ADR-0015).
-/// - Full accessibility semantics for TalkBack and Switch Access.
+/// - Press and hold by default, on raw pointer events: the transmission
+///   starts at touch-down, with no tap delay, and ends when that finger
+///   lifts, even if the thumb drifts or a scrollable around claims the drag.
+/// - Tap to talk with [toggleMode], the accessible alternative (OQ-008).
+/// - Icon + label in every state, never color alone; haptics on press and
+///   release, independent of the network.
+/// - While talking, the outer signal ring empties with the time left and the
+///   countdown uses tabular figures. Display only: the session enforces the
+///   limit (ADR-0015).
 class PttButton extends StatefulWidget {
   const PttButton({
     super.key,
@@ -25,15 +29,25 @@ class PttButton extends StatefulWidget {
     required this.onStartTransmission,
     required this.onStopTransmission,
     this.contactName,
+    this.blocked = false,
     this.toggleMode = false,
     this.maxDuration = const Duration(seconds: 60),
-    this.diameter = 140.0,
+    this.diameter = defaultDiameter,
   });
+
+  /// design.md §5: the disc is never smaller than this.
+  static const double minDiameter = 120;
+  static const double defaultDiameter = 136;
 
   final SessionState sessionState;
   final VoidCallback onStartTransmission;
   final VoidCallback onStopTransmission;
+
+  /// The selected recipient; null when there is nobody to talk to.
   final String? contactName;
+
+  /// The recipient is blocked by me: talking makes no sense (spec §6).
+  final bool blocked;
   final bool toggleMode;
   final Duration maxDuration;
   final double diameter;
@@ -42,81 +56,97 @@ class PttButton extends StatefulWidget {
   State<PttButton> createState() => _PttButtonState();
 }
 
+/// What the button shows.
+enum _Look { idle, connecting, talking, unavailable, blocked, busy, disabled }
+
 class _PttButtonState extends State<PttButton> {
-  Timer? _countdownTimer;
-  int _secondsRemaining = 60;
+  Timer? _countdown;
+  late int _secondsLeft = widget.maxDuration.inSeconds;
+
+  /// The finger holding the button; other fingers are ignored.
+  int? _pointer;
+
+  /// This press started a transmission, so its release must end it.
+  var _startedByPress = false;
 
   @override
   void initState() {
     super.initState();
-    _secondsRemaining = widget.maxDuration.inSeconds;
-    _handleState(widget.sessionState);
+    _sync(widget.sessionState);
   }
 
   @override
   void didUpdateWidget(PttButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.sessionState != oldWidget.sessionState) {
-      _handleState(widget.sessionState);
-    }
-  }
-
-  void _handleState(SessionState state) {
-    if (state is SessionTalking) {
-      _secondsRemaining = widget.maxDuration.inSeconds;
-      _countdownTimer?.cancel();
-      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted) return;
-        setState(() {
-          if (_secondsRemaining > 0) {
-            _secondsRemaining--;
-          } else {
-            _countdownTimer?.cancel();
-            widget.onStopTransmission();
-          }
-        });
-      });
-    } else {
-      _countdownTimer?.cancel();
-      _countdownTimer = null;
-      _secondsRemaining = widget.maxDuration.inSeconds;
+      _sync(widget.sessionState);
     }
   }
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
+    _countdown?.cancel();
     super.dispose();
   }
 
-  bool _isPressed = false;
-
-  void _onPressStart() {
-    if (widget.sessionState is SessionIdle) {
-      _isPressed = true;
-      HapticFeedback.mediumImpact();
-      widget.onStartTransmission();
+  void _sync(SessionState state) {
+    _countdown?.cancel();
+    _countdown = null;
+    _secondsLeft = widget.maxDuration.inSeconds;
+    if (state is SessionTalking) {
+      _countdown = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && _secondsLeft > 0) setState(() => _secondsLeft--);
+      });
     }
   }
 
-  void _onPressEnd() {
-    if (_isPressed ||
-        widget.sessionState is SessionTalking ||
-        widget.sessionState is SessionConnecting) {
-      _isPressed = false;
-      HapticFeedback.lightImpact();
-      widget.onStopTransmission();
-    }
+  _Look get _look => switch (widget.sessionState) {
+    SessionTalking() => _Look.talking,
+    SessionConnecting() => _Look.connecting,
+    SessionReceiving() || SessionAsking() => _Look.busy,
+    _ when widget.contactName == null => _Look.disabled,
+    _ when widget.blocked => _Look.blocked,
+    SessionUnavailable() => _Look.unavailable,
+    SessionIdle() => _Look.idle,
+  };
+
+  /// A press can start a transmission: idle, or retrying after «No disponible».
+  bool get _canStart => _look == _Look.idle || _look == _Look.unavailable;
+
+  /// A press or release can end one.
+  bool get _canStop => _look == _Look.talking || _look == _Look.connecting;
+
+  void _start() {
+    HapticFeedback.mediumImpact();
+    widget.onStartTransmission();
   }
 
-  void _onToggleTap() {
-    if (widget.sessionState is SessionIdle) {
-      HapticFeedback.mediumImpact();
-      widget.onStartTransmission();
-    } else if (widget.sessionState is SessionTalking ||
-        widget.sessionState is SessionConnecting) {
-      HapticFeedback.lightImpact();
-      widget.onStopTransmission();
+  void _stop() {
+    HapticFeedback.lightImpact();
+    widget.onStopTransmission();
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (_pointer != null) return;
+    _pointer = event.pointer;
+    if (!_canStart) return;
+    setState(() => _startedByPress = true);
+    _start();
+  }
+
+  void _onPointerUp(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    final mustStop = _startedByPress || _canStop;
+    setState(() => _startedByPress = false);
+    if (mustStop) _stop();
+  }
+
+  void _onTap() {
+    if (_canStart) {
+      _start();
+    } else if (_canStop) {
+      _stop();
     }
   }
 
@@ -124,148 +154,152 @@ class _PttButtonState extends State<PttButton> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final statusColors = StatusColors.of(context);
+    final scheme = theme.colorScheme;
+    final onAir = StatusColors.of(context).onAir;
     final name = widget.contactName ?? l10n.contactUnnamed;
+    final look = _look;
+    final enabled = _canStart || _canStop;
+    final idleText = widget.toggleMode ? l10n.pttTapToTalk : l10n.pttHoldToTalk;
+    final endText = widget.toggleMode ? l10n.pttTapToEnd : l10n.pttReleaseToEnd;
 
-    final state = widget.sessionState;
-    final isTalking = state is SessionTalking;
-    final isConnecting = state is SessionConnecting;
-    final isUnavailable = state is SessionUnavailable;
-    final hasContact = widget.contactName != null;
-    final isEnabled =
-        hasContact && (state is SessionIdle || isTalking || isConnecting);
+    final (Color disc, Color glyph, Color rings) = switch (look) {
+      _Look.idle => (scheme.primary, scheme.onPrimary, scheme.primary),
+      _Look.connecting => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+        scheme.secondary,
+      ),
+      _Look.talking => (onAir.container, onAir.onContainer, onAir.container),
+      _Look.unavailable => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        scheme.error,
+      ),
+      _Look.blocked || _Look.busy || _Look.disabled => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+        scheme.outlineVariant,
+      ),
+    };
+    final IconData icon = switch (look) {
+      _Look.idle => Icons.mic_none,
+      _Look.connecting => Icons.wifi_tethering,
+      _Look.talking => Icons.mic,
+      _Look.unavailable => Icons.error_outline,
+      _Look.blocked => Icons.block,
+      _Look.busy => Icons.hearing,
+      _Look.disabled => Icons.mic_off_outlined,
+    };
+    final String label = switch (look) {
+      _Look.idle => idleText,
+      _Look.connecting => l10n.pttConnecting,
+      _Look.talking => l10n.pttTalking,
+      _Look.unavailable => l10n.pttUnavailable,
+      _Look.blocked => l10n.pttBlocked,
+      _Look.busy => l10n.pttBusy,
+      _Look.disabled => l10n.pttUnavailable,
+    };
+    final String semanticsLabel = switch (look) {
+      _Look.idle || _Look.unavailable => l10n.pttSemanticsIdle(name),
+      _Look.talking => l10n.pttSemanticsTalking(name),
+      _ => label,
+    };
 
-    // Color and Icon determination per state
-    Color backgroundColor;
-    Color foregroundColor;
-    IconData icon;
-    String statusText;
-    String semanticsLabel;
+    final minutes = _secondsLeft ~/ 60;
+    final seconds = (_secondsLeft % 60).toString().padLeft(2, '0');
+    final total = widget.maxDuration.inSeconds;
+    final outer = SignalRings.outerDiameter(widget.diameter);
+    final duration = motionDuration(context, Durations.short4);
 
-    if (isUnavailable) {
-      backgroundColor = theme.colorScheme.errorContainer;
-      foregroundColor = theme.colorScheme.onErrorContainer;
-      icon = Icons.error_outline;
-      statusText = l10n.pttUnavailable;
-      semanticsLabel = l10n.pttUnavailable;
-    } else if (!hasContact) {
-      backgroundColor = theme.colorScheme.surfaceContainerHighest;
-      foregroundColor = theme.colorScheme.onSurfaceVariant.withValues(
-        alpha: 0.38,
-      );
-      icon = Icons.mic_off_outlined;
-      statusText = l10n.pttUnavailable;
-      semanticsLabel = l10n.pttUnavailable;
-    } else if (isTalking) {
-      backgroundColor = statusColors.available.container;
-      foregroundColor = statusColors.available.onContainer;
-      icon = Icons.mic;
-      statusText = l10n.pttTalking;
-      semanticsLabel = l10n.pttSemanticsTalking(name);
-    } else if (isConnecting) {
-      backgroundColor = theme.colorScheme.secondaryContainer;
-      foregroundColor = theme.colorScheme.onSecondaryContainer;
-      icon = Icons.hourglass_top_outlined;
-      statusText = l10n.pttConnecting;
-      semanticsLabel = l10n.pttConnecting;
-    } else {
-      backgroundColor = theme.colorScheme.primaryContainer;
-      foregroundColor = theme.colorScheme.onPrimaryContainer;
-      icon = Icons.mic_none_outlined;
-      statusText = widget.toggleMode ? l10n.pttTapToTalk : l10n.pttHoldToTalk;
-      semanticsLabel = l10n.pttSemanticsIdle(name);
-    }
-
-    final minutes = _secondsRemaining ~/ 60;
-    final seconds = _secondsRemaining % 60;
-    final timerString = '$minutes:${seconds.toString().padLeft(2, '0')}';
-
-    final progress = widget.maxDuration.inSeconds > 0
-        ? _secondsRemaining / widget.maxDuration.inSeconds
-        : 0.0;
+    final face = Material(
+      color: disc,
+      shape: const CircleBorder(),
+      animationDuration: duration,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        // Hold mode feeds on raw pointers below; the ripple is for taps.
+        onTap: enabled && widget.toggleMode ? _onTap : null,
+        // The disc cannot grow: at large text sizes its content shrinks to
+        // fit instead of clipping (the label below carries scaled text).
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.lg),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: IconSizes.xl, color: glyph),
+                if (look == _Look.talking) ...[
+                  const SizedBox(height: Spacing.xs),
+                  Text(
+                    '$minutes:$seconds',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: glyph,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
 
     return Semantics(
       button: true,
-      enabled: isEnabled,
+      enabled: enabled,
       label: semanticsLabel,
-      hint: isTalking
-          ? (widget.toggleMode ? l10n.pttTapToEnd : l10n.pttReleaseToEnd)
-          : (widget.toggleMode ? l10n.pttTapToTalk : l10n.pttHoldToTalk),
-      liveRegion: isTalking || isConnecting,
-      child: SizedBox(
-        width: widget.diameter,
-        height: widget.diameter,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Circular progress ring during transmission
-            if (isTalking)
-              SizedBox(
-                width: widget.diameter - 4,
-                height: widget.diameter - 4,
-                child: CircularProgressIndicator(
-                  value: progress,
-                  strokeWidth: 4,
-                  color: foregroundColor,
-                  backgroundColor: foregroundColor.withValues(alpha: 0.24),
-                ),
-              ),
-            // Main circular button
-            Material(
-              shape: const CircleBorder(),
-              color: backgroundColor,
-              elevation: isTalking ? 4 : 0,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: isEnabled && widget.toggleMode ? _onToggleTap : null,
-                onTapDown: isEnabled && !widget.toggleMode
-                    ? (_) => _onPressStart()
-                    : null,
-                onTapUp: isEnabled && !widget.toggleMode
-                    ? (_) => _onPressEnd()
-                    : null,
-                onTapCancel: isEnabled && !widget.toggleMode
-                    ? _onPressEnd
-                    : null,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Spacing.md),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(icon, size: 36, color: foregroundColor),
-                        const SizedBox(height: Spacing.xs),
-                        if (isTalking)
-                          Text(
-                            timerString,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: foregroundColor,
-                              fontWeight: FontWeight.bold,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          )
-                        else
-                          Text(
-                            statusText,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: foregroundColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                      ],
-                    ),
+      value: look == _Look.unavailable ? label : null,
+      hint: _canStop ? endText : (enabled ? idleText : null),
+      liveRegion: look != _Look.idle,
+      onTap: enabled && widget.toggleMode ? _onTap : null,
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Listener(
+            onPointerDown: widget.toggleMode ? null : _onPointerDown,
+            onPointerUp: widget.toggleMode ? null : _onPointerUp,
+            onPointerCancel: widget.toggleMode ? null : _onPointerUp,
+            child: AnimatedScale(
+              scale: _startedByPress ? 0.94 : 1,
+              duration: motionDuration(context, Durations.short2),
+              curve: Easing.standard,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SignalRings(
+                    diameter: widget.diameter,
+                    color: rings,
+                    progress: look == _Look.talking && total > 0
+                        ? _secondsLeft / total
+                        : null,
+                    child: face,
                   ),
-                ),
+                  if (look == _Look.connecting)
+                    SizedBox.square(
+                      dimension: outer,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: rings,
+                      ),
+                    ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: Spacing.sm),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: look == _Look.talking ? onAir.container : scheme.onSurface,
+            ),
+          ),
+        ],
       ),
     );
   }
