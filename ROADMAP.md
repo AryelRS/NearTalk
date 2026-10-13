@@ -289,13 +289,24 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Suite de 10 pruebas unitarias y de integración en `test/core/session/session_test.dart` y validación completa del árbol con `tool/check.sh` (432 tests verdes).
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
-### F1.7 — Audio y PTT 1:1 de extremo a extremo (FR-003, FR-005)
+### F1.7 — Audio y PTT 1:1 de extremo a extremo (FR-003, FR-005) ✅
 
 - **Alcance:** `AudioService` nativo productivo (ADR-0008), `PttButton`, permiso de micrófono contextual, límite de 60 s configurable en ambos extremos (ADR-0015), alternativa accesible (OQ-008), único camino de cierre que libera audio, foco, locks y red.
 - **Dependencias:** F1.6.
 - **Criterios de aceptación:** voz en vivo dentro del presupuesto de latencia; al terminar no hay archivo ni control para reproducir.
 - **Pruebas:** dos dispositivos; inspección de persistencia; widget del PTT.
 - **Riesgos:** R-002, R-007, R-013.
+- **Progreso:**
+  - [x] Motor de audio nativo C (`ntaudio.c`) integrado con AAudio y `libopus` 1.6.1 (CBR 24 kbps, padding RFC 6716 §3.2.5 a tamaño fijo $S=60$ bytes, FEC in-band, jitter buffer adaptativo 40–120 ms, soft limiter y PLC).
+  - [x] Integración de CMake en `build.gradle.kts` con descarga e integridad verificada de `opus-1.6.1.tar.gz` (SHA-256 fijado) y enlace FFI Dart en `lib/core/audio/native_audio.dart`.
+  - [x] Abstracción de audio `AudioService`, implementación nativa `PlatformAudioService` en isolate dedicado Dart y dobles en memoria `MemoryAudioService` sin persistencia (INV-001, ADR-0005).
+  - [x] Transporte seguro de media sobre UDP (`MediaSender` y `MediaReceiver` en `lib/core/transport/media_transport.dart`): cifrado ChaCha20-Poly1305 con AD de cabecera de 14 bytes, anti-replay con ventana deslizante de 128 counters, tasa máxima de 2000 dgram/s sin autenticar y 150 dgram/s autenticados, y corte `TX_STOP` ante umbral de 50 violaciones en 5 s.
+  - [x] Integración en `LanSessionManager`: derivación de `mediaI2R` en el handshake bilateral Noise KK, apertura de socket UDP en puerto negociado, envío de paquetes Opus de 60 bytes en `SessionTalking`, recepción/reproducción en `SessionReceiving`, reporte continuo `RxReport` con pérdidas reales por mil y camino unificado de cierre `stopTransmission()` que limpia sockets, isolates y streams de audio.
+  - [x] Componente de interfaz `PttButton` ($\ge 120$ dp, press-and-hold y alternativa accesible tap-to-talk OQ-008, cronómetro tabular de 60 s con corte automático DP-007 / ADR-0015, semántica TalkBack completa).
+  - [x] Integración en `HomeScreen`: anclado ergonómico en la zona inferior del pulgar, selección de contacto, diálogo de rationale antes de solicitar permiso de micrófono `RECORD_AUDIO` (`PermissionRationaleDialog`, spec §12, design.md §5), e indicador visual de voz entrante con nombre de contacto.
+  - [x] Canal nativo `DeviceChannel.kt` para comprobación y solicitud de permiso de micrófono sin dependencias externas pesadas.
+  - [x] Suite completa de pruebas unitarias y de widgets (`audio_service_test.dart`, `media_transport_test.dart`, `session_media_test.dart`, `ptt_button_test.dart`, `home_screen_ptt_test.dart`), 447 tests verdes al 100%, y verificación en dispositivos físicos (Redmi Note 9S y Honor ELN-W09).
+- **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
 ### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004)
 

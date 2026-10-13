@@ -41,6 +41,13 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Cuotas de atención por identidad `IdentityQuotas` (10/min y 60/10 min según AS-020) para solicitudes `AskReceiver` y `NotifyOnly`.
   - Cierre silencioso ante versiones incompatibles de protocolo (`version != 1`) y rechazo estricto anti-replay.
   - Doble en memoria `MemorySessionManager` para pruebas de UI y testing hermético.
+- Audio y PTT 1:1 de extremo a extremo (F1.7, FR-003, FR-005, ADR-0008, ADR-0015):
+  - Motor de audio nativo en C (`ntaudio.c`) integrando AAudio (`VOICE_COMMUNICATION` para captura con AEC/NS y `USAGE_MEDIA` para reproducción en altavoz) y `libopus` 1.6.1 compilado vía CMake (CBR 24 kbps con padding RFC 6716 §3.2.5 a tamaño fijo $S=60$ bytes, FEC en banda, jitter buffer adaptativo de 40–120 ms, soft limiter y PLC).
+  - Transporte seguro UDP de medios (`MediaSender` y `MediaReceiver` en `lib/core/transport/media_transport.dart`): cifrado AEAD ChaCha20-Poly1305 con AD de cabecera de 14 bytes y clave `mediaI2R` derivada del handshake KK, anti-replay estricto con ventana de 128 contadores, límites de tasa contra DoS (2000 dgram/s sin autenticar, 150 dgram/s autenticados) y corte por umbral de 50 violaciones en 5 s.
+  - Servicio de audio en isolate secundario Dart (`PlatformAudioService`) y doble hermético en RAM (`MemoryAudioService`) garantizando la invariante de cero persistencia de audio en disco (INV-001, ADR-0005).
+  - Componente de interfaz `PttButton` (≥ 120 dp, soporte para press-and-hold y alternativa accesible tap-to-talk OQ-008, cronómetro tabular de 60 s con corte automático DP-007 / ADR-0015 y feedback háptico inmediato).
+  - Integración en `HomeScreen`: anclado ergonómico en zona del pulgar, selección visual de contacto (`selected`), diálogo explicativo de beneficio antes de solicitar permiso de micrófono `RECORD_AUDIO` (`PermissionRationaleDialog`, spec §12) e indicador visual de voz entrante con nombre de contacto.
+  - Canal nativo de plataforma `DeviceChannel.kt` para comprobación y solicitud de permiso de micrófono sin dependencias pesadas de terceros.
 
 ### Security
 
