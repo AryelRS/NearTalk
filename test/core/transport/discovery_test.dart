@@ -302,6 +302,128 @@ void main() {
     );
   });
 
+  group('LanPeerDiscovery.refreshNetwork', () {
+    late FakeNsdPlatform fakeNsd;
+    late ValueNotifier<ReceiveState> receiveState;
+    late List<LocalNetwork> networks;
+    late LanPeerDiscovery discovery;
+    late int timers;
+
+    final wifi = <LocalNetwork>[
+      (
+        interface: 'wlan0',
+        address: InternetAddress('192.168.1.10'),
+        prefixLength: 24,
+      ),
+    ];
+
+    setUp(() async {
+      fakeNsd = FakeNsdPlatform();
+      receiveState = ValueNotifier(ReceiveState.available);
+      networks = const [];
+      timers = 0;
+      discovery = LanPeerDiscovery(
+        nsd: fakeNsd,
+        getLocalNetworks: () async => networks,
+        receiveState: receiveState,
+        ownInstanceName: 'nt-01020304',
+        timerFactory: (duration, callback) {
+          timers++;
+          return Timer(const Duration(days: 1), () {});
+        },
+      );
+      await discovery.start();
+    });
+
+    tearDown(() async {
+      discovery.dispose();
+      await fakeNsd.dispose();
+      receiveState.dispose();
+    });
+
+    test('a network that appears after start is announced', () async {
+      expect(discovery.isNetworkAvailable.value, isFalse);
+      expect(fakeNsd.startDiscoveryCount, 0);
+      expect(fakeNsd.unregisterCount, 0, reason: 'nothing to undo');
+
+      networks = wifi;
+      await discovery.refreshNetwork();
+      await pumpEventQueue();
+      expect(discovery.isNetworkAvailable.value, isTrue);
+      expect(fakeNsd.registered, ['nt-01020304']);
+      expect(fakeNsd.startDiscoveryCount, 1);
+    });
+
+    test('refreshing the same network keeps peers and timers', () async {
+      networks = wifi;
+      await discovery.refreshNetwork();
+      await pumpEventQueue();
+      fakeNsd.emit(
+        const NsdServiceResolved(
+          name: 'nt-11223344',
+          host: '192.168.1.55',
+          port: 47110,
+        ),
+      );
+      await pumpEventQueue();
+
+      await discovery.refreshNetwork();
+      await discovery.refreshNetwork();
+      await pumpEventQueue();
+      expect(fakeNsd.startDiscoveryCount, 1);
+      expect(fakeNsd.registered, hasLength(1));
+      expect(timers, 1, reason: 'the isolation timer is not restarted');
+      expect(discovery.discoveredPeers.value, hasLength(1));
+    });
+
+    test(
+      'losing the network clears peers; regaining it starts again',
+      () async {
+        networks = wifi;
+        await discovery.refreshNetwork();
+        await pumpEventQueue();
+        fakeNsd.emit(
+          const NsdServiceResolved(
+            name: 'nt-11223344',
+            host: '192.168.1.55',
+            port: 47110,
+          ),
+        );
+        await pumpEventQueue();
+
+        networks = const [];
+        await discovery.refreshNetwork();
+        await pumpEventQueue();
+        expect(discovery.isNetworkAvailable.value, isFalse);
+        expect(discovery.discoveredPeers.value, isEmpty);
+        expect(fakeNsd.unregisterCount, 1);
+        expect(fakeNsd.stopDiscoveryCount, 1);
+
+        networks = wifi;
+        await discovery.refreshNetwork();
+        await pumpEventQueue();
+        expect(fakeNsd.registered, hasLength(2));
+        expect(fakeNsd.startDiscoveryCount, 2);
+      },
+    );
+
+    test('the port must be a valid TCP port', () async {
+      networks = wifi;
+      await discovery.refreshNetwork();
+      for (final port in [0, 65536]) {
+        fakeNsd.emit(
+          NsdServiceResolved(
+            name: 'nt-0000000$port',
+            host: '192.168.1.9',
+            port: port,
+          ),
+        );
+      }
+      await pumpEventQueue();
+      expect(discovery.discoveredPeers.value, isEmpty);
+    });
+  });
+
   group('MemoryPeerDiscovery', () {
     test('allows simulating peer discovery and network states', () {
       final mem = MemoryPeerDiscovery(

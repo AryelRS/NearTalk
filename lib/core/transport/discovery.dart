@@ -135,6 +135,7 @@ final class LanPeerDiscovery implements PeerDiscovery {
   List<LocalNetwork> _networks = const [];
   String? _registeredName;
   bool _running = false;
+  bool _discovering = false;
   bool _isolationTimerExpired = false;
   Timer? _isolationTimer;
   StreamSubscription<NsdEvent>? _nsdSubscription;
@@ -158,15 +159,21 @@ final class LanPeerDiscovery implements PeerDiscovery {
     await refreshNetwork();
   }
 
+  /// Safe to call at any time (start-up, app resumed): it only acts when the
+  /// network appeared or disappeared, so peers and the isolation timer of a
+  /// network that is still there are kept.
   @override
   Future<void> refreshNetwork() async {
     if (!_running) return;
     final networks = await _getLocalNetworks();
+    if (!_running) return;
     _networks = List.unmodifiable(networks);
     final hasNetwork = networks.isNotEmpty;
     _isNetworkAvailable.value = hasNetwork;
 
     if (!hasNetwork) {
+      if (!_discovering && _registeredName == null) return;
+      _discovering = false;
       _clientIsolationSuspected.value = false;
       _discoveredPeers.value = const {};
       _isolationTimer?.cancel();
@@ -178,6 +185,8 @@ final class LanPeerDiscovery implements PeerDiscovery {
     }
 
     await _syncRegistration();
+    if (_discovering) return;
+    _discovering = true;
     await _nsd.startDiscovery();
     _resetIsolationTimer();
   }
@@ -299,6 +308,7 @@ final class LanPeerDiscovery implements PeerDiscovery {
     await _nsd.unregister();
     await _nsd.stopDiscovery();
     _registeredName = null;
+    _discovering = false;
   }
 
   @override
@@ -369,8 +379,13 @@ final class MemoryPeerDiscovery implements PeerDiscovery {
   @override
   Future<void> start() async {}
 
+  /// How many times the app asked to look at the network again.
+  var refreshCount = 0;
+
   @override
-  Future<void> refreshNetwork() async {}
+  Future<void> refreshNetwork() async {
+    refreshCount++;
+  }
 
   @override
   Future<void> stop() async {}

@@ -49,10 +49,34 @@ class _Onboarding extends StatelessWidget {
   );
 }
 
-class _Home extends StatelessWidget {
+class _Home extends StatefulWidget {
   const _Home(this.deps);
 
   final AppDependencies deps;
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  late final AppLifecycleListener _lifecycle;
+
+  AppDependencies get deps => widget.deps;
+
+  @override
+  void initState() {
+    super.initState();
+    // Wi-Fi may have come or gone while the app was away (ADR-0007).
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(deps.discovery.refreshNetwork()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => HomeScreen(

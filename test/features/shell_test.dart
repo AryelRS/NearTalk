@@ -9,6 +9,7 @@ import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/pairing/pairing.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/transport/discovery.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
@@ -50,6 +51,33 @@ void main() {
       findsOneWidget,
       reason: 'seen',
     );
+  });
+
+  testWidgets('returning to the app looks at the network again', (
+    tester,
+  ) async {
+    final deps = await testDependencies(tester);
+    await tester.runAsync(() => deps.settings.update(onboardingSeen: true));
+    await tester.pumpWidget(
+      NearTalkApp(open: () async => Ok(deps), startOver: () async {}),
+    );
+    await tester.pump();
+    final discovery = deps.discovery as MemoryPeerDiscovery;
+    expect(discovery.refreshCount, 0);
+
+    // Away and back, one valid step at a time.
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(discovery.refreshCount, 1);
   });
 
   Widget buildHome(
