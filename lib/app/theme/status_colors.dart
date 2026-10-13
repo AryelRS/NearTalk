@@ -12,8 +12,8 @@ class ColorPair {
   final Color onContainer;
 }
 
-/// Semantic colors for reception states and the emergency band, which the
-/// Material 3 `ColorScheme` has no roles for (design.md §4.3).
+/// Semantic colors the Material 3 `ColorScheme` has no roles for: reception
+/// states, the PTT on air and the emergency band (design.md §4.3).
 ///
 /// Color never carries meaning alone: every status is shown with icon + label.
 @immutable
@@ -23,6 +23,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     required this.favoritesOnly,
     required this.doNotDisturb,
     required this.offline,
+    required this.onAir,
     required this.emergency,
   });
 
@@ -30,6 +31,10 @@ class StatusColors extends ThemeExtension<StatusColors> {
   final ColorPair favoritesOnly;
   final ColorPair doNotDisturb;
   final ColorPair offline;
+
+  /// The PTT while transmitting: the radio "on air" lamp, warm so it never
+  /// reads as the signal cyan of the idle button nor as an error.
+  final ColorPair onAir;
 
   /// Public emergency channel band. Same in both themes: maximum contrast.
   final ColorPair emergency;
@@ -39,6 +44,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     favoritesOnly: ColorPair(Color(0xFFEADDFF), Color(0xFF25005A)),
     doNotDisturb: ColorPair(Color(0xFFFFDAD6), Color(0xFF410002)),
     offline: ColorPair(Color(0xFFE2E2E6), Color(0xFF2F3033)),
+    onAir: ColorPair(Color(0xFFB93A0A), Color(0xFFFFFFFF)),
     emergency: ColorPair(Color(0xFFFFB300), Color(0xFF000000)),
   );
 
@@ -47,6 +53,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     favoritesOnly: ColorPair(Color(0xFF4A2C7A), Color(0xFFEADDFF)),
     doNotDisturb: ColorPair(Color(0xFF7A1F1A), Color(0xFFFFDAD6)),
     offline: ColorPair(Color(0xFF3A3B3F), Color(0xFFE2E2E6)),
+    onAir: ColorPair(Color(0xFFFF8A4C), Color(0xFF3B0F00)),
     emergency: ColorPair(Color(0xFFFFB300), Color(0xFF000000)),
   );
 
@@ -59,12 +66,14 @@ class StatusColors extends ThemeExtension<StatusColors> {
     ColorPair? favoritesOnly,
     ColorPair? doNotDisturb,
     ColorPair? offline,
+    ColorPair? onAir,
     ColorPair? emergency,
   }) => StatusColors(
     available: available ?? this.available,
     favoritesOnly: favoritesOnly ?? this.favoritesOnly,
     doNotDisturb: doNotDisturb ?? this.doNotDisturb,
     offline: offline ?? this.offline,
+    onAir: onAir ?? this.onAir,
     emergency: emergency ?? this.emergency,
   );
 
