@@ -326,13 +326,22 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Verificación física en hardware real en Redmi Note 9S (Android 12/MIUI) y Honor ELN-W09 (Android 13/MagicOS) pasando la suite de integración `integration_test/foreground_service_test.dart`.
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
-### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0
+### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0 🟡
 
 - **Alcance:** criterios P0 de spec §17 (AS-003), test de inspección de persistencia, perfilado contra presupuesto, revisión de seguridad completa, clave de release fuera del repo (TD-001), workflow de GitHub Releases (ADR-0012), release `v0.1.0`.
 - **Bloqueo obligatorio:** `applicationId` definitivo bajo un namespace verificablemente controlado y `neartalk.applicationIdProvisional=false` (DP-002, ADR-0012). Sin esto no hay publicación.
 - **Criterios de aceptación:** todos los criterios P0 de spec §17 demostrados en dos dispositivos sin Internet.
 - **Pruebas:** checklist de `docs/release.md` §4.
 - **Documentación requerida:** `CHANGELOG.md` `[0.1.0]`, `PROJECT_STATUS.md`, `README.md` (estado).
+- **Progreso:**
+  - [x] Test de persistencia cero de audio (INV-001, ADR-0005) en `test/core/storage/zero_audio_persistence_test.dart` verificando que ningún archivo de audio se crea en disco.
+  - [x] Inspección de almacenamiento en dispositivos físicos reales (`adb shell run-as org.neartalk.neartalk find . -type f`): 0 archivos de audio, 0 trazas de audio en logcat en Redmi Note 9S y Honor ELN-W09.
+  - [x] Test de UI de cero reproducción (INV-002) en `test/features/zero_audio_ui_test.dart` asegurando ausencia de controles de reproducción diferida o persistencia visual en todos los estados.
+  - [x] Test de auditoría automatizada del AndroidManifest (TD-013, T-09, T-35) en `test/android/manifest_audit_test.dart` validando componentes estrictamente no exportados y lista blanca de permisos.
+  - [x] Suite completa verde en `tool/check.sh` con 468 tests automatizados pasando al 100%, 0 errores de análisis y formato limpio.
+  - [x] Suite de integración en hardware real ejecutada y aprobada al 100% en Redmi Note 9S (Android 12) y Honor ELN-W09 (Android 13).
+  - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
+- **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 
 ---
 

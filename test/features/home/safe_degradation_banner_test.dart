@@ -107,4 +107,3 @@ void main() {
     expect(find.byIcon(Icons.battery_alert), findsNothing);
   });
 }
-

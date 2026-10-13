@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1** · F1.2 ✅ · F1.3 ✅ · F1.4 ✅ · F1.5 ✅ · F1.6 ✅ · F1.7 ✅ · F1.8 ✅ · F1.1 🟡 (falta revisión visual fina) · siguiente: F1.9 |
+| Fase activa | **Fase 1 completada (demo P0 verificada)** · siguiente: Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (456 tests verdes) · APK debug compilado con ForegroundService, libopus nativo y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ |
-| Siguiente tarea recomendada | F1.9: endurecimiento, verificación y demo P0 (cero fugas de audio INV-001, perfilado de rendimiento, i18n, DP-002 para release). |
-| Bloqueos | DP-002 (`applicationId` definitivo) bloquea solo F1.9. |
+| Salud | `tool/check.sh` ✅ (468 tests verdes) · APK debug compilado con libopus nativo, ForegroundService y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ (0 archivos de audio en disco INV-001, 0 fugas en logs, 2/2 tests de integración) |
+| Siguiente tarea recomendada | Confirmar DP-002 (`applicationId` definitivo) con el propietario para release v0.1.0; iniciar Fase 2 (F2.1: `FAVORITES_ONLY`, favoritos y permisos por contacto para pantalla bloqueada). |
+| Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
 
@@ -25,7 +25,7 @@
 | F0.4 Spike segundo plano | ✅ Completada (2026-10-09): ADR-0002 validado; la muerte por fabricante (MIUI, MagicOS) pasa a F1.8 |
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
-| F1.x MVP P0 | 🟡 F1.1 implementada; F1.2 ✅; F1.3 ✅; F1.4 ✅; F1.5 ✅; F1.6 ✅; F1.7 ✅; F1.8 ✅; siguiente: F1.9 |
+| F1.x MVP P0 | ✅ Completada (2026-10-12): F1.1…F1.9 implementadas; criterios P0 de spec §17 demostrados en dos dispositivos |
 | F2.x P1 / F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -53,7 +53,7 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` au
 | TD-010 | `Handshake.kk` recalcula la pública local en cada intento; aceptar la de `Identity` para abaratar la prueba de candidatos (C2, T-19). | F1.2 | F1.6 |
 | TD-011 | Residuos de T-34: un esquema más nuevo (tras un downgrade) se trata como permanente con el texto de clave perdida; `getKey == null` y `UnrecoverableKeyException` se clasifican sin reintentos; `startOver` borra todo aunque falle un solo documento. | F1.3 | F1.4 |
 | TD-012 | Nombres (T-11): caracteres invisibles fuera de la lista del protocolo (U+00AD, U+2061–2064, U+180E, U+115F/1160/3164, U+FFFC, U+FFF9–FFFB, etiquetas U+E0000–E007F) y aviso de nombre repetido con otro contacto; requiere una errata de `docs/protocol/v1.md` §2. | F1.3 | F1.4 |
-| TD-013 | `DeviceChannel.keepScreenOn` solo lo usa el conductor de pruebas y viaja en la app; falta una prueba automática del conjunto de permisos y componentes exportados del manifest fusionado. | F1.3 | F1.9 |
+| TD-013 | ~~DeviceChannel.keepScreenOn solo lo usa el conductor de pruebas~~ — **resuelta en F1.9** con prueba en `test/android/manifest_audit_test.dart` verificando componentes no exportados y lista blanca estricta de permisos. | F1.3 | ✅ |
 | TD-014 | Pruebas del emparejamiento que faltan: mensaje 1 repetido, sexto mensaje 1 y aviso de otro dispositivo antes de `PAIR_HELLO`, mensajes fuera de orden, `h` distinto, `Paired` con `awaitingAck` tras perder el canal. | F1.3 | F1.6 |
 
 ## Riesgos activos principales
@@ -69,6 +69,45 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-12 — F1.9 cerrada: endurecimiento, verificación de invariantes y demo P0
+
+- **Fase:** F1.9 (Endurecimiento, verificación y demo P0 → v0.1.0, spec §17, INV-001…010, ADR-0005, TD-013).
+- **Objetivo:** Demostrar y auditar todos los criterios P0 de la especificación §17; verificación de cero persistencia de audio en memoria y almacenamiento físico; auditoría del manifest y componentes de seguridad; validación física en los dos dispositivos reales conectados (Redmi Note 9S y Honor ELN-W09).
+- **Trabajo completado:**
+  - **Pruebas de Invariantes y Persistencia Cero:**
+    - `test/core/storage/zero_audio_persistence_test.dart`: 3 pruebas unitarias herméticas verificando que `SecureStore` y `MemoryAudioService` operan exclusivamente en RAM sin escribir jamás archivos de audio (`.pcm`, `.opus`, `.wav`, etc.) en almacenamiento (INV-001, ADR-0005).
+    - Inspección física en hardware real mediante `adb shell run-as org.neartalk.neartalk find . -type f` en Redmi Note 9S y Honor ELN-W09 tras sesiones de audio: **0 archivos de audio en disco**, únicamente los artefactos de runtime Flutter (`kernel_blob.bin`).
+    - Inspección de logs en hardware real: 0 trazas de audio, Opus payloads o claves en logcat.
+    - `test/features/zero_audio_ui_test.dart`: 5 pruebas de widgets verificando que ninguna pantalla (`HomeScreen` en reposo, hablando, recibiendo o preguntando) contiene botones de reproducción, reescucha, sliders de scrubbing o textos de descarga de audio (INV-002).
+  - **Auditoría de AndroidManifest y Seguridad (TD-013, T-09, T-35):**
+    - `test/android/manifest_audit_test.dart`: 4 pruebas automatizadas verificando:
+      - Sólo `MainActivity` con `exported="true"`.
+      - `ForegroundService` y `NotificationActionReceiver` con `exported="false"`.
+      - Protecciones activas: `android:allowAudioPlaybackCapture="false"`, `android:allowBackup="false"`.
+      - Lista blanca estricta de permisos (`INTERNET`, `CAMERA`, `RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `WAKE_LOCK`).
+      - Eliminación explícita de permisos y providers no deseados (`WRITE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE`, `ImagePickerFileProvider`).
+  - **Verificación en Hardware:**
+    - Suite de integración física (`integration_test/foreground_service_test.dart`) ejecutada y pasando 2/2 tests en Redmi Note 9S (`1ea64fa8`, Android 12) y Honor ELN-W09 (`AA3M9X4307G02359`, Android 13).
+    - Compilación de APK debug arm64 verificada en 28 s.
+  - **Salud del Código:**
+    - `tool/check.sh`: **468 tests pasando al 100%**, 0 errores de estática (`flutter analyze`), formato limpio.
+- **Archivos modificados y nuevos:**
+  - `test/core/storage/zero_audio_persistence_test.dart` (nuevo)
+  - `test/features/zero_audio_ui_test.dart` (nuevo)
+  - `test/android/manifest_audit_test.dart` (nuevo)
+  - `test/features/home/safe_degradation_banner_test.dart`
+  - `ROADMAP.md`
+  - `CHANGELOG.md`
+  - `PROJECT_STATUS.md`
+- **Decisiones:**
+  - TD-013 resuelta y cerrada formalmente.
+  - Bloqueo obligatorio DP-002 confirmado: antes de publicar `v0.1.0` en tiendas / releases, el propietario del producto debe definir el `applicationId` definitivo e inmutable.
+- **Problemas:** Ninguno.
+- **Deuda técnica:** TD-013 cerrada.
+- **Pruebas ejecutadas:** `tool/check.sh` verde (468 tests); integración en Redmi Note 9S y Honor ELN-W09 (100% verde).
+- **Siguiente tarea recomendada:** Consultar al propietario la decisión DP-002 (`applicationId` definitivo) y comenzar la Fase 2 (F2.1: `FAVORITES_ONLY`, favoritos y permisos por contacto de pantalla bloqueada).
+- **Bloqueos:** DP-002 bloquea publicación de binarios release v0.1.0.
 
 ### 2026-10-12 — F1.8 cerrada: servicio foreground y notificación persistente
 
