@@ -100,6 +100,7 @@ void main() {
     late ValueNotifier<ReceiveState> receiveStateB;
     late LanPresenceManager managerA;
     late LanPresenceManager managerB;
+    var connectionsA = 0;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('presence_test_');
@@ -151,7 +152,12 @@ void main() {
         receiveState: receiveStateA,
         bindServer: (port) =>
             ServerSocket.bind(InternetAddress.loopbackIPv4, 0),
+        connectSocket: (host, port, timeout) {
+          connectionsA++;
+          return Socket.connect(host, port, timeout: timeout);
+        },
       );
+      connectionsA = 0;
 
       managerB = LanPresenceManager(
         identity: idB,
@@ -207,6 +213,26 @@ void main() {
         expect(updatedB.lastPort, serverBPort);
       },
     );
+
+    test('concurrent probes of one contact share one connection', () async {
+      await managerB.start();
+      await managerA.start();
+      final contactB = contactsA
+          .find(idB.publicKey)!
+          .copyWith(
+            lastAddress: InternetAddress.loopbackIPv4.address,
+            lastPort: managerB.listeningPort,
+          );
+      connectionsA = 0;
+
+      final results = await Future.wait([
+        managerA.probe(contactB),
+        managerA.probe(contactB),
+      ]);
+      expect(results, [StatusState.available, StatusState.available]);
+      expect(connectionsA, 1);
+      expect(managerA.presence.value, hasLength(1));
+    });
 
     test('stranger gets silent close without leaking identity', () async {
       await managerB.start();

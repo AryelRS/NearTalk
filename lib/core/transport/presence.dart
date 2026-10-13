@@ -243,8 +243,22 @@ final class LanPresenceManager implements PresenceManager {
     }
   }
 
+  /// Probes under way, by contact public key (base64).
+  final _probes = <String, Future<StatusState?>>{};
+
+  /// One probe per contact at a time: a late failure of a second, concurrent
+  /// probe would otherwise erase the presence the first one just found.
   @override
-  Future<StatusState?> probe(Contact contact) async {
+  Future<StatusState?> probe(Contact contact) {
+    final key = base64.encode(contact.publicKey);
+    // A block body: returning the removed future would make whenComplete
+    // wait for itself.
+    return _probes[key] ??= _probe(contact).whenComplete(() {
+      _probes.remove(key);
+    });
+  }
+
+  Future<StatusState?> _probe(Contact contact) async {
     if (!_running || !discovery.isNetworkAvailable.value) return null;
 
     final endpoints = <({InternetAddress address, int port})>[];
