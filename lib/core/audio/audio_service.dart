@@ -191,10 +191,17 @@ final class PlatformAudioService implements AudioService {
       }
     });
 
-    _captureIsolate = await Isolate.spawn(
+    final isolate = await Isolate.spawn(
       _captureLoop,
       _CaptureConfig(sendPort: _capturePort!.sendPort),
     );
+    // stopCapture ran while the isolate was starting: it found no isolate to
+    // kill, so this one would poll the stopped encoder forever.
+    if (!_capturing) {
+      isolate.kill(priority: Isolate.immediate);
+      return;
+    }
+    _captureIsolate = isolate;
   }
 
   @override
