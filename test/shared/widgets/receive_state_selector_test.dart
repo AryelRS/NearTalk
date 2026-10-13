@@ -8,9 +8,24 @@ import 'package:neartalk/shared/widgets/receive_state_selector.dart';
 import '../../test_app.dart';
 
 void main() {
-  testWidgets('ReceiveStateSelector shows all states and invokes callback', (
-    tester,
-  ) async {
+  Widget selector(
+    ReceiveState current, {
+    bool canReceive = true,
+    ValueChanged<ReceiveState>? onChanged,
+  }) => testApp(
+    Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ReceiveStateSelector(
+          current: current,
+          canReceive: canReceive,
+          onChanged: onChanged ?? (_) {},
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('shows all states and reports a new choice', (tester) async {
     var selected = ReceiveState.available;
     final changes = <ReceiveState>[];
 
@@ -30,55 +45,89 @@ void main() {
       ),
     );
 
-    expect(find.text('Disponible'), findsOneWidget);
-    expect(find.text('Solo favoritos'), findsOneWidget);
-    expect(find.text('No molestar'), findsOneWidget);
-    expect(find.text('Desconectado'), findsOneWidget);
+    for (final label in [
+      'Disponible',
+      'Solo favoritos',
+      'No molestar',
+      'Desconectado',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
 
     await tester.tap(find.text('Solo favoritos'));
     await tester.pumpAndSettle();
-    expect(changes, [ReceiveState.favoritesOnly]);
-
     await tester.tap(find.text('No molestar'));
     await tester.pumpAndSettle();
     expect(changes, [ReceiveState.favoritesOnly, ReceiveState.doNotDisturb]);
   });
 
-  testWidgets(
-    'shows connectivity warning when canReceive is false and state is available',
-    (tester) async {
-      await tester.pumpWidget(
-        testApp(
-          Scaffold(
-            body: ReceiveStateSelector(
-              current: ReceiveState.available,
-              canReceive: false,
-              onChanged: (_) {},
-            ),
-          ),
-        ),
-      );
+  testWidgets('tapping the current state does nothing', (tester) async {
+    final changes = <ReceiveState>[];
+    await tester.pumpWidget(
+      selector(ReceiveState.doNotDisturb, onChanged: changes.add),
+    );
+    await tester.tap(find.text('No molestar'));
+    expect(changes, isEmpty);
+  });
 
-      expect(find.text('Sin red local para recibir'), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
-    },
-  );
+  testWidgets('selection is not color alone: icon, and TalkBack', (
+    tester,
+  ) async {
+    await tester.pumpWidget(selector(ReceiveState.favoritesOnly));
+    expect(find.byIcon(Icons.star), findsOneWidget, reason: 'filled');
+    expect(find.byIcon(Icons.do_not_disturb_on_outlined), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Solo favoritos')),
+      isSemantics(isSelected: true, isButton: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('No molestar')),
+      isSemantics(isSelected: false),
+    );
+  });
 
-  testWidgets('does not show connectivity warning in offline state', (
+  testWidgets('warns when it cannot receive in a receiving state', (
     tester,
   ) async {
     await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ReceiveStateSelector(
-            current: ReceiveState.offline,
-            canReceive: false,
-            onChanged: (_) {},
-          ),
-        ),
-      ),
+      selector(ReceiveState.available, canReceive: false),
     );
+    expect(find.text('Sin red local para recibir'), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
 
+    await tester.pumpWidget(selector(ReceiveState.offline, canReceive: false));
     expect(find.text('Sin red local para recibir'), findsNothing);
+  });
+
+  testWidgets('one row when wide, a 2×2 grid at 200 % text', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(selector(ReceiveState.available));
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    expect(top('Desconectado'), top('Disponible'));
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(selector(ReceiveState.available));
+    expect(top('No molestar'), greaterThan(top('Disponible')));
+    expect(top('Solo favoritos'), top('Disponible'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('one per row on a phone at 200 %, so no word breaks', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(411, 891)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(selector(ReceiveState.available));
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    expect(top('Solo favoritos'), greaterThan(top('Disponible')));
+    expect(top('Desconectado'), greaterThan(top('No molestar')));
   });
 }

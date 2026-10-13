@@ -7,11 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
+import 'package:neartalk/shared/widgets/contact_avatar.dart';
 import 'package:neartalk/shared/widgets/contact_tile.dart';
 
 import '../../test_app.dart';
 
-Contact _testContact({
+Contact _contact({
   String alias = 'Ana',
   bool favorite = false,
   bool blocked = false,
@@ -27,164 +28,150 @@ Contact _testContact({
 );
 
 void main() {
-  testWidgets('ContactTile shows alias and badges', (tester) async {
-    final contact = _testContact(favorite: true);
-
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ContactTile(
-            contact: contact,
-            onToggleFavorite: () {},
-            onToggleBlocked: () {},
-            onRename: () {},
-            onEditPolicy: () {},
-            onDelete: () {},
-          ),
-        ),
+  Widget tile(
+    Contact contact, {
+    StatusState? presence,
+    bool selected = false,
+    VoidCallback? onTap,
+    void Function(String action)? onAction,
+  }) => testApp(
+    Scaffold(
+      body: ContactTile(
+        contact: contact,
+        presence: presence,
+        selected: selected,
+        onTap: onTap,
+        onToggleFavorite: () => onAction?.call('favorite'),
+        onToggleBlocked: () => onAction?.call('block'),
+        onRename: () => onAction?.call('rename'),
+        onEditPolicy: () => onAction?.call('policy'),
+        onDelete: () => onAction?.call('delete'),
       ),
-    );
+    ),
+  );
 
-    expect(find.text('Ana'), findsOneWidget);
-    expect(find.text('Favorito'), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsWidgets);
-  });
-
-  testWidgets('ContactTile shows blocked state with priority', (tester) async {
-    final contact = _testContact(favorite: true, blocked: true);
-
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ContactTile(
-            contact: contact,
-            onToggleFavorite: () {},
-            onToggleBlocked: () {},
-            onRename: () {},
-            onEditPolicy: () {},
-            onDelete: () {},
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Bloqueado'), findsOneWidget);
-    expect(find.byIcon(Icons.block), findsWidgets);
-  });
-
-  testWidgets('ContactTile popup menu triggers callbacks', (tester) async {
-    final contact = _testContact();
-    var favoriteToggled = false;
-    var blockToggled = false;
-    var renameTapped = false;
-    var policyTapped = false;
-    var deleteTapped = false;
-
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ContactTile(
-            contact: contact,
-            onToggleFavorite: () => favoriteToggled = true,
-            onToggleBlocked: () => blockToggled = true,
-            onRename: () => renameTapped = true,
-            onEditPolicy: () => policyTapped = true,
-            onDelete: () => deleteTapped = true,
-          ),
-        ),
-      ),
-    );
-
-    // Open popup menu
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Favorito'), findsOneWidget);
-    expect(find.text('Bloquear contacto'), findsOneWidget);
-    expect(find.text('Nombre del contacto'), findsOneWidget);
-    expect(find.text('Permisos de Ana'), findsOneWidget);
-    expect(find.text('Eliminar contacto'), findsOneWidget);
-
-    await tester.tap(find.text('Favorito'));
-    await tester.pumpAndSettle();
-    expect(favoriteToggled, isTrue);
-
-    // Open again for block
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bloquear contacto'));
-    await tester.pumpAndSettle();
-    expect(blockToggled, isTrue);
-
-    // Open again for rename
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nombre del contacto'));
-    await tester.pumpAndSettle();
-    expect(renameTapped, isTrue);
-
-    // Open again for policy
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Permisos de Ana'));
-    await tester.pumpAndSettle();
-    expect(policyTapped, isTrue);
-
-    // Open again for delete
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Eliminar contacto'));
-    await tester.pumpAndSettle();
-    expect(deleteTapped, isTrue);
-  });
-
-  testWidgets('ContactTile shows online presence badge', (tester) async {
-    final contact = _testContact(alias: 'Carlos');
-
-    await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ContactTile(
-            contact: contact,
-            presence: StatusState.available,
-            onToggleFavorite: () {},
-            onToggleBlocked: () {},
-            onRename: () {},
-            onEditPolicy: () {},
-            onDelete: () {},
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Carlos'), findsOneWidget);
-    expect(find.text('En red local'), findsOneWidget);
-    expect(find.byIcon(Icons.person), findsOneWidget);
-  });
-
-  testWidgets('ContactTile shows favorite with online presence badge', (
+  testWidgets('shows the name, its initial and nothing else when idle', (
     tester,
   ) async {
-    final contact = _testContact(alias: 'Carlos', favorite: true);
+    await tester.pumpWidget(tile(_contact()));
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget, reason: 'avatar initial');
+    expect(find.text('En red local'), findsNothing);
+    expect(find.text('Favorito'), findsNothing);
+  });
 
+  testWidgets('an unnamed contact says so', (tester) async {
+    await tester.pumpWidget(tile(_contact(alias: '')));
+    expect(find.text('Contacto sin nombre'), findsOneWidget);
+  });
+
+  testWidgets('favorite and presence each show icon and text', (tester) async {
     await tester.pumpWidget(
-      testApp(
-        Scaffold(
-          body: ContactTile(
-            contact: contact,
-            presence: StatusState.available,
-            onToggleFavorite: () {},
-            onToggleBlocked: () {},
-            onRename: () {},
-            onEditPolicy: () {},
-            onDelete: () {},
-          ),
-        ),
+      tile(_contact(favorite: true), presence: StatusState.available),
+    );
+    expect(find.text('Favorito'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.text('En red local'), findsOneWidget);
+    expect(find.byIcon(Icons.sensors), findsOneWidget);
+  });
+
+  testWidgets('presence other than available is not shown (no last seen)', (
+    tester,
+  ) async {
+    for (final state in [StatusState.doNotDisturb, StatusState.unavailable]) {
+      await tester.pumpWidget(tile(_contact(), presence: state));
+      expect(find.text('En red local'), findsNothing);
+    }
+  });
+
+  testWidgets('blocked takes precedence over favorite and presence', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      tile(
+        _contact(favorite: true, blocked: true),
+        presence: StatusState.available,
       ),
     );
+    expect(find.text('Bloqueado'), findsOneWidget);
+    expect(find.text('Favorito'), findsNothing);
+    expect(find.text('En red local'), findsNothing);
+    final avatar = tester.widget<ContactAvatar>(find.byType(ContactAvatar));
+    expect(avatar.icon, Icons.block);
+  });
 
-    expect(find.text('Carlos'), findsOneWidget);
-    expect(find.text('Favorito · En red local'), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsWidgets);
+  testWidgets('a pending pairing says it is incomplete', (tester) async {
+    await tester.pumpWidget(tile(_contact(status: PairingStatus.pending)));
+    expect(find.text('Emparejamiento sin completar'), findsOneWidget);
+  });
+
+  testWidgets('tapping selects; selection reaches TalkBack', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      tile(_contact(), selected: true, onTap: () => taps++),
+    );
+    await tester.tap(find.text('Ana'));
+    expect(taps, 1);
+    expect(
+      tester.getSemantics(find.byType(ListTile)),
+      isSemantics(isSelected: true),
+    );
+  });
+
+  testWidgets('every action is in the options menu', (tester) async {
+    final actions = <String>[];
+    await tester.pumpWidget(tile(_contact(), onAction: actions.add));
+
+    for (final (label, action) in [
+      ('Favorito', 'favorite'),
+      ('Permisos de Ana', 'policy'),
+      ('Nombre del contacto', 'rename'),
+      ('Bloquear contacto', 'block'),
+      ('Eliminar contacto', 'delete'),
+    ]) {
+      await tester.tap(find.byTooltip('Opciones de Ana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(actions.last, action);
+    }
+    expect(actions, hasLength(5));
+  });
+
+  testWidgets('the menu offers the opposite of the current state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tile(_contact(favorite: true, blocked: true)));
+    await tester.tap(find.byTooltip('Opciones de Ana'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quitar de favoritos'), findsOneWidget);
+    expect(find.text('Desbloquear contacto'), findsOneWidget);
+  });
+
+  testWidgets('avatar tone depends on the key, not on the name', (
+    tester,
+  ) async {
+    Color tone(List<int> key, String name) {
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(ContactAvatar),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      return (box.decoration as ShapeDecoration).color!;
+    }
+
+    Future<Color> pumpAvatar(List<int> key, String name) async {
+      await tester.pumpWidget(
+        testApp(ContactAvatar(name: name, publicKey: key)),
+      );
+      return tone(key, name);
+    }
+
+    final a = await pumpAvatar([1], 'Ana');
+    final renamed = await pumpAvatar([1], 'Ana María');
+    final other = await pumpAvatar([2], 'Ana');
+    expect(renamed, a);
+    expect(other, isNot(a));
   });
 }
