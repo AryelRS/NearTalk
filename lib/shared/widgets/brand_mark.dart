@@ -14,8 +14,12 @@ import 'package:neartalk/app/theme/tokens.dart';
 abstract final class BrandMarkGeometry {
   static const double canvas = 108;
 
-  /// The square that frames the mark in the app: the never-masked zone.
+  /// The middle circle no launcher mask ever cuts lies inside this square.
   static const Rect safeZone = Rect.fromLTWH(21, 21, 66, 66);
+
+  /// The square that frames the whole mark, waves included, centered on it
+  /// (it spans x 38–68, y 20.3–85): the in-app mark and the master assets.
+  static const Rect frame = Rect.fromLTWH(17, 16.5, 72, 72);
 
   static const Rect body = Rect.fromLTWH(38, 43, 30, 42);
   static const double bodyRadius = 9;
@@ -58,7 +62,7 @@ void paintBrandMark(
   Size size, {
   required Color body,
   required Color signal,
-  Rect viewBox = BrandMarkGeometry.safeZone,
+  Rect viewBox = BrandMarkGeometry.frame,
   Color? background,
   bool monochrome = false,
 }) {

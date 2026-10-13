@@ -51,6 +51,35 @@ void main() {
       }
     });
 
+    test('the frame holds the whole mark, centered', () {
+      const frame = BrandMarkGeometry.frame;
+      const body = BrandMarkGeometry.body;
+      double waveTop = double.infinity;
+      for (var t = 0.0; t <= 1; t += 0.01) {
+        final angle =
+            BrandMarkGeometry.waveStart + t * BrandMarkGeometry.waveSweep;
+        for (final radius in BrandMarkGeometry.waveRadii) {
+          final y =
+              BrandMarkGeometry.waveCenter.dy +
+              math.sin(angle) * radius -
+              BrandMarkGeometry.waveWidth / 2;
+          waveTop = math.min(waveTop, y);
+        }
+      }
+      expect(waveTop, greaterThan(frame.top), reason: 'waves not clipped');
+      expect(body.bottom, lessThan(frame.bottom));
+      expect(
+        (frame.left - body.left).abs() - (frame.right - body.right).abs(),
+        closeTo(0, 0.5),
+        reason: 'centered horizontally on the body',
+      );
+      expect(
+        (waveTop - frame.top) - (frame.bottom - body.bottom),
+        closeTo(0, 1),
+        reason: 'centered vertically on the whole mark',
+      );
+    });
+
     test('the device itself stays in the 66-unit safe zone', () {
       const safe = 33.0;
       expect(_farthest(BrandMarkGeometry.bodyRRect, center), lessThan(safe));

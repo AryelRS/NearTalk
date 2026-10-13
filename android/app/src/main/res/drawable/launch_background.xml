@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Splash on Android 10 and 11 (API 29-30): the NearTalk mark on the brand
+     background, dark or light with the system (drawable-night, values-night).
+     Android 12+ draws its own splash with the launcher icon (values-v31). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="108dp"
+        android:height="108dp"
+        android:drawable="@drawable/splash_mark"
+        android:gravity="center" />
 </layer-list>
