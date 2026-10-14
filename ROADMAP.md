@@ -343,7 +343,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Cierre del MVP 1 (2026-10-13): auditoría de la suite de pruebas con correcciones de sesión (estados que se
         quedaban bloqueados, micrófono abierto tras `TX_STOP`, cortes del receptor por límite, silencio, No
         molestar y bloqueo en curso), UI de solicitud entrante (OQ-001), lenguaje visual «Señal» sobre M3 e icono
-        propio (TD-005). 630 tests.
+        propio (TD-005). Revisión `code-reviewer` aplicada. 640 tests.
   - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): sesión, PTT con TalkBack, icono y splash.
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.

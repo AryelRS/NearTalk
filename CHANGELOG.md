@@ -99,8 +99,19 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 - Abrir la app antes de conectarse a una Wi-Fi la dejaba sin red hasta reiniciarla: ahora se revisa al volver a
   primer plano.
 - El receptor guardaba como puerto del contacto el puerto efímero de origen de la conexión.
-- Dos sondeos de presencia simultáneos podían borrar la presencia recién encontrada.
-- Una captura detenida mientras arrancaba su isolate lo dejaba vivo.
+- Una captura detenida mientras arrancaba su isolate lo dejaba vivo, y una pulsación rápida posterior podía
+  perder el suyo.
+- Al pulsar y soltar el PTT mientras se comprobaba el permiso de micrófono (o tras concederlo en su diálogo), la
+  transmisión empezaba sin nadie pulsando y el micrófono quedaba abierto hasta 60 s. Ahora, tras conceder el
+  permiso, se vuelve a pulsar para hablar.
+- Un PTT desmontado mientras se mantenía pulsado (al girar el teléfono) no cortaba la transmisión.
+- En «Desconectado» la app seguía aceptando conexiones de sus contactos; ahora no escucha y cierra los canales
+  abiertos (spec §4).
+- Un contacto que no respondía tras el handshake dejaba el PTT en «Conectando» indefinidamente.
+- Pulsar, soltar y volver a pulsar mientras se conectaba dejaba un canal abierto con sus claves.
+- El mensaje 1 de una sesión: la memoria anti-repetición guardaba también los que no eran de ningún contacto, y la
+  prueba de candidatos terminaba en el primero que coincidía (protocolo v1 §7.2).
+- Dos revisiones de red simultáneas podían dejar parado el descubrimiento.
 - El destinatario del PTT era una copia antigua del contacto: renombrarlo o bloquearlo no llegaba al botón.
 - El diálogo previo al permiso de notificaciones mostraba un micrófono; a 200 % de texto «Desconectado» se partía
   a mitad de palabra.

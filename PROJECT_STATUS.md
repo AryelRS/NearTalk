@@ -10,8 +10,8 @@
 | Última actualización | 2026-10-13 |
 | Fase activa | **MVP 1 cerrado** (Fase 1 + auditoría de pruebas, lenguaje visual «Señal» e icono propio) · siguiente: validación en dispositivo del cierre (TD-019) y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (630 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 con icono adaptativo propio ✅ (`aapt2`) · validación física del cierre **pendiente** (sin dispositivos conectados en la sesión) |
-| Siguiente tarea recomendada | 1) TD-019: repetir en el Redmi y el HONOR la demo P0 con la sesión reescrita, el PTT por punteros con TalkBack, el icono y el splash. 2) TD-015: presencia «En red local» sin necesidad de transmitir. 3) DP-002 con el propietario. Después, F2.1. |
+| Salud | `tool/check.sh` ✅ (640 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 con icono adaptativo propio ✅ (`aapt2`) · validación física del cierre **pendiente** (sin dispositivos conectados en la sesión) |
+| Siguiente tarea recomendada | 1) TD-019: repetir en el Redmi y el HONOR la demo P0 con la sesión reescrita, el PTT por punteros con TalkBack, el icono y el splash. 2) TD-020 y TD-015: solicitudes y avisos fuera de la app, y presencia «En red local» sin transmitir. 3) Revisión `security-reviewer` de la rama (sesión y mensaje 1). 4) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -63,8 +63,9 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-014 | Pruebas del emparejamiento que faltan: mensaje 1 repetido, sexto mensaje 1 y aviso de otro dispositivo antes de `PAIR_HELLO`, mensajes fuera de orden, `h` distinto, `Paired` con `awaitingAck` tras perder el canal. | F1.3 | F1.6 |
 | TD-015 | En producción nadie sondea la presencia: desde F1.6 `AppDependencies` usa `LanSessionManager` como `PresenceManager`, que solo conoce la presencia de un contacto tras una transmisión; `LanPresenceManager` (sí sondea, F1.5) no se usa y no puede compartir el puerto. «En red local» casi nunca aparece antes de hablar (criterio de F1.5). Mover el sondeo de `LanPresenceManager` a la sesión sin reemplazar canales en uso, con prueba en dos dispositivos. | F1.6 | Antes de F2.1 |
 | TD-016 | `ForegroundServiceChannel.queryLastExitInfo` informa de cualquier muerte por el sistema entre las 5 últimas salidas: el aviso de degradación reaparece en cada arranque hasta 5 salidas normales. Mirar solo la salida más reciente; necesita prueba en dispositivo. | F1.8 | Antes de F2.1 |
-| TD-017 | Desviaciones del protocolo v1 en la sesión: sin `STATUS` al cambiar el estado con el canal abierto (§7.3) ni comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin cierres por inactividad/vida ni límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms. | F1.6 | F2 (antes de F2.6) |
+| TD-017 | Desviaciones del protocolo v1 en la sesión: sin `STATUS` al cambiar el estado con el canal abierto (§7.3) ni comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin cierres por inactividad/vida ni límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms; la salida de audio se abre **antes** de `TX_ACCEPT` (al revés que §8.2 y ADR-0002) porque el reproductor descarta frames hasta arrancar, y abrirla bloquea el isolate de UI 190–454 ms: hay que almacenar frames en el búfer nativo antes del arranque o abrir la salida fuera del isolate principal. | F1.6 | F2 (antes de F2.6) |
 | TD-018 | ADR-0002: tras un reinicio del servicio por el sistema no se arranca en estado conservador (el evento `restarts` llega pero nadie lo usa). | F1.8 | F2 |
+| TD-020 | Las solicitudes `ask` (OQ-001) y la recepción en solo aviso solo se ven **dentro de la app**: con la app en segundo plano y la pantalla desbloqueada, `AskReceiver` no notifica y se rechaza sola a los 10 s; con la pantalla bloqueada, `NotifyOnly` acepta sin la notificación en vivo de ADR-0014 («Escuchar»/desbloquear). Notificación nativa con acciones desde el servicio foreground. Con la política por defecto, recibir voz exige tener la app abierta. | F1.6 | Antes de F2.1 (P0) |
 | TD-019 | Validación en dispositivo pendiente del cierre del MVP 1: sesión reescrita (un lector por canal, cortes del receptor), PTT por punteros crudos con TalkBack (doble toque y mantener), icono en launchers MIUI/MagicOS e iconos temáticos, splash en API 29–30 y 31+. | MVP 1 | Antes de F2.1 |
 
 ## Riesgos activos principales
@@ -118,14 +119,24 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 - **Decisiones:** «No disponible» es una indicación transitoria (3 s) que nunca bloquea; el receptor aplica su
   límite con 2 s de margen sobre el del emisor; el PTT es solo visual respecto al límite (la sesión corta); tocar
   un contacto lo selecciona; icono solo vectorial (minSdk 29); generador propio sin dependencias nuevas.
+- **Revisión `code-reviewer`:** 1 bloqueante y 13 observaciones. Corregidos: la transmisión que arrancaba tras
+  soltar el PTT mientras se comprobaba el permiso (el test lo daba por bueno), PTT desmontado en pulsación, canales
+  salientes huérfanos, listener abierto en OFFLINE, primer `STATUS` sin plazo (colgaba «Conectando»), memoria de `e`
+  y recorrido de candidatos según §7.2, claves no destruidas en fallo, canal muerto reutilizado tras 12 s, captura
+  adoptada por un arranque obsoleto, refrescos de red solapados, prueba de los PNG solo por tamaño y `tool/` sin
+  formato. Registrados: TD-017 (orden `TX_ACCEPT`/salida de audio), TD-020 (solicitudes fuera de la app), AS-022
+  (margen de 2 s del receptor). La deduplicación de sondeos de presencia arregla un test intermitente de una clase
+  sin uso en producción (TD-015), no un fallo de producto.
 - **Problemas:** sin dispositivos conectados: no hubo validación física. El hook de `sodium` de esta máquina solo
-  tiene libsodium precompilado para arm64 (restaurado desde `build/`) y x86/armeabi.
+  tiene libsodium precompilado para arm64 (restaurado desde `build/`) y x86/armeabi. La revisión
+  `security-reviewer` que pide el revisor (sesión, mensaje 1) queda pendiente; la rama no se ha fusionado en `main`.
 - **Deuda técnica:** TD-005 resuelta; nuevas TD-015 (presencia sin sondeo en producción), TD-016 (aviso de
   degradación repetido), TD-017 (desviaciones del protocolo en la sesión), TD-018 (reinicio conservador, ADR-0002),
-  TD-019 (validación física del cierre).
-- **Pruebas ejecutadas:** `tool/check.sh` ✅ en cada commit por separado (630 tests al final, 1 omitido);
+  TD-019 (validación física del cierre), TD-020 (solicitudes y avisos fuera de la app).
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ en cada commit por separado (640 tests al final, 1 omitido);
   `flutter build apk --debug --target-platform android-arm64` ✅; `aapt2 dump badging` ✅.
-- **Siguiente tarea recomendada:** TD-019 en el Redmi y el HONOR; TD-015 y TD-016; DP-002; después F2.1.
+- **Siguiente tarea recomendada:** TD-019 en el Redmi y el HONOR; TD-020, TD-015 y TD-016; revisión
+  `security-reviewer`; fusionar en `main`; DP-002; después F2.1.
 - **Bloqueos:** DP-002 para publicar v0.1.0.
 
 ### 2026-10-12 — F1.9 cerrada: endurecimiento, verificación de invariantes y demo P0

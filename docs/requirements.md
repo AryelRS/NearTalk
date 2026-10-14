@@ -190,6 +190,7 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | AS-019 | El nombre visible no va en el QR (spec §11 lo marca opcional): viaja cifrado en `PAIR_HELLO`, para que una foto del QR no lo revele. | Protocolo v1 | F1.3 |
 | AS-020 | Cuotas por contacto de solicitudes de transmisión (spec §8 solo las define para el Zumbido): cuentan solo las resueltas como `AskReceiver` o `NotifyOnly`, que reclaman atención; 10 por minuto y 60 cada 10 min. `AcceptVoice` no cuenta, para no cortar una conversación normal. Valores iniciales a calibrar con uso real. | Verificación F0.6 (N2) | F1.4 |
 | AS-021 | "Fallan explícita y seguramente" (NFR-006) significa: la incompatibilidad se muestra al escanear el QR o por `VERSIONS` dentro de un canal autenticado; una trama con versión desconocida recibe silencio, porque una respuesta sin autenticar permitiría bloquear contactos o empujar a instalar un APK falso. | Revisión F0.6 (H-01) | F1.6 |
+| AS-022 | El receptor aplica su límite de transmisión (ADR-0015, AS-006) con **2 s de margen** sobre el valor local (corta a los 62 s con el valor por defecto): su temporizador empieza al enviar `TX_ACCEPT`, antes que el del emisor (que espera a recibirlo y abrir el micrófono), y sin margen el receptor cortaría con `TX_STOP` justo antes del `TX_END(limit)` normal del emisor. | Cierre del MVP 1 (revisión de código) | F1.9 |
 
 ## 6. Registro: Open Questions
 
