@@ -199,7 +199,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] `UiState` + `StateView`/`StateMessage`, `motionDuration`, `WindowSize`, `maxContentWidth`.
   - [x] Onboarding (modelo de privacidad) → Home vacía; rutas tipadas en `lib/app/routes.dart`.
   - [x] Tests: todos los `UiState`, movimiento reducido, navegación, 4 tamaños × texto 1x/2x, guías de accesibilidad claro/oscuro.
-  - [ ] Revisión visual en el laboratorio (teléfono pequeño, tablet, TalkBack) y revisión `design-system`.
+  - [ ] Revisión visual en el laboratorio (teléfono pequeño, tablet, TalkBack) y revisión `design-system`. Hecha en el cierre del MVP 1 sobre capturas renderizadas con fuentes reales (claro/oscuro, 200 %, horizontal); falta la pasada en dispositivo con TalkBack (TD-019).
   - `AppDependencies` se pospone a F1.3 (primera dependencia que usa la UI); el onboarding se muestra en cada arranque hasta que F1.3 persista que se vio.
 - **Completada cuando:** criterios cumplidos y revisión `design-system`.
 
@@ -340,6 +340,11 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Test de auditoría automatizada del AndroidManifest (TD-013, T-09, T-35) en `test/android/manifest_audit_test.dart` validando componentes estrictamente no exportados y lista blanca de permisos.
   - [x] Suite completa verde en `tool/check.sh` con 468 tests automatizados pasando al 100%, 0 errores de análisis y formato limpio.
   - [x] Suite de integración en hardware real ejecutada y aprobada al 100% en Redmi Note 9S (Android 12) y Honor ELN-W09 (Android 13).
+  - [x] Cierre del MVP 1 (2026-10-13): auditoría de la suite de pruebas con correcciones de sesión (estados que se
+        quedaban bloqueados, micrófono abierto tras `TX_STOP`, cortes del receptor por límite, silencio, No
+        molestar y bloqueo en curso), UI de solicitud entrante (OQ-001), lenguaje visual «Señal» sobre M3 e icono
+        propio (TD-005). 630 tests.
+  - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): sesión, PTT con TalkBack, icono y splash.
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 

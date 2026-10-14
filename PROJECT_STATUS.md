@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-12 |
-| Fase activa | **Fase 1 completada (demo P0 verificada)** · siguiente: Fase 2 (F2.1) |
+| Última actualización | 2026-10-13 |
+| Fase activa | **MVP 1 cerrado** (Fase 1 + auditoría de pruebas, lenguaje visual «Señal» e icono propio) · siguiente: validación en dispositivo del cierre (TD-019) y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (468 tests verdes) · APK debug compilado con libopus nativo, ForegroundService y AAudio ✅ · validación física en Redmi Note 9S y Honor ELN-W09 ✅ (0 archivos de audio en disco INV-001, 0 fugas en logs, 2/2 tests de integración) |
-| Siguiente tarea recomendada | Confirmar DP-002 (`applicationId` definitivo) con el propietario para release v0.1.0; iniciar Fase 2 (F2.1: `FAVORITES_ONLY`, favoritos y permisos por contacto para pantalla bloqueada). |
+| Salud | `tool/check.sh` ✅ (630 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 con icono adaptativo propio ✅ (`aapt2`) · validación física del cierre **pendiente** (sin dispositivos conectados en la sesión) |
+| Siguiente tarea recomendada | 1) TD-019: repetir en el Redmi y el HONOR la demo P0 con la sesión reescrita, el PTT por punteros con TalkBack, el icono y el splash. 2) TD-015: presencia «En red local» sin necesidad de transmitir. 3) DP-002 con el propietario. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -35,7 +35,13 @@
 
 ## Bugs conocidos
 
-Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` automático en `tool/check.sh`; tras un build interrumpido, `rm -rf .dart_tool/hooks_runner/shared/sodium`).
+Ninguno conocido en el producto tras el cierre del MVP 1 (los corregidos están en `CHANGELOG.md` → Fixed).
+Herramientas: R-018 (build hook de `sodium`: `TMPDIR` automático en `tool/check.sh`; tras un build interrumpido,
+`rm -rf .dart_tool/hooks_runner/shared/sodium`). En esta máquina el hook parcheado del pub cache solo encuentra el
+`libsodium.so` precompilado de arm64 (`~/.cache/neartalk-libsodium/android/jni/arm64-v8a/`, restaurado el
+2026-10-13 desde `build/`) y de `x86`/`armeabi`: compilar con `--target-platform android-arm64`; un APK multi-ABI
+intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una variante de recurso (p. ej.
+`drawable-v21`), Gradle incremental puede no encontrar el recurso: borrar `build/app/intermediates/merged_res`.
 
 ## Deuda técnica
 
@@ -45,7 +51,7 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` au
 | TD-002 | `applicationId` `org.neartalk.neartalk` provisional (DP-002); Gradle bloquea releases publicables. | F0.0 | F1.9 (bloqueo) |
 | TD-003 | Acciones de GitHub en CI/Dependabot sin fijar por SHA ni verificadas contra un remoto real. | F0.0 | Al crear remoto |
 | TD-004 | ~~Falta archivo `LICENSE`~~ — **resuelta** el 2026-10-06 (GPL-3.0-or-later). | F0.0 | ✅ |
-| TD-005 | Icono de la app y splash son los de Flutter por defecto. | F0.0 | F1.9 |
+| TD-005 | ~~Icono de la app y splash son los de Flutter por defecto~~ — **resuelta** el 2026-10-13: icono adaptativo propio, splash de marca y maestros en `branding/` (`design.md` §4.9). | F0.0 | ✅ |
 | TD-006 | Cada clave transitoria del handshake hace su propio `sodium_malloc`: un KK cuesta 13–15 ms en el Redmi (profile) frente a 1,9 ms del spike. Pasar las transitorias a una zona protegida por handshake y medir con 50 contactos. | F1.2 | Antes de F1.6 (C2) |
 | TD-007 | Reportar R-018 (EXDEV y "Directory not empty" del build hook) al proyecto `libsodium_dart_bindings`. | F1.2 | Sin fecha (externo) |
 | TD-008 | `Keystore.unwrap` y el canal Kotlin devuelven el mismo fallo para manipulación, clave perdida, canal ausente y fallo transitorio (T-34). | F1.2 | F1.3 |
@@ -55,6 +61,11 @@ Ninguno en el producto. Herramientas: R-018 (build hook de `sodium`: `TMPDIR` au
 | TD-012 | Nombres (T-11): caracteres invisibles fuera de la lista del protocolo (U+00AD, U+2061–2064, U+180E, U+115F/1160/3164, U+FFFC, U+FFF9–FFFB, etiquetas U+E0000–E007F) y aviso de nombre repetido con otro contacto; requiere una errata de `docs/protocol/v1.md` §2. | F1.3 | F1.4 |
 | TD-013 | ~~DeviceChannel.keepScreenOn solo lo usa el conductor de pruebas~~ — **resuelta en F1.9** con prueba en `test/android/manifest_audit_test.dart` verificando componentes no exportados y lista blanca estricta de permisos. | F1.3 | ✅ |
 | TD-014 | Pruebas del emparejamiento que faltan: mensaje 1 repetido, sexto mensaje 1 y aviso de otro dispositivo antes de `PAIR_HELLO`, mensajes fuera de orden, `h` distinto, `Paired` con `awaitingAck` tras perder el canal. | F1.3 | F1.6 |
+| TD-015 | En producción nadie sondea la presencia: desde F1.6 `AppDependencies` usa `LanSessionManager` como `PresenceManager`, que solo conoce la presencia de un contacto tras una transmisión; `LanPresenceManager` (sí sondea, F1.5) no se usa y no puede compartir el puerto. «En red local» casi nunca aparece antes de hablar (criterio de F1.5). Mover el sondeo de `LanPresenceManager` a la sesión sin reemplazar canales en uso, con prueba en dos dispositivos. | F1.6 | Antes de F2.1 |
+| TD-016 | `ForegroundServiceChannel.queryLastExitInfo` informa de cualquier muerte por el sistema entre las 5 últimas salidas: el aviso de degradación reaparece en cada arranque hasta 5 salidas normales. Mirar solo la salida más reciente; necesita prueba en dispositivo. | F1.8 | Antes de F2.1 |
+| TD-017 | Desviaciones del protocolo v1 en la sesión: sin `STATUS` al cambiar el estado con el canal abierto (§7.3) ni comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin cierres por inactividad/vida ni límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms. | F1.6 | F2 (antes de F2.6) |
+| TD-018 | ADR-0002: tras un reinicio del servicio por el sistema no se arranca en estado conservador (el evento `restarts` llega pero nadie lo usa). | F1.8 | F2 |
+| TD-019 | Validación en dispositivo pendiente del cierre del MVP 1: sesión reescrita (un lector por canal, cortes del receptor), PTT por punteros crudos con TalkBack (doble toque y mantener), icono en launchers MIUI/MagicOS e iconos temáticos, splash en API 29–30 y 31+. | MVP 1 | Antes de F2.1 |
 
 ## Riesgos activos principales
 
@@ -69,6 +80,53 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-13 — Cierre del MVP 1: auditoría de pruebas, lenguaje visual «Señal» e icono propio
+
+- **Fase:** F1.9 (cierre del MVP 1 antes de la Fase 2). Rama `feat/f1.9-mvp-closure`.
+- **Objetivo:** dejar el MVP técnicamente sólido (auditoría de la suite contra la implementación), visualmente
+  coherente y con identidad propia (sistema visual sobre M3 e icono definitivo), sin funcionalidades de Fase 2.
+- **Trabajo completado:**
+  - **Auditoría de pruebas.** Tests que no podían fallar o probaban otra cosa: dos de los tres de INV-001 (un
+    directorio vacío recién creado; el doble de audio), «NotifyOnly policy accepts…» (probaba `AskReceiver`), los del
+    `MemoryForegroundPlatform` (el doble, no el canal de producción), la matriz de tamaños/accesibilidad (solo la Home
+    vacía), estado global de `Log` sin restaurar y un test de presencia intermitente. Huecos: ninguna prueba de
+    recuperación tras «No disponible», límites, silencio de media, receptor ocupado, cortes por No molestar/bloqueo,
+    selección del destinatario, flujos de permisos, ni el contrato del canal de foreground.
+  - **Fallos de producto encontrados y corregidos** (cada uno con su prueba): «No disponible» terminal (PTT inútil y
+    llamadas entrantes rechazadas hasta reiniciar); micrófono abierto tras `TX_STOP`/vivacidad/cierre; el receptor
+    sin límite propio (ADR-0015), sin corte por 2 s sin media, «Escuchando» para siempre si el emisor desaparecía y
+    sin corte al pasar a No molestar/bloquear en curso (INV-003); dos lectores por canal reutilizado; `Conectando`
+    tardío y temporizadores obsoletos al soltar; puerto efímero aprendido como puerto del contacto; red no revisada
+    tras el arranque; carrera de sondeos de presencia; isolate de captura huérfano; destinatario obsoleto en la Home;
+    **sin UI para las solicitudes `ask`** (con la política por defecto nunca se podía recibir voz, OQ-001); textos y
+    iconos engañosos (notify-only, rationale de notificaciones), FAB sobre el PTT, desbordes a 200 %.
+  - **Diseño (`design.md` §2.1, §4, §4.9, §5, §10):** lenguaje «Señal»: semilla teal de marca con variante
+    `vibrant`, naranja «al aire», anillos de señal, rótulos de panel, avatares, `NoticeBanner`, `Beacon`,
+    tipografía con jerarquía; PTT por punteros crudos; selector 4/2/1 por fila; Home con dock del destinatario
+    (abajo en vertical, al lado en ancho), tarjeta de solicitud entrante y diálogo de permisos con opciones
+    explicadas; onboarding, emparejamiento y recuperación coherentes. Revisión visual con capturas renderizadas con
+    Roboto y Material Icons (claro, oscuro, 200 %, horizontal).
+  - **Icono:** radio de bolsillo con dos ondas; icono adaptativo vectorial con capa monocroma, splash de marca y
+    maestros (`branding/`), todo generado por `tool/brand/generate_brand_assets.dart` desde `BrandMarkGeometry`;
+    PNG de Flutter eliminados; APK arm64 verificado con `aapt2`.
+- **Archivos principales:** `lib/core/session/session.dart`, `lib/core/transport/{discovery,presence}.dart`,
+  `lib/core/audio/audio_service.dart`, `lib/core/platform/{foreground_service,device}.dart`,
+  `lib/app/{dependencies,routes}.dart`, `lib/app/theme/**`, `lib/shared/widgets/**`, `lib/features/**/ui/**`,
+  `lib/l10n/app_es.arb`, `android/app/src/main/res/**`, `tool/brand/**`, `branding/**`, `test/**`,
+  `design.md`, `docs/testing.md`, `docs/requirements.md`, `ROADMAP.md`, `CHANGELOG.md`.
+- **Decisiones:** «No disponible» es una indicación transitoria (3 s) que nunca bloquea; el receptor aplica su
+  límite con 2 s de margen sobre el del emisor; el PTT es solo visual respecto al límite (la sesión corta); tocar
+  un contacto lo selecciona; icono solo vectorial (minSdk 29); generador propio sin dependencias nuevas.
+- **Problemas:** sin dispositivos conectados: no hubo validación física. El hook de `sodium` de esta máquina solo
+  tiene libsodium precompilado para arm64 (restaurado desde `build/`) y x86/armeabi.
+- **Deuda técnica:** TD-005 resuelta; nuevas TD-015 (presencia sin sondeo en producción), TD-016 (aviso de
+  degradación repetido), TD-017 (desviaciones del protocolo en la sesión), TD-018 (reinicio conservador, ADR-0002),
+  TD-019 (validación física del cierre).
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ en cada commit por separado (630 tests al final, 1 omitido);
+  `flutter build apk --debug --target-platform android-arm64` ✅; `aapt2 dump badging` ✅.
+- **Siguiente tarea recomendada:** TD-019 en el Redmi y el HONOR; TD-015 y TD-016; DP-002; después F2.1.
+- **Bloqueos:** DP-002 para publicar v0.1.0.
 
 ### 2026-10-12 — F1.9 cerrada: endurecimiento, verificación de invariantes y demo P0
 

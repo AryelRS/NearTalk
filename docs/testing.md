@@ -29,9 +29,10 @@
 | Cuotas de Zumbido (spec §8) | 3 en ráfaga aceptados, 4º descartado en ventana de 60 s; enfriamiento 45 s; ≤ 10 por 10 min; reloj falso |
 | Anti-replay | Paquete repetido, fuera de ventana o con contador menor → descartado |
 | Versión incompatible (NFR-006, AS-021) | Trama con versión desconocida → silencio a hora fija, sin respuesta sin autenticar; QR con `version` ≠ 1 → aviso de app incompatible (`docs/protocol/v1.md` §13, `qr.json`) |
-| No persistencia (INV-001) | Guardrail estático + test de inspección del directorio de datos tras N sesiones (F1.9) |
+| No persistencia (INV-001) | Guardrail estático + una transmisión completa (captura, AEAD, UDP, reproducción) bajo `IOOverrides` que falla ante cualquier archivo que no sea un documento del almacén (`test/core/storage/zero_audio_persistence_test.dart`) + inspección en dispositivo |
 | Sin UI de reproducción (INV-002) | Widget test: ninguna pantalla contiene acciones/textos prohibidos |
-| Límite de duración (AS-006) | El receptor corta al superar su límite aunque el emisor no lo haga |
+| Límite de duración (AS-006, ADR-0015) | El receptor corta al superar su límite aunque el emisor siga enviando; el emisor corta en el suyo con `TX_END(limit)` (`session_test.dart`) |
+| Receptor soberano en curso (INV-003) | Pasar a No molestar o Desconectado, bloquear o borrar al emisor a mitad de una transmisión la corta al instante y cierra el micrófono del emisor (`session_test.dart`) |
 | Emergencia (INV-009) | Entrar a canal exige confirmación; banda visible; Zumbidos desactivados |
 
 ## 4. Unit tests
@@ -40,19 +41,45 @@
 - Tiempo controlado: reloj inyectado (`DateTime Function()`) o `fake_async` (ya es transitiva de `flutter_test`;
   declararla en `dev_dependencies` al usarla).
 - Protocolo: ida y vuelta (serializar → parsear), vectores fijos y bytes aleatorios (con semilla fija) que nunca deben lanzar excepciones no controladas.
+- Sesión: `LanSessionManager` reales hablando por loopback mediante `test/core/session/session_harness.dart`
+  (`Peer` con su almacén, contactos, estado de recepción, condiciones del dispositivo y audio en memoria). Cada
+  camino de cierre tiene su prueba: soltar, rechazo, tiempo agotado, inalcanzable, límite de cada extremo, 2 s sin
+  media, canal caído sin `TX_END`, No molestar/bloqueo en curso. `Peer.rawChannelTo` abre un canal a mano para
+  simular un emisor que falla o miente.
+- Esperas: `eventually(condición)` en vez de `Future.delayed` fijos; un test con sockets reales no depende de que
+  la máquina vaya rápida (un `delayed` fijo de 300 ms era la causa típica de intermitencias).
+- Estado global (`Log.sink`, `Log.threshold`): cada test lo restaura en `tearDown`.
 
 ## 5. Widget tests
 
 - Cada pantalla: todos los `UiState` (`design.md` §6) se renderizan sin excepción.
 - Accesibilidad por pantalla: `androidTapTargetGuideline`, `labeledTapTargetGuideline`, `textContrastGuideline`.
-- Layouts: 320×640, 411×891, 891×411, 1280×800; texto al 100 % y 200 %.
-- Interacción PTT: pulsar/mantener/soltar con `TestGesture`.
+- Layouts: 320×640, 411×891, 891×411, 1280×800; texto al 100 % y 200 %. La matriz de `test/features/shell_test.dart`
+  cubre la Home vacía **y con contactos** en cada estado de sesión (reposo, hablando, solicitud entrante, recepción
+  silenciosa, con avisos) y el diálogo de permisos; ante un desborde, el fallo incluye el diagnóstico de Flutter.
+- Interacción PTT: pulsar/mantener/soltar con `TestGesture`, incluido el pulgar que se desplaza y un segundo dedo.
+- Permisos: `HomeScreen` recibe `RuntimePermissions` (funciones), así los flujos de rationale, concesión, rechazo y
+  ajustes se prueban sin canal nativo.
+- Revisión visual: los widget tests pintan con la fuente de prueba (cajas). Para revisar el aspecto real, un test
+  temporal puede cargar Roboto y Material Icons del SDK (`bin/cache/artifacts/material_fonts`) con `FontLoader` y
+  guardar capturas con `RenderRepaintBoundary.toImage`; no se versiona (no es un golden).
 
 ## 6. Golden tests
 
 - Solo componentes estables y estáticos del Design System (chip de estado, banda de emergencia, `StateView`).
 - No para pantallas completas ni contenido dinámico (cronómetros, listas, animaciones).
 - Se generan y comparan en Linux/CI con fuente de prueba fija; actualizar goldens exige revisión visual en el PR.
+
+### 6.1 Icono y recursos de marca
+
+- Fuente única: `BrandMarkGeometry` (`design.md` §4.9). Tras cambiarla:
+  `flutter test tool/brand/generate_brand_assets.dart` regenera el icono adaptativo, el splash y `branding/`.
+- `test/android/launcher_icon_test.dart` falla si un archivo generado se aparta de la geometría, si vuelve un icono
+  ráster de launcher o si los maestros pierden su tamaño o su regla de transparencia.
+- `test/shared/widgets/brand_mark_test.dart` mantiene la marca dentro de la zona segura del icono adaptativo y sin
+  trazos de menos de 1,5 px a 48 px.
+- Comprobación de compilación: `flutter build apk --debug --target-platform android-arm64` y
+  `aapt2 dump badging` deben mostrar `res/mipmap-anydpi-v26/ic_launcher.xml` como icono en todas las densidades.
 
 ## 7. Integración y pruebas con dispositivos reales
 

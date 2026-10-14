@@ -25,14 +25,31 @@ NearTalk es una herramienta de comunicación en tiempo real, a veces usada en si
 sistema de color con contraste garantizado. **Por qué minimalista:** la identidad de NearTalk está en la
 jerarquía (estado y PTT dominan), la claridad del lenguaje y unos pocos componentes propios, no en efectos.
 
+### 2.1 Lenguaje visual «Señal»
+
+Una radio de bolsillo moderna, no un equipo militar ni retro. Sobre la base M3, tres rasgos dan identidad:
+
+1. **Color de señal.** Un teal-cian de marca (`BrandPalette.signalOnLight`) genera el esquema con la variante
+   `vibrant`: cian luminoso sobre superficies teal casi negras en oscuro, teal sobrio en claro. El color de
+   señal marca lo que comunica (PTT en reposo, presencia, ondas); al transmitir, el PTT pasa al naranja
+   «al aire» (`StatusColors.onAir`), la luz roja-anaranjada de una emisora, nunca confundible con error.
+2. **Ondas.** Anillos concéntricos estáticos (`SignalRings`) rodean lo que emite o informa: el PTT (el anillo
+   exterior se vacía con el tiempo restante), los estados vacíos y de resultado (`Beacon`) y la marca en el
+   onboarding. Trazos simples: ni capas, ni desenfoque, ni animación continua (§8).
+3. **Rótulos de panel.** Grupos encabezados por rótulos en mayúsculas espaciadas (`SectionLabel`:
+   «RECEPCIÓN», «CONTACTOS», «HABLAR CON»), como la serigrafía de una radio; títulos firmes (M3 con pesos
+   600–700) y cifras tabulares en tiempos y códigos.
+
+El destinatario del PTT siempre está escrito («HABLAR CON · Ana»): nunca se adivina a quién se habla.
+
 ## 3. Tokens de diseño (tres capas)
 
 Modelo *primitivo → semántico → componente* (skill `design-system`), adaptado a Flutter:
 
 | Capa | Qué contiene | Dónde vive |
 |---|---|---|
-| Primitivos | Color semilla, escala de espaciado 4 dp, radios, breakpoints, tamaño táctil mínimo; duraciones y curvas M3 de Flutter (`Durations`, `Easing`) | `lib/app/theme/tokens.dart`, `AppTheme.seed`, SDK |
-| Semánticos | Roles de `ColorScheme` (`primary`, `surfaceContainerLow`…), `StatusColors` (estados de recepción, emergencia), roles de `TextTheme` | `ColorScheme.fromSeed`, `status_colors.dart`, `Theme.of(context)` |
+| Primitivos | Paleta de marca (`BrandPalette`: icono, splash, maestro), escala de espaciado 4 dp, radios, tamaños de icono (`IconSizes`), breakpoints, tamaño táctil mínimo; duraciones y curvas M3 de Flutter (`Durations`, `Easing`) | `lib/app/theme/tokens.dart`, `lib/app/theme/brand.dart`, SDK |
+| Semánticos | Roles de `ColorScheme` (`primary`, `surfaceContainerLow`…), `StatusColors` (estados de recepción, «al aire», emergencia), roles de `TextTheme` | `ColorScheme.fromSeed`, `status_colors.dart`, `Theme.of(context)` |
 | Componente | Temas de componentes en `ThemeData` (`cardTheme`, `appBarTheme`…) y constantes de cada componente propio (p. ej. tamaño del botón PTT) | `app_theme.dart`, archivo del componente en `lib/shared/widgets/` |
 
 Reglas:
@@ -55,20 +72,30 @@ Reglas:
 | Override | Motivo |
 |---|---|
 | `splashFactory: InkRipple.splashFactory` | `InkSparkle` (por defecto en Android) usa un fragment shader (§8) |
-| `appBarTheme.scrolledUnderElevation: 0` | Barra plana; sin animación de color al hacer scroll |
-| `cardTheme`: elevación 0, `surfaceContainerLow`, radio `Radii.md` | Superficies tonales sin sombra (§4.6) |
-| `dialogTheme`: radio `Radii.xl` | Forma M3 de diálogos explícita |
+| `textTheme`: titulares 600–700 y tracking negativo en `headline*` | Jerarquía firme sin cambiar tamaños M3 (§4.4) |
+| `appBarTheme`: `scrolledUnderElevation: 0`, fondo `surface` | Barra plana; sin animación de color al hacer scroll |
+| `cardTheme`: elevación 0, `surfaceContainerLow`, radio `Radii.lg` | Superficies tonales sin sombra (§4.6) |
+| `listTileTheme`: radio `Radii.lg`, seleccionado en `secondaryContainer` | La fila seleccionada es el destinatario del PTT: debe leerse de un vistazo |
+| `dialogTheme`: radio `Radii.xl`, `surfaceContainerHigh` | Forma y nivel tonal M3 explícitos |
+| Botones (`filled`/`outlined`/`text`): altura mínima 48 dp | Uso de campo, a veces con prisa: botones tan altos como el objetivo táctil |
+| `inputDecorationTheme`: contorno con radio `Radii.md` | Campos coherentes con tarjetas y menús |
+| `popupMenuTheme`, `snackBarTheme` (flotante), `dividerTheme` (`outlineVariant`) | Misma familia de radios y superficies |
 | `extensions: [StatusColors]` | Roles de color que M3 no tiene (§4.3) |
 
 Añadir un override exige un comentario con el motivo. Si M3 lo resuelve por defecto, no se toca.
 
 ### 4.2 `ColorScheme`
 
-- `ColorScheme.fromSeed(seedColor: AppTheme.seed)` con la variante por defecto (`tonalSpot`); semilla `#2E5E7E`
-  (azul petróleo sobrio: confianza, calma; distinto del verde de "Disponible" y del ámbar de emergencia).
-- Claro y oscuro generados de la misma semilla. Sin *dynamic color* (AS-009).
-- Uso de roles: `primary` para la acción principal (PTT en reposo); `error`/`errorContainer` solo para errores y
-  acciones destructivas (bloquear); superficies con la escala `surfaceContainer*`.
+- `ColorScheme.fromSeed(seedColor: AppTheme.seed, dynamicSchemeVariant: vibrant)`; semilla `#00838A`
+  (`BrandPalette.signalOnLight`, teal de señal). `vibrant` conserva el croma de la semilla: `primary` `#00696F`
+  en claro (6,5:1 con `onPrimary`) y `#00DBE7` en oscuro sobre superficies `#091516`. `tonalSpot` (la variante
+  anterior, con `#2E5E7E`) daba un gris azulado plano sin identidad.
+- Claro y oscuro generados de la misma semilla. Sin *dynamic color* (AS-009): la identidad no cambia con el fondo
+  de pantalla.
+- Uso de roles: `primary` para la acción principal (PTT en reposo) y la señal (presencia, ondas);
+  `secondaryContainer` para la fila seleccionada y los avisos informativos; `tertiaryContainer` para la voz
+  entrante (solicitud y recepción); `error`/`errorContainer` solo para errores, avisos de riesgo y acciones
+  destructivas; superficies con la escala `surfaceContainer*`.
 
 ### 4.3 Colores de estado (`StatusColors`)
 
@@ -81,16 +108,23 @@ Pares fondo/primer plano definidos a mano y verificados por `test/app/theme/stat
 | `FAVORITES_ONLY` · Solo favoritos | `Icons.star` | `#EADDFF` / `#25005A` | 13,3 | `#4A2C7A` / `#EADDFF` | 8,4 |
 | `DO_NOT_DISTURB` · No molestar | `Icons.do_not_disturb_on` | `#FFDAD6` / `#410002` | 13,3 | `#7A1F1A` / `#FFDAD6` | 8,0 |
 | `OFFLINE` · Desconectado | `Icons.link_off` | `#E2E2E6` / `#2F3033` | 10,2 | `#3A3B3F` / `#E2E2E6` | 8,7 |
+| PTT «al aire» (`onAir`) · Hablando | `Icons.mic` | `#B93A0A` / `#FFFFFF` | 5,7 | `#FF8A4C` / `#3B0F00` | 7,2 |
 | Canal público de emergencia | `Icons.cell_tower` | `#FFB300` / `#000000` | 11,7 | igual | 11,7 |
 
 El color **nunca** comunica solo: siempre icono + texto (spec §13 exige textos claros como `No molestar`).
+Los tests verifican además los textos de estado sobre la página y sobre la fila seleccionada, y que «al aire»
+no coincide con `primary`, `error` ni la banda de emergencia.
 
 ### 4.4 Tipografía
 
 - Fuente del sistema (Roboto en Android) con la escala tipográfica M3. Sin fuentes empaquetadas ni descargadas
   (`google_fonts` prohibido: hace peticiones de red).
-- Roles: `headlineSmall` título de pantalla · `titleLarge` estado de recepción · `titleMedium` nombre de contacto ·
-  `bodyLarge` texto · `bodyMedium` secundario · `labelLarge` botones · `labelMedium` chips/estado.
+- Roles: `headlineMedium` título de onboarding y código de seguridad · `titleLarge` barra y mensajes de estado ·
+  `titleMedium` nombre de contacto y destinatario · `bodyLarge` texto · `bodyMedium` secundario · `labelLarge`
+  botones y etiqueta del PTT · `labelMedium` en mayúsculas espaciadas (`SectionLabel`, tracking 1,2, peso 700)
+  para los rótulos de grupo.
+- Pesos: `headlineMedium` 700, `headlineSmall`/`titleLarge`/`titleMedium`/`labelLarge` 600 (`AppTheme`); los
+  tamaños son los de M3 para que el escalado de texto se comporte como en el resto del sistema.
 - Cifras tabulares (`FontFeature.tabularFigures()`) en cronómetros y cuentas atrás para que no "bailen".
 - Nunca tamaño de texto < 12 sp; nunca `textScaler` fijo.
 
@@ -98,13 +132,16 @@ El color **nunca** comunica solo: siempre icono + texto (spec §13 exige textos 
 
 - Escala 4 dp: `Spacing.xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32 · xxxl 48`.
 - Márgenes de pantalla: `lg` (compacto), `xl` (medio y superior). Separación entre elementos de lista: `sm`.
-- Radios: `Radii.sm 8` (chips) · `md 12` (tarjetas, campos) · `lg 16` (hojas) · `xl 28` (diálogos);
-  botón PTT circular (`StadiumBorder`/`CircleBorder`).
+- Radios: `Radii.sm 8` (chips) · `md 12` (campos, menús, snack bars, casillas del selector de recepción) ·
+  `lg 16` (tarjetas, filas de lista, avisos) · `xl 28` (diálogos y dock del PTT); botones en estadio y PTT
+  circular (`CircleBorder`).
+- Iconos: `IconSizes.sm 16` (junto a etiquetas pequeñas) · `md 20` (menús, selector, avisos) · `lg 24` ·
+  `xl 32` (glifo del PTT) · `hero 48`.
 
 ### 4.6 Elevación y superficies
 
-- Jerarquía por **color tonal**, no por sombra: `surface` (fondo) → `surfaceContainerLow` (tarjetas) →
-  `surfaceContainer` (barras de navegación) → `surfaceContainerHigh` (diálogos, hojas).
+- Jerarquía por **color tonal**, no por sombra: `surface` (fondo) → `surfaceContainerLow` (tarjetas, casillas sin
+  seleccionar) → `surfaceContainer` (dock del PTT, menús) → `surfaceContainerHigh` (diálogos, marco del QR).
 - Divisores con `outlineVariant`. Sin `BoxShadow` propios; la elevación de componentes M3 se deja por defecto.
 
 ### 4.7 Estados de interacción
@@ -113,13 +150,38 @@ El color **nunca** comunica solo: siempre icono + texto (spec §13 exige textos 
 - Deshabilitado: opacidad de contenido 38 % / contenedor 12 % (valores M3) aplicada por los componentes;
   un control deshabilitado explica por qué cuando no es obvio (p. ej., Zumbido en espera: muestra el tiempo restante).
 - Foco visible siempre (teclado, switch access, TalkBack).
-- Feedback del PTT: cambio visual inmediato + háptico (`HapticFeedback`) en presionar y soltar, independiente de la red.
+- Feedback del PTT: cambio visual inmediato (el disco se hunde al 94 %) + háptico (`HapticFeedback`) en presionar y
+  soltar, independiente de la red. Mantener pulsado usa eventos de puntero crudos (`Listener`), no gestos de toque:
+  empieza al apoyar el dedo sin el retraso del ruedo de gestos, sigue aunque el pulgar se desplace y solo termina
+  cuando se levanta ese dedo; un segundo dedo no hace nada.
+- Seleccionado: color tonal + borde + icono relleno + texto en negrita, y `selected` en la semántica.
 
 ### 4.8 Iconografía
 
 - `Icons` de Material (fuente incluida en el SDK, *tree-shaken*). Sin paquetes de iconos ni emojis como iconos.
 - Variante *outlined* por defecto; *filled* para el estado seleccionado/activo.
-- Tamaño 24 dp; 20 dp en chips. Iconos con significado llevan etiqueta semántica; los decorativos junto a texto se excluyen de semántica.
+- Tamaños de `IconSizes` (§4.5). Iconos con significado llevan etiqueta semántica; los decorativos junto a texto se excluyen de semántica.
+- Vocabulario: `Icons.sensors` presencia en red local · `Icons.wifi_tethering` conectando · `Icons.mic_none`/`mic`
+  PTT en reposo/hablando · `Icons.hearing` escuchar · `Icons.block` bloqueado · `Icons.qr_code_scanner` emparejar.
+
+### 4.9 Identidad de marca e icono
+
+- **Marca:** una radio de bolsillo compacta (cuerpo redondeado, antena corta y gruesa, ventana recortada, botón
+  de hablar) que emite dos ondas. Silueta legible a 48 px; sin texto ni detalles finos (ningún trazo < 1,5 px a
+  48 px, verificado por test).
+- **Fuente única:** `BrandMarkGeometry` (`lib/shared/widgets/brand_mark.dart`), en el lienzo de 108 unidades de
+  un icono adaptativo de Android. De ella salen `BrandMark` (la marca en la app, con colores del tema) y, con
+  `flutter test tool/brand/generate_brand_assets.dart`, el icono adaptativo (fondo `BrandPalette.ink`, primer plano
+  y capa monocroma para iconos temáticos de Android 13+), la marca del splash (claro/oscuro) y los maestros de
+  `branding/`. `test/android/launcher_icon_test.dart` falla si un archivo generado se aparta de la geometría.
+- **Maestros (`branding/`):** `neartalk_mark.svg` + `neartalk_mark_1024.png` (fondo transparente, colores para
+  fondos claros) y `neartalk_icon.svg` + `neartalk_icon_512.png` (ficha de tienda) + `neartalk_icon_1024.png`
+  (opaco, listo para iOS, que rechaza transparencias).
+- **Android:** solo el icono adaptativo vectorial (`mipmap-anydpi-v26`); con `minSdk` 29 no hacen falta PNG por
+  densidad. Splash: marca sobre `splash_background` en API 29–30 (`launch_background.xml`) y API de splash del
+  sistema con el icono en API 31+ (`values-v31`, `values-night-v31`).
+- **iOS:** no hay proyecto iOS (Android es la plataforma de referencia, spec §2). Al crearlo, el icono de 1024 de
+  `branding/` va a `ios/Runner/Assets.xcassets/AppIcon.appiconset`.
 
 ## 5. Componentes del Design System
 
@@ -127,12 +189,17 @@ Viven en `lib/shared/widgets/` y se crean **en la fase que los necesita** (no an
 
 | Componente | Propósito | Fase | Reglas clave |
 |---|---|---|---|
-| `PttButton` | Mantener para hablar | F1.7 | ≥ 120 dp; estados reposo/conectando/hablando/no disponible con icono + texto; háptico; cronómetro con cifras tabulares; semántica "Mantén pulsado para hablar con X"; alternativa accesible (OQ-008); sin animación continua salvo excepción (§7) |
-| `ReceiveStateSelector` | Cambiar estado de recepción con un toque | F1.4 | Grande y tocable (spec §13); segmentos con icono + texto; `StatusColors`; confirma visualmente el cambio |
-| `ContactTile` | Contacto con disponibilidad privada | F1.4 | `ListTile` M3; nombre + estado mínimo; acciones bloquear/silenciar accesibles; sin "último visto" |
+| `PttButton` | Mantener para hablar | F1.7 ✅ (rediseño MVP) | Disco ≥ 120 dp dentro de `SignalRings`; reposo (`primary`), conectando (progreso), hablando («al aire», el anillo exterior se vacía con el tiempo), no disponible (se puede volver a pulsar), bloqueado, ocupado; icono + texto debajo; punteros crudos (§4.7); háptico; cifras tabulares; semántica «Hablar con X» con pista; alternativa tocar-para-hablar (OQ-008) |
+| `ReceiveStateSelector` | Cambiar estado de recepción con un toque | F1.4 ✅ | Grande y tocable (spec §13); casillas con icono contorneado/relleno + texto + borde; 4, 2 o 1 por fila según el espacio real del texto (sin palabras partidas a 200 %) |
+| `ContactTile` | Contacto con disponibilidad privada | F1.4 ✅ | `ListTile` M3 redondeado; `ContactAvatar`; hechos con icono + texto (favorito, en red local, bloqueado, pendiente; bloqueado oculta el resto); tocar selecciona destinatario; resto en el menú; sin "último visto" |
+| `ContactAvatar` | Inicial del contacto en un círculo tonal | MVP | Tono derivado de la clave pública (estable al renombrar); decorativo; nunca `secondaryContainer` (color de la fila seleccionada) |
+| `NoticeBanner` | Aviso en línea (`info`/`warning`) | MVP | Icono + título + mensaje + acciones + cerrar; `liveRegion`; sustituye a las tarjetas de aviso hechas a mano |
+| `SectionLabel` | Rótulo de grupo en mayúsculas | MVP | `labelMedium` 700, tracking 1,2; cabecera semántica leída tal cual |
+| `SignalRings` | Motivo de ondas alrededor de un círculo | MVP | Trazos estáticos; arco de progreso opcional; sin capas ni animación |
+| `BrandMark` | Marca de NearTalk | MVP | Geometría única con el icono (§4.9); decorativa |
 | `StatusChip` | Estado compacto (propio o de par) | F1.4 | Icono + etiqueta; nunca solo color |
-| `StateView` / `StateMessage` | Vistas de carga/vacío/error/offline/permiso/parcial | F1.1 ✅ | Implementa §6; mensaje + acción de recuperación; probado en 4 tamaños, texto 200 % y guías de accesibilidad |
-| `PermissionRationale` | Explicar un permiso antes de pedirlo | F1.7 | Beneficio concreto; botón "Continuar" y "Ahora no" (spec §12) |
+| `StateView` / `StateMessage` / `Beacon` | Vistas de carga/vacío/error/offline/permiso/parcial | F1.1 ✅ | Implementa §6; encabezadas por un `Beacon` (icono en disco tonal con anillos; tono de error para problemas); mensaje + acción de recuperación; probado en 4 tamaños, texto 200 % y guías de accesibilidad |
+| `PermissionRationale` | Explicar un permiso antes de pedirlo | F1.7 ✅ | Icono del permiso concreto; beneficio concreto; botón "Continuar" y "Ahora no" (spec §12) |
 | `BuzzButton` | Zumbido secundario | F2.3 | Menos dominante que PTT; deshabilitado con cuenta atrás tras ráfaga (spec §8) |
 | `OutputRouteIndicator` | Salida activa (altavoz/auricular/BT) | F2.2 | Siempre visible durante recepción (spec §12) |
 | `EmergencyBanner` | Banda `CANAL PÚBLICO DE EMERGENCIA · <canal>` + `Salir del canal` | F2.6 | Alto contraste (`StatusColors.emergency`); persistente; no se puede ocultar; botón salir siempre accesible |
@@ -140,6 +207,8 @@ Viven en `lib/shared/widgets/` y se crean **en la fase que los necesita** (no an
 
 Widgets de feature (no Design System) con regla propia: `QrScannerView` y `QrCodeView` en
 `features/pairing/ui/widgets/` son los **únicos** archivos que importan `flutter_zxing` (ADR-0011).
+En `features/home/ui/widgets/`: `PttDock` (destinatario «HABLAR CON», solicitud o recepción en curso y PTT) e
+`IncomingRequestCard` («X quiere hablarte» con «Escuchar»/«Rechazar», OQ-001: nada suena antes del sí).
 
 Un componente nuevo entra en el Design System si se usa en ≥ 2 pantallas o encapsula una regla del producto
 (p. ej. semántica del PTT). Si no, vive en `features/<f>/ui/widgets/`.
@@ -268,6 +337,10 @@ Clases de tamaño M3 (`Breakpoints` en `tokens.dart`), decididas con `MediaQuery
 | Grande | ≥ 1200 | Tablets grandes, escritorio futuro | Igual que expandida con márgenes mayores |
 
 - **Horizontal en teléfono** (altura < 480): PTT a un lado de la lista, no debajo; nada de scroll para alcanzar el PTT.
+- **Implementación actual (Home):** recepción, avisos y contactos forman un único panel desplazable; el `PttDock`
+  queda fijo debajo en compacta (como mucho el 70 % del alto: con texto enorme desplaza por dentro en vez de tapar
+  la lista) y al lado en anchura ≥ 600 (incluido el teléfono en horizontal). El diámetro del PTT es el 30 % del
+  lado corto, entre 120 y 136 dp.
 - Navegación: `NavigationBar` en compacta; `NavigationRail` en media o superior (si hay ≥ 3 destinos).
 - Sin dimensiones rígidas: `Flexible`/`Expanded`, `ConstrainedBox` con máximos, tamaños mínimos táctiles;
   el PTT se dimensiona con `clamp` entre un mínimo (120 dp) y una fracción del lado corto.

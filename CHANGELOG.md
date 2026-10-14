@@ -61,6 +61,49 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
     - Verificación automatizada de persistencia cero de audio (INV-001, ADR-0005) en memoria y disco (`test/core/storage/zero_audio_persistence_test.dart`).
     - Verificación física en hardware real (Redmi Note 9S y Honor ELN-W09) confirmando 0 archivos de audio en almacenamiento privado y 0 fugas en logs.
     - Verificación de ausencia total de controles de reproducción diferida o guardado de audio en interfaz (INV-002, `test/features/zero_audio_ui_test.dart`).
+- Cierre del MVP 1:
+  - Icono propio de la app: una radio de bolsillo que emite dos ondas, como icono adaptativo vectorial de Android
+    con capa monocroma para los iconos temáticos de Android 13+, y splash con la marca en claro y oscuro. Sustituye
+    al icono genérico de Flutter (TD-005). Maestros en `branding/` (SVG y PNG 1024 transparentes; PNG opacos de 512
+    y 1024 para tienda e iOS), generados por `tool/brand/generate_brand_assets.dart` desde la misma geometría que
+    la marca de la app.
+  - Tarjeta de solicitud entrante «X quiere hablarte» con «Escuchar» y «Rechazar» para los contactos con la
+    política por defecto «Preguntar antes de reproducir» (OQ-001).
+  - El destinatario del PTT aparece siempre escrito («HABLAR CON · Ana») junto al botón.
+
+### Changed
+
+- Lenguaje visual «Señal» sobre Material 3 (`design.md` §2.1): paleta de marca teal-cian (variante `vibrant`),
+  naranja «al aire» mientras se transmite, anillos de señal en el PTT y en los estados vacíos y de resultado,
+  rótulos de panel, avatares con inicial, avisos unificados y tipografía con más jerarquía, en claro y oscuro.
+- Pantalla principal: tocar un contacto lo selecciona como destinatario (antes abría sus permisos); permisos,
+  nombre, favorito, bloqueo y borrado están en su menú. El PTT queda abajo en vertical y al lado de la lista en
+  horizontal o en pantallas anchas. Emparejar pasa a la barra superior (el botón flotante tapaba el PTT en 320 dp).
+- El PTT responde al apoyar el dedo, sin retraso, y sigue transmitiendo aunque el pulgar se desplace; tras
+  «No disponible» se puede volver a pulsar. Muestra «Bloqueado» u «Ocupado» cuando no se puede hablar.
+- El diálogo de permisos de un contacto usa opciones con una línea que explica cada una.
+- La recepción en modo solo aviso (pantalla bloqueada, ADR-0014) dice que la voz no suena en lugar de
+  «Escuchando a…».
+- El APK release de arm64 mide 22,3 MB, por encima del límite inicial de 20 MB (R-021).
+
+### Fixed
+
+- Tras un rechazo, un tiempo agotado o un contacto inalcanzable, la sesión se quedaba en «No disponible» para
+  siempre: el PTT dejaba de funcionar y se rechazaban todas las llamadas entrantes hasta reiniciar la app.
+- Al recibir `TX_STOP`, perder la vivacidad o cerrarse el canal, el micrófono seguía capturando hasta el límite
+  de 60 s.
+- El receptor no aplicaba su propio límite de 60 s (ADR-0015), no cortaba con 2 s sin media, se quedaba
+  «Escuchando» si el emisor desaparecía sin `TX_END` y no cortaba la voz al pasar a No molestar, desconectarse o
+  bloquear al emisor a mitad de una transmisión (INV-003).
+- Cada transmisión sobre un canal reutilizado añadía un segundo lector del canal.
+- Abrir la app antes de conectarse a una Wi-Fi la dejaba sin red hasta reiniciarla: ahora se revisa al volver a
+  primer plano.
+- El receptor guardaba como puerto del contacto el puerto efímero de origen de la conexión.
+- Dos sondeos de presencia simultáneos podían borrar la presencia recién encontrada.
+- Una captura detenida mientras arrancaba su isolate lo dejaba vivo.
+- El destinatario del PTT era una copia antigua del contacto: renombrarlo o bloquearlo no llegaba al botón.
+- El diálogo previo al permiso de notificaciones mostraba un micrófono; a 200 % de texto «Desconectado» se partía
+  a mitad de palabra.
 
 ### Security
 
@@ -89,10 +132,6 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 - Aclaración del emparejamiento (`docs/protocol/v1.md` §4.5): un `ERROR` del par o un mensaje inesperado cuentan como
   aborto y borran el `pending`; sin cambio en el formato.
-
-### Changed
-
-- El APK release de arm64 mide 22,3 MB, por encima del límite inicial de 20 MB (R-021).
 
 ## [0.0.2] - 2026-10-09
 
