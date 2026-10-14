@@ -110,8 +110,8 @@ done < <(find_code "^(import|export) ['\"]package:(flutter_zxing|camera|image_pi
 
 if [[ ${1:-all} != guardrails ]]; then
   echo '== format'
-  dart format --output=none --set-exit-if-changed lib test integration_test ||
-    fail 'dart format (fix with: dart format lib test integration_test)'
+  dart format --output=none --set-exit-if-changed lib test integration_test tool ||
+    fail 'dart format (fix with: dart format lib test integration_test tool)'
   echo '== analyze'
   flutter analyze || fail 'flutter analyze'
   echo '== test'

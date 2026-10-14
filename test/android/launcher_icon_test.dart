@@ -5,7 +5,10 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neartalk/app/theme/brand.dart';
+import 'package:neartalk/shared/widgets/brand_mark.dart';
 
 import '../../tool/brand/brand_assets.dart';
 
@@ -78,6 +81,44 @@ void main() {
         reason: folder,
       );
     }
+  });
+
+  test('the PNGs follow the geometry, not just their size', () async {
+    // Points of the mark, sampled in each raster: a PNG drawn from older
+    // geometry puts the wrong color under at least one of them.
+    Future<ui.Color> at(ui.Image image, Rect viewBox, Offset point) async {
+      final x = ((point.dx - viewBox.left) / viewBox.width * image.width)
+          .floor();
+      final y = ((point.dy - viewBox.top) / viewBox.height * image.height)
+          .floor();
+      final rgba = await image.toByteData();
+      final i = (y * image.width + x) * 4;
+      return ui.Color.fromARGB(
+        rgba!.getUint8(i + 3),
+        rgba.getUint8(i),
+        rgba.getUint8(i + 1),
+        rgba.getUint8(i + 2),
+      );
+    }
+
+    const button = BrandMarkGeometry.button;
+    final window = BrandMarkGeometry.window.center;
+    final body = Offset(
+      // Left strip of the body, clear of the button and the window.
+      BrandMarkGeometry.body.left + 3,
+      BrandMarkGeometry.button.dy,
+    );
+
+    final icon = await _decode('branding/neartalk_icon_512.png');
+    expect(await at(icon, iconViewBox, button), BrandPalette.signal);
+    expect(await at(icon, iconViewBox, window), BrandPalette.ink);
+    expect(await at(icon, iconViewBox, body), BrandPalette.ice);
+
+    final mark = await _decode('branding/neartalk_mark_1024.png');
+    const frame = BrandMarkGeometry.frame;
+    expect(await at(mark, frame, button), BrandPalette.signalOnLight);
+    expect((await at(mark, frame, window)).a, 0, reason: 'window is a hole');
+    expect(await at(mark, frame, body), BrandPalette.ink);
   });
 
   test('master assets: transparent mark, opaque icons', () async {
