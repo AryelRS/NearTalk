@@ -146,6 +146,10 @@ final class PlatformAudioService implements AudioService {
   var _capturing = false;
   var _playing = false;
   Isolate? _captureIsolate;
+
+  /// Bumped by every start and stop: a start that a stop (or a stop and a
+  /// newer start) overtook while its isolate was spawning must not adopt it.
+  var _generation = 0;
   ReceivePort? _capturePort;
 
   @override
@@ -165,6 +169,7 @@ final class PlatformAudioService implements AudioService {
     if (native == null) return;
     if (_capturing) return;
     _capturing = true;
+    final generation = ++_generation;
 
     final targetSize = (bitrateKbps * frameMs / 8).ceil();
     final err = native.txStart(
@@ -185,7 +190,7 @@ final class PlatformAudioService implements AudioService {
       if (message is List && message.length == 2) {
         final frame = message[0] as Uint8List;
         final seq = message[1] as int;
-        if (_capturing) {
+        if (_capturing && generation == _generation) {
           onFrame(frame, seq);
         }
       }
@@ -195,9 +200,10 @@ final class PlatformAudioService implements AudioService {
       _captureLoop,
       _CaptureConfig(sendPort: _capturePort!.sendPort),
     );
-    // stopCapture ran while the isolate was starting: it found no isolate to
-    // kill, so this one would poll the stopped encoder forever.
-    if (!_capturing) {
+    // stopCapture (or stop + a newer start) ran while the isolate was
+    // starting: it found no isolate to kill, so this one would poll the
+    // encoder forever and steal the newer capture's frames.
+    if (!_capturing || generation != _generation) {
       isolate.kill(priority: Isolate.immediate);
       return;
     }
@@ -208,6 +214,7 @@ final class PlatformAudioService implements AudioService {
   Future<void> stopCapture() async {
     if (!_capturing) return;
     _capturing = false;
+    _generation++;
 
     _captureIsolate?.kill(priority: Isolate.immediate);
     _captureIsolate = null;
