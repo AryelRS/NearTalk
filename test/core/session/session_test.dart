@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/crypto/noise.dart';
+import 'package:neartalk/core/crypto/sodium.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
 import 'package:neartalk/core/protocol/wire.dart';
@@ -20,38 +21,40 @@ const _allow = ContactPolicy(liveVoice: LiveVoice.allow);
 
 void main() {
   group('EphemeralMemory', () {
-    test('remembers e and rejects replay within 10 min', () {
-      var simulatedTime = DateTime(2026, 10, 12, 12, 0);
-      final memory = EphemeralMemory(
-        capacity: 4,
-        ttl: const Duration(minutes: 10),
-        now: () => simulatedTime,
-      );
-
+    test('a remembered e is seen within 10 min, not after', () {
+      var now = DateTime(2026, 10, 12, 12, 0);
+      final memory = EphemeralMemory(capacity: 4, now: () => now);
       final e1 = Uint8List.fromList(List.generate(32, (i) => i));
       final e2 = Uint8List.fromList(List.generate(32, (i) => i + 10));
 
-      expect(memory.checkAndRemember(e1), isFalse); // first time
-      expect(memory.checkAndRemember(e1), isTrue); // replay within 10 min
+      expect(memory.seen(e1), isFalse);
+      memory.remember(e1);
+      expect(memory.seen(e1), isTrue, reason: 'replay within 10 min');
+      expect(memory.seen(e2), isFalse);
 
-      expect(memory.checkAndRemember(e2), isFalse);
-      expect(memory.checkAndRemember(e2), isTrue);
-
-      simulatedTime = simulatedTime.add(const Duration(minutes: 11));
-      expect(memory.checkAndRemember(e1), isFalse, reason: 'TTL expired');
+      now = now.add(const Duration(minutes: 11));
+      expect(memory.seen(e1), isFalse, reason: 'TTL expired');
     });
 
-    test('evicts oldest when capacity is exceeded', () {
+    test('seeing alone never remembers (protocol v1 §7.2)', () {
+      final memory = EphemeralMemory();
+      final e = Uint8List.fromList(List.filled(32, 7));
+      expect(memory.seen(e), isFalse);
+      expect(memory.seen(e), isFalse);
+    });
+
+    test('evicts the oldest when full', () {
       final memory = EphemeralMemory(capacity: 2);
       final e1 = Uint8List.fromList(List.filled(32, 1));
       final e2 = Uint8List.fromList(List.filled(32, 2));
       final e3 = Uint8List.fromList(List.filled(32, 3));
-
-      expect(memory.checkAndRemember(e1), isFalse);
-      expect(memory.checkAndRemember(e2), isFalse);
-      expect(memory.checkAndRemember(e3), isFalse); // e1 is evicted
-      expect(memory.checkAndRemember(e2), isTrue, reason: 'still remembered');
-      expect(memory.checkAndRemember(e1), isFalse, reason: 'e1 is new again');
+      memory
+        ..remember(e1)
+        ..remember(e2)
+        ..remember(e3);
+      expect(memory.seen(e1), isFalse, reason: 'evicted');
+      expect(memory.seen(e2), isTrue);
+      expect(memory.seen(e3), isTrue);
     });
   });
 
@@ -498,6 +501,133 @@ void main() {
       expect(learned.lastAddress, InternetAddress.loopbackIPv4.address);
       expect(learned.lastPort, defaultControlPort);
     });
+
+    test(
+      'OFFLINE closes the door: no listener, open channels told so',
+      () async {
+        final raw = await alice.rawChannelTo(bob);
+        expect(await raw.receive(), isA<Status>());
+        // Any first CONTROL makes it a live incoming channel (§7.2).
+        raw.send(const RxReport(sessionId: 1, lossPermille: 0));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        bob.receiveState.value = ReceiveState.offline;
+        expect(
+          await raw.receive(),
+          isA<Close>().having((c) => c.reason, 'reason', CloseReason.offline),
+        );
+        await eventually(() => bob.manager.listeningPort == null);
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Err<void>>(),
+          reason: 'nobody answers in OFFLINE (spec §4)',
+        );
+
+        bob.receiveState.value = ReceiveState.available;
+        await eventually(() => bob.manager.listeningPort != null);
+      },
+    );
+
+    test('a message 1 that matches nobody is not remembered (§7.2)', () async {
+      final port = bob.manager.listeningPort!;
+      final ephemeral = SecretKey.random();
+      addTearDown(ephemeral.destroy);
+      Uint8List message1(SecretKey staticKey) {
+        final handshake = Handshake.kk(
+          initiator: true,
+          prologue: sessionPrologue,
+          localStatic: staticKey,
+          remoteStatic: bob.identity.publicKey,
+        )..debugUseEphemeral(ephemeral.sub(0, ephemeral.length));
+        final m1 = handshake.writeMessage();
+        handshake.abandon();
+        return Uint8List.fromList([protocolVersion, Kind.hsSession1, ...m1]);
+      }
+
+      Future<Uint8List?> send(Uint8List frame) async {
+        // ignore: close_sinks, closed below through the connection
+        final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+        final connection = FrameConnection(socket);
+        connection.send(frame);
+        final reply = await connection.next(const Duration(seconds: 1));
+        connection.close();
+        return reply;
+      }
+
+      // A stranger copies the same e first: it matches no contact.
+      final stranger = SecretKey.random();
+      addTearDown(stranger.destroy);
+      expect(await send(message1(stranger)), isNull);
+      // Alice's real message 1 with that e still gets its answer.
+      expect(await send(message1(alice.identity.privateKey)), isNotNull);
+    });
+
+    test(
+      'a peer silent after the handshake does not hang «Conectando»',
+      () async {
+        // Answers message 1 as Bob would, then never sends STATUS.
+        final mute = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final held = <FrameConnection>[];
+        mute.listen((socket) async {
+          final connection = FrameConnection(socket);
+          held.add(connection);
+          final frame = await connection.next(const Duration(seconds: 2));
+          final handshake = Handshake.kk(
+            initiator: false,
+            prologue: sessionPrologue,
+            localStatic: bob.identity.privateKey,
+            remoteStatic: alice.identity.publicKey,
+          )..readMessage(frame!.sublist(2));
+          connection.send([
+            protocolVersion,
+            Kind.hsSession2,
+            ...handshake.writeMessage(),
+          ]);
+          handshake.finish();
+        });
+        addTearDown(() async {
+          for (final c in held) {
+            c.close();
+          }
+          await mute.close();
+        });
+        final contact = alice.contactOf(bob).copyWith(lastPort: mute.port);
+
+        final result = alice.manager.startTransmission(contact);
+        expect(
+          await result.timeout(const Duration(seconds: 5)),
+          isA<Err<void>>(),
+        );
+        expect(alice.state, isA<SessionUnavailable>());
+      },
+    );
+
+    test(
+      'press, release and press while connecting share one connection',
+      () async {
+        // Accepts TCP but never answers the handshake (a slow peer).
+        final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final held = <Socket>[];
+        silent.listen(held.add);
+        addTearDown(() async {
+          for (final s in held) {
+            s.destroy();
+          }
+          await silent.close();
+        });
+        final contact = alice.contactOf(bob).copyWith(lastPort: silent.port);
+        alice.connections = 0;
+
+        final first = alice.manager.startTransmission(contact);
+        await eventually(() => held.isNotEmpty);
+        await alice.manager.stopTransmission();
+        final second = alice.manager.startTransmission(contact);
+
+        expect(await first, isA<Err<void>>());
+        expect(await second, isA<Err<void>>());
+        expect(alice.connections, 1, reason: 'no orphan channel with its keys');
+      },
+    );
 
     test('a replayed message 1 gets silence (ADR-0006 C2)', () async {
       final port = bob.manager.listeningPort!;

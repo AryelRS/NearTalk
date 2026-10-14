@@ -126,19 +126,24 @@ final class EphemeralMemory {
 
   final _entries = <String, DateTime>{};
 
-  /// Returns true if [ephemeralKey] was already recorded within [ttl].
-  /// Otherwise records it and returns false.
-  bool checkAndRemember(Uint8List ephemeralKey) {
+  /// Whether [ephemeralKey] came in a message 1 that matched a contact within
+  /// [ttl]: seeing it again is a replay.
+  bool seen(Uint8List ephemeralKey) {
+    _prune();
+    return _entries.containsKey(base64.encode(ephemeralKey));
+  }
+
+  /// Records [ephemeralKey] of a message 1 that matched a contact. One that
+  /// matched nobody is never recorded (protocol v1 §7.2): garbage cannot
+  /// flush the memory, nor a copied `e` with a forged tag block the real one.
+  void remember(Uint8List ephemeralKey) {
     _prune();
     final keyHex = base64.encode(ephemeralKey);
-    if (_entries.containsKey(keyHex)) {
-      return true;
-    }
+    if (_entries.containsKey(keyHex)) return;
     if (_entries.length >= capacity) {
       _entries.remove(_entries.keys.first);
     }
     _entries[keyHex] = _now();
-    return false;
   }
 
   void _prune() {
@@ -272,6 +277,7 @@ final class LanSessionManager implements SessionManager {
 
   static const _responseTimeout = Duration(seconds: 12); // §8.1
   static const _vivacityTimeout = Duration(seconds: 3); // §8.1
+  static const _firstStatusTimeout = Duration(seconds: 2); // §11
   static const _mediaSilenceLimit = Duration(seconds: 2); // §8.2
   static const _channelMaxAge = Duration(minutes: 9); // §7.4
 
@@ -315,37 +321,52 @@ final class LanSessionManager implements SessionManager {
     if (_running) return;
     _running = true;
 
-    if (discovery.isNetworkAvailable.value) {
-      await _bind();
-    }
-
     discovery.isNetworkAvailable.addListener(_onNetworkChanged);
     receiveState.addListener(_onLocalPolicyChanged);
     contacts.contacts.addListener(_onLocalPolicyChanged);
+    await _syncServer();
   }
 
-  void _onNetworkChanged() {
-    if (!_running) return;
-    if (discovery.isNetworkAvailable.value) {
-      unawaited(_bind());
-    } else {
-      unawaited(_unbind());
-    }
-  }
+  void _onNetworkChanged() => unawaited(_syncServer());
 
   /// The receiver's choice wins at any moment (INV-003, protocol v1 §8.2):
   /// going to do-not-disturb or offline, blocking or deleting the sender, or
   /// leaving it out of favorites-only ends its transmission at once.
   void _onLocalPolicyChanged() {
     final incoming = _incoming;
-    if (incoming == null) return;
-    final decision = decideVoice(
-      policy: contacts.find(incoming.contact.publicKey)?.policy,
-      state: receiveState.value,
-      device: incoming.device,
-    );
-    if (decision is RejectVoice) unawaited(_stopIncoming(incoming));
+    if (incoming != null) {
+      final decision = decideVoice(
+        policy: contacts.find(incoming.contact.publicKey)?.policy,
+        state: receiveState.value,
+        device: incoming.device,
+      );
+      if (decision is RejectVoice) unawaited(_stopIncoming(incoming));
+    }
+    unawaited(_syncServer());
   }
+
+  var _serverSync = Future<void>.value();
+
+  /// Listens only with a local network and outside OFFLINE, where no session
+  /// is accepted (spec §4); going offline also closes the incoming channels
+  /// with `CLOSE(offline)` (protocol v1 §9.1). Runs one at a time.
+  Future<void> _syncServer() => _serverSync = _serverSync.then((_) async {
+    final listen =
+        _running &&
+        discovery.isNetworkAvailable.value &&
+        receiveState.value != ReceiveState.offline;
+    if (listen) {
+      await _bind();
+      return;
+    }
+    await _unbind();
+    if (receiveState.value == ReceiveState.offline) {
+      for (final managed in [..._inChannels.values]) {
+        managed.channel.send(const Close(CloseReason.offline));
+        managed.close();
+      }
+    }
+  });
 
   Future<void> _bind() async {
     if (_server != null) return;
@@ -360,7 +381,9 @@ final class LanSessionManager implements SessionManager {
   Future<void> _unbind() async {
     await _server?.close();
     _server = null;
-    if (!_disposed) {
+    // Without a network (or stopped) nobody is reachable; going OFFLINE only
+    // closes our door, it does not change what we know of others.
+    if (!_disposed && (!_running || !discovery.isNetworkAvailable.value)) {
       _presence.value = const {};
     }
   }
@@ -414,7 +437,7 @@ final class LanSessionManager implements SessionManager {
       final ephemeralKey = Uint8List.fromList(m1.sublist(0, 32));
 
       // Replay check before DH (ADR-0006 C2)
-      if (ephemeralMemory.checkAndRemember(ephemeralKey)) {
+      if (ephemeralMemory.seen(ephemeralKey)) {
         await connection.closeSilently();
         return;
       }
@@ -422,7 +445,8 @@ final class LanSessionManager implements SessionManager {
       Contact? matchedContact;
       Handshake? matchedHandshake;
 
-      // Noise KK: test all known contacts (protocol v1 §7.2)
+      // Noise KK against every contact, always all of them: no early exit,
+      // so the time taken does not say who called (protocol v1 §7.2).
       for (final candidate in contacts.contacts.value) {
         final handshake = Handshake.kk(
           initiator: false,
@@ -430,12 +454,17 @@ final class LanSessionManager implements SessionManager {
           localStatic: identity.privateKey,
           remoteStatic: candidate.publicKey,
         );
+        var matched = false;
         try {
           handshake.readMessage(m1);
+          matched = true;
+        } on CryptoFailure {
+          // Not this contact.
+        }
+        if (matched && matchedHandshake == null) {
           matchedContact = candidate;
           matchedHandshake = handshake;
-          break;
-        } on CryptoFailure {
+        } else {
           handshake.abandon();
         }
       }
@@ -444,6 +473,7 @@ final class LanSessionManager implements SessionManager {
         await connection.closeSilently();
         return;
       }
+      ephemeralMemory.remember(ephemeralKey);
 
       final m2 = matchedHandshake.writeMessage();
       connection.send([protocolVersion, Kind.hsSession2, ...m2]);
@@ -651,7 +681,10 @@ final class LanSessionManager implements SessionManager {
       // No media can arrive: the silence limit below ends the transmission.
     }
 
-    // Playback is open before TX_ACCEPT so the first frames are not lost.
+    // Playback opens before TX_ACCEPT so the first frames are not lost: the
+    // player drops frames until it runs. Protocol v1 §8.2 asks the reverse
+    // (accept first, ADR-0002) and opening blocks this isolate 190-454 ms;
+    // TD-017 tracks buffering frames natively so the order can flip.
     if (!notifyOnly && identical(_incoming, incoming)) {
       await audioService.startPlayback(frameMs: _frameMs, fec: true);
     }
@@ -805,8 +838,15 @@ final class LanSessionManager implements SessionManager {
     );
     out.responseTimer = Timer(_responseTimeout, () {
       if (!out.talking) {
+        // A receiver silent for 12 s likely moved or died: the next press
+        // opens a fresh channel instead of waiting on this one again.
         unawaited(
-          _endOutgoing(out, TxEndReason.cancelled, unavailable: 'timeout'),
+          _endOutgoing(
+            out,
+            TxEndReason.cancelled,
+            unavailable: 'timeout',
+            closeChannel: true,
+          ),
         );
       }
     });
@@ -939,11 +979,10 @@ final class LanSessionManager implements SessionManager {
         );
       },
     );
-    // Released while the microphone was opening: close it again.
-    if (!identical(_outgoing, out)) {
-      await audioService.stopCapture();
-      return;
-    }
+    // Released while the microphone was opening: _endOutgoing already
+    // stopped it, and the audio service drops a start that a stop overtook.
+    // Stopping again here could cut the capture of a newer press.
+    if (!identical(_outgoing, out)) return;
     // startTransmission answers once the microphone is live.
     out.answer();
   }
@@ -999,18 +1038,39 @@ final class LanSessionManager implements SessionManager {
     out.socket?.close();
   }
 
-  Future<_ManagedChannel?> _outChannelTo(Contact contact) async {
+  /// The connection under way, if any, and whom it is for.
+  Future<_ManagedChannel?>? _connecting;
+  Uint8List? _connectingTo;
+
+  /// Our channel to [contact]: the open one, the one being opened (press,
+  /// release and press again while connecting share it, so no channel is
+  /// left behind with its keys), or a new one.
+  Future<_ManagedChannel?> _outChannelTo(Contact contact) {
     final existing = _outChannel;
     if (existing != null &&
         !existing.channel.isClosed &&
         listEquals(existing.contact.publicKey, contact.publicKey) &&
         _now().difference(existing.createdAt) < _channelMaxAge) {
-      return existing;
+      return Future.value(existing);
+    }
+    final pending = _connecting;
+    if (pending != null && listEquals(_connectingTo, contact.publicKey)) {
+      return pending;
     }
 
     existing?.close();
     _outChannel = null;
+    final connecting = _connecting = _connectOutChannel(contact);
+    _connectingTo = contact.publicKey;
+    return connecting.whenComplete(() {
+      if (identical(_connecting, connecting)) {
+        _connecting = null;
+        _connectingTo = null;
+      }
+    });
+  }
 
+  Future<_ManagedChannel?> _connectOutChannel(Contact contact) async {
     final endpoints = <({InternetAddress address, int port})>[];
     final last = InternetAddress.tryParse(contact.lastAddress ?? '');
     final lastPort = contact.lastPort;
@@ -1028,6 +1088,12 @@ final class LanSessionManager implements SessionManager {
     for (final ep in endpoints) {
       final managed = await _tryConnectEndpoint(contact, ep.address, ep.port);
       if (managed != null) {
+        // At most one outgoing channel (protocol v1 §7.2): one opened for
+        // another contact meanwhile is closed, keys included.
+        final previous = _outChannel;
+        if (previous != null && !identical(previous, managed)) {
+          previous.close();
+        }
         _outChannel = managed;
         unawaited(_runOutgoingChannelLoop(managed));
         return managed;
@@ -1061,6 +1127,8 @@ final class LanSessionManager implements SessionManager {
       remoteStatic: contact.publicKey,
     );
 
+    ChannelKeys? keys;
+    SecureChannel? channel;
     try {
       final m1 = handshake.writeMessage();
       connection.send([protocolVersion, Kind.hsSession1, ...m1]);
@@ -1076,17 +1144,19 @@ final class LanSessionManager implements SessionManager {
       }
 
       handshake.readMessage(frame2.sublist(2));
-      final result = handshake.finish();
-      final keys = deriveChannelKeys(result, media: true);
-
-      final channel = SecureChannel(
+      keys = deriveChannelKeys(handshake.finish(), media: true);
+      channel = SecureChannel(
         connection,
         sendKey: keys.controlI2R,
         receiveKey: keys.controlR2I,
       );
 
-      // The responder speaks first with STATUS (protocol v1 §7.3).
-      final first = await channel.receive();
+      // The responder speaks first with STATUS, within 2 s of the handshake
+      // (protocol v1 §7.3, §11): a silent peer must not hang «Conectando».
+      final first = await channel.receive().timeout(
+        _firstStatusTimeout,
+        onTimeout: () => null,
+      );
       if (first is! Status) {
         channel.close();
         keys.mediaI2R?.destroy();
@@ -1110,7 +1180,14 @@ final class LanSessionManager implements SessionManager {
       );
     } catch (_) {
       handshake.abandon();
-      connection.close();
+      if (channel != null) {
+        channel.close(); // destroys the control keys
+      } else {
+        connection.close();
+        keys?.controlI2R.destroy();
+        keys?.controlR2I.destroy();
+      }
+      keys?.mediaI2R?.destroy();
       return null;
     }
   }
