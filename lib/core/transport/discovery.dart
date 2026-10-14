@@ -159,17 +159,30 @@ final class LanPeerDiscovery implements PeerDiscovery {
     await refreshNetwork();
   }
 
+  var _refreshing = Future<void>.value();
+
   /// Safe to call at any time (start-up, app resumed): it only acts when the
   /// network appeared or disappeared, so peers and the isolation timer of a
-  /// network that is still there are kept.
+  /// network that is still there are kept. Calls run one at a time: two that
+  /// overlapped could stop the discovery the other one had just started.
   @override
-  Future<void> refreshNetwork() async {
+  Future<void> refreshNetwork() =>
+      _refreshing = _refreshing.then((_) => _refreshNetwork());
+
+  Future<void> _refreshNetwork() async {
     if (!_running) return;
     final networks = await _getLocalNetworks();
     if (!_running) return;
     _networks = List.unmodifiable(networks);
     final hasNetwork = networks.isNotEmpty;
     _isNetworkAvailable.value = hasNetwork;
+    // Moving from one Wi-Fi to another: peers of the old subnet are gone.
+    final reachable = _discoveredPeers.value
+        .where((p) => inLocalSubnet(p.address, networks))
+        .toSet();
+    if (reachable.length != _discoveredPeers.value.length) {
+      _discoveredPeers.value = Set.unmodifiable(reachable);
+    }
 
     if (!hasNetwork) {
       if (!_discovering && _registeredName == null) return;

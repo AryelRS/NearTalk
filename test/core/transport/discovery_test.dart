@@ -306,6 +306,7 @@ void main() {
     late FakeNsdPlatform fakeNsd;
     late ValueNotifier<ReceiveState> receiveState;
     late List<LocalNetwork> networks;
+    late List<List<LocalNetwork>> answers;
     late LanPeerDiscovery discovery;
     late int timers;
 
@@ -321,10 +322,13 @@ void main() {
       fakeNsd = FakeNsdPlatform();
       receiveState = ValueNotifier(ReceiveState.available);
       networks = const [];
+      answers = [];
       timers = 0;
       discovery = LanPeerDiscovery(
         nsd: fakeNsd,
-        getLocalNetworks: () async => networks,
+        // Scripted answers first (one per call), then the current network.
+        getLocalNetworks: () async =>
+            answers.isNotEmpty ? answers.removeAt(0) : networks,
         receiveState: receiveState,
         ownInstanceName: 'nt-01020304',
         timerFactory: (duration, callback) {
@@ -406,6 +410,50 @@ void main() {
         expect(fakeNsd.startDiscoveryCount, 2);
       },
     );
+
+    test('overlapping refreshes end in the state of the last one', () async {
+      // Wi-Fi, gone, back: three refreshes issued before any finishes.
+      answers = [wifi, const [], wifi];
+      await Future.wait([
+        discovery.refreshNetwork(),
+        discovery.refreshNetwork(),
+        discovery.refreshNetwork(),
+      ]);
+      await pumpEventQueue();
+      expect(answers, isEmpty, reason: 'every refresh looked at the network');
+
+      expect(discovery.isNetworkAvailable.value, isTrue);
+      expect(
+        fakeNsd.startDiscoveryCount - fakeNsd.stopDiscoveryCount,
+        1,
+        reason: 'discovering exactly once at the end',
+      );
+    });
+
+    test('a new Wi-Fi forgets the peers of the old subnet', () async {
+      networks = wifi;
+      await discovery.refreshNetwork();
+      fakeNsd.emit(
+        const NsdServiceResolved(
+          name: 'nt-11223344',
+          host: '192.168.1.55',
+          port: 47110,
+        ),
+      );
+      await pumpEventQueue();
+      expect(discovery.discoveredPeers.value, hasLength(1));
+
+      networks = [
+        (
+          interface: 'wlan0',
+          address: InternetAddress('10.0.0.4'),
+          prefixLength: 24,
+        ),
+      ];
+      await discovery.refreshNetwork();
+      expect(discovery.discoveredPeers.value, isEmpty);
+      expect(discovery.isNetworkAvailable.value, isTrue);
+    });
 
     test('the port must be a valid TCP port', () async {
       networks = wifi;
