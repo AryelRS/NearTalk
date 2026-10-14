@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,12 +30,15 @@ Contact _contact(int key, String alias, {bool blocked = false}) => Contact(
 /// Scripted answers for the system permissions, recording every request.
 final class _Permissions {
   bool microphone = true;
+
+  /// When set, the permission check waits for it (a slow platform call).
+  Completer<bool>? microphoneAnswer;
   bool grantMicrophone = true;
   bool notifications = true;
   final requests = <String>[];
 
   RuntimePermissions get value => RuntimePermissions(
-    hasMicrophone: () async => microphone,
+    hasMicrophone: () => microphoneAnswer?.future ?? Future.value(microphone),
     requestMicrophone: () async {
       requests.add('microphone');
       return microphone = grantMicrophone;
@@ -236,15 +241,37 @@ void main() {
       expect(started, isEmpty);
     });
 
-    testWidgets('"Continuar" asks the system, then talks', (tester) async {
+    testWidgets('"Continuar" asks the system; the next press talks', (
+      tester,
+    ) async {
       permissions.microphone = false;
       await tester.pumpWidget(home());
       await pressAndRelease(tester);
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
       expect(permissions.requests, ['microphone']);
+      expect(started, isEmpty, reason: 'the finger was lifted long ago');
+
+      await pressAndRelease(tester);
       expect(started, hasLength(1));
     });
+
+    testWidgets(
+      'releasing before the permission check answers starts nothing',
+      (tester) async {
+        final answer = Completer<bool>();
+        permissions.microphoneAnswer = answer;
+        await tester.pumpWidget(home());
+        final gesture = await tester.startGesture(tester.getCenter(ptt()));
+        await tester.pump();
+        await gesture.up();
+        await tester.pump();
+
+        answer.complete(true);
+        await tester.pumpAndSettle();
+        expect(started, isEmpty, reason: 'no microphone without a finger');
+      },
+    );
 
     testWidgets('a refusal points to the settings', (tester) async {
       permissions

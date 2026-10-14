@@ -107,6 +107,19 @@ void main() {
       expect(calls, ['start', 'stop']);
     });
 
+    testWidgets('removed while held, it stops (the lift never comes)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(ptt(const SessionIdle()));
+      final gesture = await tester.startGesture(tester.getCenter(disc()));
+      expect(calls, ['start']);
+      // A rotation rebuilds the dock elsewhere: this button goes away.
+      await tester.pumpWidget(testApp(const SizedBox()));
+      expect(calls, ['start', 'stop']);
+      await gesture.up();
+      expect(calls, ['start', 'stop'], reason: 'no second stop');
+    });
+
     testWidgets('releasing while connecting cancels', (tester) async {
       await tester.pumpWidget(
         ptt(SessionConnecting(contact: _bob, sessionId: 1)),

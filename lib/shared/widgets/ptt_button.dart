@@ -86,6 +86,12 @@ class _PttButtonState extends State<PttButton> {
   @override
   void dispose() {
     _countdown?.cancel();
+    // Removed while held (a rotation moves the dock): the lift will never
+    // reach this button, so the transmission ends here.
+    if (_startedByPress) {
+      _startedByPress = false;
+      widget.onStopTransmission();
+    }
     super.dispose();
   }
 
@@ -135,7 +141,9 @@ class _PttButtonState extends State<PttButton> {
   }
 
   void _onPointerUp(PointerEvent event) {
-    if (event.pointer != _pointer) return;
+    // A removed button still gets the lift of a finger it saw go down;
+    // dispose already ended that transmission.
+    if (!mounted || event.pointer != _pointer) return;
     _pointer = null;
     final mustStop = _startedByPress || _canStop;
     setState(() => _startedByPress = false);

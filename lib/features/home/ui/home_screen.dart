@@ -146,9 +146,22 @@ class _HomeScreenState extends State<HomeScreen> {
     await widget.onSetReceiveState(state);
   }
 
+  /// Bumped by every press and every release. A start that resolves after
+  /// its release (a platform call, the permission dialog) must not open the
+  /// microphone: nobody is holding the button any more.
+  var _press = 0;
+
   Future<void> _startTransmission(Contact contact) async {
+    final press = ++_press;
     if (contact.policy.blocked) return;
-    if (!await _ensureMicrophone()) return;
+    final permissions = widget.permissions;
+    if (!await permissions.hasMicrophone()) {
+      // After the rationale and the system prompt the finger is long gone:
+      // the user presses again to talk.
+      await _askMicrophone();
+      return;
+    }
+    if (press != _press || !mounted) return;
     final start = widget.onStartTransmission;
     if (start != null) {
       start(contact);
@@ -159,10 +172,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// The rationale before the system prompt; a snack bar to settings after a
   /// refusal (spec §12).
-  Future<bool> _ensureMicrophone() async {
+  Future<void> _askMicrophone() async {
     final permissions = widget.permissions;
-    if (await permissions.hasMicrophone()) return true;
-    if (!mounted) return false;
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final accepted = await PermissionRationaleDialog.show(
       context,
@@ -170,23 +182,21 @@ class _HomeScreenState extends State<HomeScreen> {
       title: l10n.permissionMicrophoneRationaleTitle,
       message: l10n.permissionMicrophoneRationaleMessage,
     );
-    if (!accepted || !mounted) return false;
-    if (await permissions.requestMicrophone()) return true;
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.permissionMicrophoneDenied),
-          action: SnackBarAction(
-            label: l10n.permissionActionSettings,
-            onPressed: () => unawaited(permissions.openSettings()),
-          ),
+    if (!accepted || !mounted) return;
+    if (await permissions.requestMicrophone() || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.permissionMicrophoneDenied),
+        action: SnackBarAction(
+          label: l10n.permissionActionSettings,
+          onPressed: () => unawaited(permissions.openSettings()),
         ),
-      );
-    }
-    return false;
+      ),
+    );
   }
 
   void _stopTransmission() {
+    _press++;
     final stop = widget.onStopTransmission;
     if (stop != null) {
       stop();
