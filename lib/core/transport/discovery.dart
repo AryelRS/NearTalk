@@ -70,6 +70,10 @@ abstract interface class PeerDiscovery {
   /// The local TCP control port.
   int get ownPort;
 
+  /// Whether [address] is a host of the networks we are on now: a contact's
+  /// last address from another Wi-Fi is never called (protocol v1 §7.1, T-29).
+  bool isLocalAddress(InternetAddress address);
+
   /// Starts discovery and registers own service if reception state is not offline.
   Future<void> start();
 
@@ -133,6 +137,11 @@ final class LanPeerDiscovery implements PeerDiscovery {
       _clientIsolationSuspected;
 
   List<LocalNetwork> _networks = const [];
+
+  @override
+  bool isLocalAddress(InternetAddress address) =>
+      inLocalSubnet(address, _networks);
+
   String? _registeredName;
   bool _running = false;
   bool _discovering = false;
@@ -360,6 +369,14 @@ final class MemoryPeerDiscovery implements PeerDiscovery {
   @override
   ValueListenable<bool> get clientIsolationSuspected =>
       _clientIsolationSuspected;
+
+  /// Every address is local unless a test narrows it.
+  bool Function(InternetAddress address) localAddresses = _anyAddress;
+
+  static bool _anyAddress(InternetAddress _) => true;
+
+  @override
+  bool isLocalAddress(InternetAddress address) => localAddresses(address);
 
   void addPeer(DiscoveredPeer peer) {
     final updated = Set<DiscoveredPeer>.from(_discoveredPeers.value);

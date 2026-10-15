@@ -224,6 +224,7 @@ final class LanSessionManager implements SessionManager {
     this.unavailableFeedback = const Duration(seconds: 3),
     this.askTimeout = const Duration(seconds: 10),
     this.channelIdle = const Duration(seconds: 30),
+    this.responderIdle = const Duration(seconds: 40),
     this._deviceConditionsProvider,
     Future<ServerSocket> Function(dynamic, int)? bindServer,
     Future<Socket> Function(dynamic, int, {Duration? timeout})? connectSocket,
@@ -265,6 +266,11 @@ final class LanSessionManager implements SessionManager {
   /// shorten it.
   final Duration channelIdle;
 
+  /// How long an incoming channel stays open without messages or a
+  /// transmission (protocol v1 §7.4: 40 s), so a replayed message 1 does
+  /// not keep a channel, and its STATUS updates, for ever. Tests shorten it.
+  final Duration responderIdle;
+
   final Future<DeviceConditions> Function()? _deviceConditionsProvider;
   final Future<ServerSocket> Function(dynamic, int) _bindServer;
   final Future<Socket> Function(dynamic, int, {Duration? timeout})
@@ -290,6 +296,9 @@ final class LanSessionManager implements SessionManager {
   static const _firstStatusTimeout = Duration(seconds: 2); // §11
   static const _mediaSilenceLimit = Duration(seconds: 2); // §8.2
   static const _channelMaxAge = Duration(minutes: 9); // §7.4
+  static const _responderLifetime = Duration(minutes: 10); // §7.4
+  static const _maxEndpoints = 16; // §7.1, §11
+  static const _connectBudget = Duration(seconds: 3); // §11
   static const _probeSpacing = Duration(seconds: 30); // §10
   static const _probeJitterMs = 5000; // §10: 0-5 s
 
@@ -343,6 +352,7 @@ final class LanSessionManager implements SessionManager {
     discovery.isNetworkAvailable.addListener(_onNetworkChanged);
     receiveState.addListener(_onLocalPolicyChanged);
     contacts.contacts.addListener(_onLocalPolicyChanged);
+    _syncPresenceRounds();
     await _syncServer();
   }
 
@@ -363,6 +373,8 @@ final class LanSessionManager implements SessionManager {
     }
     // OFFLINE says CLOSE(offline) instead (§9.1).
     if (receiveState.value != ReceiveState.offline) _sendStatusUpdates();
+    _closeChannelsOfGoneContacts();
+    _syncPresenceRounds();
     unawaited(_syncServer());
   }
 
@@ -382,13 +394,27 @@ final class LanSessionManager implements SessionManager {
     }
     await _unbind();
     if (receiveState.value == ReceiveState.offline) {
-      // Every live channel, also those still waiting for their first CONTROL.
-      for (final managed in [..._liveIn]) {
+      // Every live channel, also those still waiting for their first CONTROL,
+      // and ours: OFFLINE neither answers nor calls (spec §4).
+      for (final managed in [..._liveIn, ..._outChannels.values]) {
         managed.channel.send(const Close(CloseReason.offline));
         managed.close();
       }
+      if (!_disposed) _presence.value = const {};
     }
   });
+
+  /// A deleted contact gets silence, not STATUS (protocol v1 §7.2), and we
+  /// stop calling a deleted or blocked one.
+  void _closeChannelsOfGoneContacts() {
+    for (final managed in [..._liveIn]) {
+      if (contacts.find(managed.contact.publicKey) == null) managed.close();
+    }
+    for (final managed in [..._outChannels.values]) {
+      final contact = contacts.find(managed.contact.publicKey);
+      if (contact == null || contact.policy.blocked) managed.close();
+    }
+  }
 
   Future<void> _bind() async {
     if (_server != null) return;
@@ -520,6 +546,8 @@ final class LanSessionManager implements SessionManager {
       channel.send(Status(status));
       managed.sentStatus = status;
       _liveIn.add(managed);
+      _armResponderIdle(managed);
+      managed.lifeTimer = Timer(_responderLifetime, () => _endOfLife(managed));
 
       await _runIncomingChannelLoop(managed);
     } catch (_) {
@@ -536,6 +564,7 @@ final class LanSessionManager implements SessionManager {
       while (true) {
         final msg = await managed.channel.receive();
         if (msg == null) break;
+        _armResponderIdle(managed);
 
         // Effects only after the first valid CONTROL, never after message 1
         // alone (protocol v1 §7.2).
@@ -567,6 +596,33 @@ final class LanSessionManager implements SessionManager {
         await _endIncoming(incoming);
       }
     }
+  }
+
+  /// Protocol v1 §7.4: the responder closes after 40 s without messages,
+  /// never under the transmission it carries.
+  void _armResponderIdle(_ManagedChannel managed) {
+    managed.idleTimer?.cancel();
+    managed.idleTimer = Timer(responderIdle, () {
+      if (identical(_incoming?.channel, managed)) {
+        _armResponderIdle(managed);
+        return;
+      }
+      managed.channel.send(const Close(CloseReason.idle));
+      managed.close();
+    });
+  }
+
+  /// Protocol v1 §7.4: and at 10 min of life, once its transmission ends.
+  void _endOfLife(_ManagedChannel managed) {
+    if (identical(_incoming?.channel, managed)) {
+      managed.lifeTimer = Timer(
+        const Duration(seconds: 1),
+        () => _endOfLife(managed),
+      );
+      return;
+    }
+    managed.channel.send(const Close(CloseReason.lifetime));
+    managed.close();
   }
 
   /// Protocol v1 §7.3: the responder sends STATUS again whenever it changes
@@ -946,9 +1002,13 @@ final class LanSessionManager implements SessionManager {
       final key = base64.encode(managed.contact.publicKey);
       if (identical(_outChannels[key], managed)) {
         _outChannels.remove(key);
-        // The contact closed it (OFFLINE, or gone): without a channel,
-        // «No disponible» (protocol v1 §10).
-        if (!managed.closedIdle) _forgetPresence(managed.contact);
+        // Closed for idleness or age, by either side, its last STATUS holds
+        // until the next probe instead of flickering. Otherwise (OFFLINE,
+        // blocked, gone): without a channel, «No disponible» (§10).
+        final routine =
+            managed.closeReason == CloseReason.idle ||
+            managed.closeReason == CloseReason.lifetime;
+        if (!routine) _forgetPresence(managed.contact);
       }
       final out = _outgoing;
       if (out != null && identical(out.channel, managed)) {
@@ -964,8 +1024,10 @@ final class LanSessionManager implements SessionManager {
     switch (msg) {
       case Status(:final state):
         _setPresence(managed.contact, state);
-      case Close():
-        managed.close();
+      case Close(:final reason):
+        managed
+          ..closeReason = reason
+          ..close();
       default:
         break;
     }
@@ -1141,10 +1203,13 @@ final class LanSessionManager implements SessionManager {
     final endpoints = <({InternetAddress address, int port})>[];
     final last = InternetAddress.tryParse(contact.lastAddress ?? '');
     final lastPort = contact.lastPort;
-    if (last != null && lastPort != null) {
+    // An address from another network is never called: it would follow the
+    // device from Wi-Fi to Wi-Fi (§7.1, T-29).
+    if (last != null && lastPort != null && discovery.isLocalAddress(last)) {
       endpoints.add((address: last, port: lastPort));
     }
     for (final peer in discovery.discoveredPeers.value) {
+      if (endpoints.length >= _maxEndpoints) break;
       if (!endpoints.any(
         (e) => e.address == peer.address && e.port == peer.port,
       )) {
@@ -1155,7 +1220,10 @@ final class LanSessionManager implements SessionManager {
   }
 
   Future<_ManagedChannel?> _connectOutChannel(Contact contact) async {
+    // A press must not hang in «Conectando» behind stalling instances.
+    final elapsed = Stopwatch()..start();
     for (final ep in _endpointsOf(contact)) {
+      if (elapsed.elapsed > _connectBudget) break;
       final managed = await _tryConnectEndpoint(contact, ep.address, ep.port);
       if (managed != null) {
         // At most one outgoing channel per contact (protocol v1 §7.2).
@@ -1184,7 +1252,7 @@ final class LanSessionManager implements SessionManager {
       }
       managed.channel.send(const Close(CloseReason.idle));
       managed
-        ..closedIdle = true
+        ..closeReason = CloseReason.idle
         ..close();
     });
   }
@@ -1281,6 +1349,8 @@ final class LanSessionManager implements SessionManager {
 
   @override
   Future<StatusState?> probe(Contact contact) async {
+    // OFFLINE neither answers nor calls (spec §4).
+    if (receiveState.value == ReceiveState.offline) return null;
     final key = base64.encode(contact.publicKey);
     final open = _outChannels[key];
     // An open channel already carries every STATUS change (§7.3).
@@ -1318,9 +1388,21 @@ final class LanSessionManager implements SessionManager {
   Timer? _presenceRounds;
   final _probeTimers = <Timer>{};
   bool _watching = false;
+  bool _listVisible = false;
 
   @override
   void watchPresence(bool visible) {
+    _listVisible = visible;
+    _syncPresenceRounds(restart: true);
+  }
+
+  /// Protocol v1 §10: rounds only while the list is on screen, never in the
+  /// background, and never in OFFLINE (spec §4). A newly discovered peer is
+  /// probed without waiting.
+  void _syncPresenceRounds({bool restart = false}) {
+    final wanted =
+        _listVisible && _running && receiveState.value != ReceiveState.offline;
+    if (!restart && wanted == (_presenceRounds != null)) return;
     _presenceRounds?.cancel();
     _presenceRounds = null;
     for (final timer in _probeTimers) {
@@ -1331,27 +1413,29 @@ final class LanSessionManager implements SessionManager {
       discovery.discoveredPeers.removeListener(_probeRound);
       _watching = false;
     }
-    if (!visible || !_running) return;
-    // Protocol v1 §10: only while the list is on screen, never in the
-    // background; a newly discovered peer is probed without waiting.
+    if (!wanted) return;
     discovery.discoveredPeers.addListener(_probeRound);
     _watching = true;
     _probeRound();
     _presenceRounds = Timer.periodic(_probeRoundEvery, (_) => _probeRound());
   }
 
+  static bool _probeable(Contact? contact) =>
+      contact != null &&
+      contact.status == PairingStatus.paired &&
+      !contact.policy.blocked;
+
   /// Probes every paired, unblocked contact, each after a random 0–5 s so
   /// the probes never leave in a burst (§10).
   void _probeRound() {
-    for (final contact in contacts.contacts.value) {
-      if (contact.status != PairingStatus.paired || contact.policy.blocked) {
-        continue;
-      }
+    for (final contact in contacts.contacts.value.where(_probeable)) {
       final delay = Duration(milliseconds: _random.nextInt(_probeJitterMs + 1));
       late final Timer timer;
       timer = Timer(delay, () {
         _probeTimers.remove(timer);
-        unawaited(probe(contact));
+        // Blocked or deleted in the meantime: left alone.
+        final current = contacts.find(contact.publicKey);
+        if (_probeable(current)) unawaited(probe(current!));
       });
       _probeTimers.add(timer);
     }
@@ -1373,7 +1457,7 @@ final class LanSessionManager implements SessionManager {
     receiveState.removeListener(_onLocalPolicyChanged);
     contacts.contacts.removeListener(_onLocalPolicyChanged);
     // Before any await: dispose() lets the owner dispose discovery next.
-    watchPresence(false);
+    _syncPresenceRounds();
     await _unbind();
 
     final out = _outgoing;
@@ -1504,15 +1588,18 @@ final class _ManagedChannel {
   /// Initiator side: closes the channel after 30 s of silence (§7.4).
   Timer? idleTimer;
 
-  /// We closed it for idleness: its last STATUS still holds until the next
-  /// probe, instead of flickering to «No disponible» in between.
-  bool closedIdle = false;
+  /// Responder side: closes the channel at 10 min of life (§7.4).
+  Timer? lifeTimer;
+
+  /// Initiator side: why it ended, when a CLOSE said so (ours or theirs).
+  CloseReason? closeReason;
 
   /// Responder side: the last STATUS sent, to send it again only on change.
   StatusState? sentStatus;
 
   void close() {
     idleTimer?.cancel();
+    lifeTimer?.cancel();
     channel.close();
     mediaKey?.destroy();
   }

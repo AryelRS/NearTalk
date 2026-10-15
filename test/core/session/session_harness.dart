@@ -48,6 +48,7 @@ final class Peer {
     Duration maxTransmissionDuration = const Duration(seconds: 60),
     Duration askTimeout = const Duration(seconds: 10),
     Duration channelIdle = const Duration(seconds: 30),
+    Duration responderIdle = const Duration(seconds: 40),
     DateTime Function()? now,
     Random? random,
   }) async {
@@ -72,6 +73,7 @@ final class Peer {
       maxTransmissionDuration: maxTransmissionDuration,
       askTimeout: askTimeout,
       channelIdle: channelIdle,
+      responderIdle: responderIdle,
       now: now,
       random: random,
       unavailableFeedback: const Duration(milliseconds: 200),
