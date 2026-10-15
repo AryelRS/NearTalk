@@ -2,6 +2,7 @@
 // Real LanSessionManagers talking over loopback sockets, for session tests.
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +47,9 @@ final class Peer {
     bool syntheticCapture = false,
     Duration maxTransmissionDuration = const Duration(seconds: 60),
     Duration askTimeout = const Duration(seconds: 10),
+    Duration channelIdle = const Duration(seconds: 30),
+    DateTime Function()? now,
+    Random? random,
   }) async {
     final dir = await Directory.systemTemp.createTemp('neartalk_session');
     final store = SecureStore(dir, FakeKeystore());
@@ -67,6 +71,9 @@ final class Peer {
       audioService: peer.audio,
       maxTransmissionDuration: maxTransmissionDuration,
       askTimeout: askTimeout,
+      channelIdle: channelIdle,
+      now: now,
+      random: random,
       unavailableFeedback: const Duration(milliseconds: 200),
       deviceConditionsProvider: () async => peer.device,
       bindServer: (address, port) => ServerSocket.bind(address, 0),

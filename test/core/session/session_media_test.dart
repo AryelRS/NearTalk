@@ -73,5 +73,25 @@ void main() {
         await eventually(() => bob.state is SessionIdle);
       },
     );
+
+    test('Escuchar or unlocking plays notify-only from then on', () async {
+      bob.device = const DeviceConditions(screenLocked: true);
+      await alice.manager.startTransmission(alice.contactOf(bob));
+      await eventually(() => bob.state is SessionReceiving);
+      final sessionId = (bob.state as SessionReceiving).sessionId;
+
+      await bob.manager.listenIncoming(sessionId + 1);
+      expect((bob.state as SessionReceiving).notifyOnly, isTrue);
+      expect(bob.audio.isPlaying, isFalse, reason: 'a stale button');
+
+      await bob.manager.listenIncoming(sessionId);
+      expect((bob.state as SessionReceiving).notifyOnly, isFalse);
+      expect(bob.audio.isPlaying, isTrue);
+      await eventually(() => bob.audio.playedFrames.isNotEmpty);
+
+      await alice.manager.stopTransmission();
+      await eventually(() => bob.state is SessionIdle);
+      expect(bob.audio.isPlaying, isFalse);
+    });
   });
 }
