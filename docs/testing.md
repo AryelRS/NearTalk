@@ -211,6 +211,9 @@ sin modificar los contactos reales. Ejecutar con `flutter run --no-resident` (no
 TD-019 requiere una persona: TalkBack debe enfocar el PTT y anunciar «Toca para hablar»; doble toque inicia
 voz y otro doble toque la detiene (alternativa automática de OQ-008); explorar la pantalla no transmite.
 Sin TalkBack se conserva mantener y soltar. Registrar dispositivo/Android y resultado.
+Resultado registrado el 2026-10-15: el propietario confirma en HONOR ELN-W09 (Android 13), con TalkBack activo
+y la corrección `f5fb754`, que la transmisión continúa al soltar y puede detenerla con otra activación. Queda
+validada esa interacción; esto no cierra las comprobaciones de iconos y splash de TD-019.
 La regresión en `ptt_button_test.dart` combina puntero abajo → acción semántica → cambio de estado → puntero
 arriba: soltar no debe repetir ni el inicio ni la parada. Esto prueba el manejo de eventos de Flutter; no acredita
 que TalkBack nativo produzca esa combinación. Si el fallo persiste, recoger los mensajes estáticos de `ptt`

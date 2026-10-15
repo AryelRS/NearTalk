@@ -11,7 +11,7 @@
 | Fase activa | **MVP 1 cerrado** · TD-015, TD-020, TD-021 y TD-022 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (685 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
-| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: TalkBack, launchers e iconos temáticos, splash. 3) TD-023 parcial; TD-024 antes de v0.1.0. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
+| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-023 parcial; TD-024 antes de v0.1.0. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -67,7 +67,7 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-017 | Desviaciones del protocolo v1 en la sesión (el `STATUS` al cambiar, §7.3, y los cierres por inactividad y vida, §7.4, se hicieron el 2026-10-15): sin comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms; la salida de audio se abre **antes** de `TX_ACCEPT` (al revés que §8.2 y ADR-0002) porque el reproductor descarta frames hasta arrancar, y abrirla bloquea el isolate de UI 190–454 ms: hay que almacenar frames en el búfer nativo antes del arranque o abrir la salida fuera del isolate principal. Además (revisión de seguridad del 2026-10-15, T-25): abrir la salida antes de `TX_ACCEPT` solo en `AcceptVoice` hace que la latencia de la respuesta revele al emisor que la pantalla del receptor está bloqueada; enviar `TX_ACCEPT` antes en todos los modos lo resuelve. | F1.6 | F2 (antes de F2.6) |
 | TD-018 | ADR-0002: tras un reinicio del servicio por el sistema no se arranca en estado conservador (el evento `restarts` llega pero nadie lo usa). | F1.8 | F2 |
 | TD-020 | ~~Solicitudes y solo aviso solo dentro de la app~~ — **resuelta el 2026-10-15** (`23ef9c4`, `8a84781`, `e7f319c`): notificación de voz entrante con sus botones, sin nombre con la pantalla bloqueada; verificada en dos dispositivos. Texto original: Las solicitudes `ask` (OQ-001) y la recepción en solo aviso solo se ven **dentro de la app**: con la app en segundo plano y la pantalla desbloqueada, `AskReceiver` no notifica y se rechaza sola a los 10 s; con la pantalla bloqueada, `NotifyOnly` acepta sin la notificación en vivo de ADR-0014 («Escuchar»/desbloquear). Notificación nativa con acciones desde el servicio foreground. Con la política por defecto, recibir voz exige tener la app abierta. | F1.6 | Antes de F2.1 (P0) |
-| TD-019 | El propietario confirma lector activo y «Toca para hablar», pero corte al soltar. Seguimiento 2026-10-15: reproducida en Flutter una doble activación posible (semántica inicia, tap físico al soltar detiene); corregida usando solo acción semántica durante navegación accesible. Dos regresiones verdes, APK actualizado en ambos. Falta confirmar la causa y gesto nativos con la traza; no se marca resuelta. Icono MIUI visto; faltan MagicOS, temáticos y splash API 29–30/31+. | MVP 1 | Antes de F2.1 |
+| TD-019 | **PTT con TalkBack validado por el propietario el 2026-10-15 en HONOR ELN-W09 (Android 13)** tras `f5fb754`: la voz continúa al soltar y se detiene con otra activación. Dos regresiones automatizadas verdes. La combinación de eventos se reprodujo en Flutter; no hay traza que demuestre esa causa nativa exacta. Icono MIUI visto sin recortes. Pendientes: launcher MagicOS, iconos temáticos y splash API 29–30/31+. | MVP 1 | Antes de F2.1 (solo visual pendiente) |
 | TD-021 | **Resuelta el 2026-10-15:** `UNPAIR` conserva el registro `unpaired`, política y bloqueo; limpia dirección/ACK, cierra canales y exige QR/SAS para reactivar. Regresiones de ambos sentidos, TX activa, KK, sondeos y reemparejamiento; persistencia con Keystore real tras reinicio en Redmi y HONOR. Fallo de escritura preexistente registrado aparte en TD-024. | F1.6 | ✅ |
 | TD-022 | **Resuelta el 2026-10-15:** sin capacidad de notificación, solo aviso se rechaza. Consulta nativa de permiso global y canal de voz por solicitud, con fallo cerrado. Matriz de política de 2304 casos y regresión de sesión verdes. Prueba nativa en HONOR Android 13: create con capacidad true y verify tras reinicio con permiso revocado y capacidad false, ambas PASS; permiso y APK normal restaurados. | TD-020 | ✅ |
 | TD-023 | **Resuelto parcialmente el 2026-10-15:** mensajes no autorizados de contactos `pending` cierran con `ERROR(unexpected_message)` antes de aprender dirección o presencia. Pendiente de la revisión del 2026-10-15: la regla 4 de `STATUS` (DND del sistema, llamada o `live_voice: block` → `unavailable`) no está, y con las sondas ese `STATUS` llega cada ~35 s (L6, DP-015); el cierre silencioso se cronometra tras el bucle de DH y no desde la trama, el listener no filtra orígenes fuera de las subredes y faltan los presupuestos C2 (L7, T-19, TD-006); máximo de 32 canales entrantes (§11, T-41); barrido NSD 4 a la vez y en orden aleatorio (§7.1, T-30); confirmación del iniciador antes de reenviar `STATUS` (consultar a `architect`). | F1.6 | F1.6 C2 / antes de v0.1.0 |
@@ -86,6 +86,20 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-15 — TD-019: interacción PTT con TalkBack confirmada en HONOR
+
+- **Objetivo:** registrar el resultado humano de la corrección `f5fb754`.
+- **Trabajo completado:** el propietario confirma, con la versión actual y TalkBack activo en HONOR ELN-W09 (Android 13), «Continúa al soltar y puedo detenerla». Se valida la interacción de iniciar, continuar al soltar y terminar con otra activación. Actualizados el estado, roadmap, changelog y procedimiento de prueba. TD-019 sigue abierta solo por comprobaciones visuales restantes.
+- **Archivos modificados:** `PROJECT_STATUS.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/testing.md`.
+- **Decisiones tomadas:** ninguna; se registra evidencia de prueba. La confirmación no demuestra la causa nativa exacta ni cierra la opción manual pendiente de OQ-008.
+- **Problemas encontrados:** ninguno nuevo; no se modificó código ni la configuración de los dispositivos en esta sesión.
+- **Deuda técnica introducida:** ninguna; parte PTT/TalkBack de TD-019 validada.
+- **Pruebas ejecutadas:** confirmación manual del propietario; `tool/check.sh` para el handoff.
+- **Estado de las pruebas:** ✅ confirmación manual positiva; 685 tests aprobados, 1 omitido; guardrails, formato y análisis correctos. Revisión documental de code-reviewer sin hallazgos.
+- **Siguiente tarea recomendada:** launcher MagicOS, iconos temáticos y splash API 29–30/31+ (resto de TD-019); decisiones DP-017/DP-018 y endurecimiento TD-023/TD-024.
+- **Bloqueos:** entorno API 29–30 ausente; DP-002 para publicación.
+
 
 ### 2026-10-15 — TD-019: evitar repetir la activación accesible al soltar
 

@@ -103,7 +103,8 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 - TD-019 (PTT accesible, seguimiento): durante navegación accesible, el botón usa únicamente su acción semántica;
   un toque pendiente ya no puede repetir la activación al soltar. Dos regresiones comprueban que soltar no detiene
-  lo recién iniciado ni reinicia lo recién detenido. Pendiente confirmar el gesto real de TalkBack en dispositivo.
+  lo recién iniciado ni reinicia lo recién detenido. El propietario confirma en HONOR con TalkBack activo que
+  la voz continúa al soltar y puede detenerla con otra activación (2026-10-15).
 
 - TD-019 (PTT): con TalkBack/navegación accesible se activa automáticamente «Toca para hablar / Toca para
   terminar», con acciones semánticas; corrige el gesto de mantener que falló en la prueba real. Sin lector

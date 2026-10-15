@@ -351,10 +351,10 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Demo P0 en el Redmi y el HONOR con la sesión reescrita (2026-10-15): emparejamiento, presencia, PTT en
         ambos sentidos, solicitud en la app y por notificación, `STATUS` al cambiar, «Desconectado», solo aviso
         con pantalla bloqueada sin nombre, desbloqueo, «Bloquear» desde la notificación, 0 archivos de audio.
-  - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): PTT con TalkBack, icono en launchers y temático,
-        splash en API 29–30 y 31+.
-        Seguimiento (2026-10-15): el propietario confirma que oía «Toca para hablar» pero soltar cortaba.
-        Corregida doble entrada de activación accesible/táctil con dos regresiones; falta validar el gesto nativo.
+  - [x] PTT con TalkBack (TD-019, 2026-10-15): tras la corrección `f5fb754`, el propietario confirma en HONOR
+        que la voz continúa al soltar y se detiene con otra activación. Dos regresiones automatizadas verdes.
+  - [ ] Resto de validación en dispositivo del cierre del MVP 1 (TD-019): launcher MagicOS, iconos temáticos
+        y splash en API 29–30 y 31+. Icono MIUI visto sin recortes.
   - [x] TD-021: `UNPAIR` conserva bloqueo y política; sin autorización de voz hasta nuevo QR/SAS. Persistencia
         con Keystore real tras reinicio en Redmi (2026-10-15); errores de escritura preexistentes en TD-024.
   - [x] TD-023 (parcial): contactos pendientes no pueden solicitar voz ni aprender presencia/dirección con mensajes
