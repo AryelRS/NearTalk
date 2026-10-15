@@ -2,8 +2,10 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
+import 'package:neartalk/app/voice_notices.dart';
 import 'package:neartalk/core/audio/audio_service.dart';
 import 'package:neartalk/core/audio/native_audio.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
@@ -16,7 +18,7 @@ import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/settings/settings.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 import 'package:neartalk/core/transport/discovery.dart';
-import 'package:neartalk/core/transport/presence.dart';
+import 'package:neartalk/l10n/gen/app_localizations.dart';
 
 /// What the receiver policy needs from the device, read again for every
 /// incoming request (OQ-011, ADR-0014).
@@ -38,7 +40,8 @@ final class AppDependencies {
   AppDependencies._(
     this.identity,
     this._actionsSubscription,
-    this._receiveStateListener, {
+    this._receiveStateListener,
+    this._voiceNotices, {
     required this.contacts,
     required this.settings,
     required this.discovery,
@@ -46,6 +49,7 @@ final class AppDependencies {
     required this.audioService,
     required this.foreground,
     required this.lastExitInfo,
+    required this.appVisible,
   });
 
   /// Loaded (or created) at start-up, so a broken store shows up at once.
@@ -62,21 +66,21 @@ final class AppDependencies {
 
   final StreamSubscription<ForegroundAction> _actionsSubscription;
   final VoidCallback _receiveStateListener;
+  final VoiceNotices _voiceNotices;
 
-  /// Exposes [session] as a [PresenceManager] for backwards compatibility.
-  PresenceManager get presence => session;
+  /// The app's UI is on screen; the shell keeps it current (TD-020).
+  final ValueNotifier<bool> appVisible;
 
   /// Clears the last exit info banner after user acknowledgment.
   void dismissLastExitInfo() {
     lastExitInfo.value = null;
   }
 
-  /// Opens the local store: identity, settings, contacts, discovery, session and presence.
+  /// Opens the local store: identity, settings, contacts, discovery and session.
   static Future<Result<AppDependencies>> open(
     SecureStore store, {
     PeerDiscovery? discovery,
     SessionManager? session,
-    PresenceManager? presence,
     AudioService? audioService,
     ForegroundPlatform? foregroundPlatform,
   }) async {
@@ -109,16 +113,14 @@ final class AppDependencies {
 
         final sess =
             session ??
-            (presence is SessionManager
-                ? presence
-                : LanSessionManager(
-                    identity: value,
-                    contacts: contacts,
-                    discovery: disc,
-                    receiveState: settings.receiveState,
-                    audioService: audio,
-                    deviceConditionsProvider: () => readDeviceConditions(fg),
-                  ));
+            LanSessionManager(
+              identity: value,
+              contacts: contacts,
+              discovery: disc,
+              receiveState: settings.receiveState,
+              audioService: audio,
+              deviceConditionsProvider: () => readDeviceConditions(fg),
+            );
 
         // The service keeps reception alive while it can happen (ADR-0002).
         final initialState = settings.receiveState.value;
@@ -156,11 +158,23 @@ final class AppDependencies {
         await disc.start();
         await sess.start();
 
+        final appVisible = ValueNotifier(true);
+        final voiceNotices = VoiceNotices(
+          session: sess,
+          foreground: fg,
+          contacts: contacts,
+          settings: settings,
+          appVisible: appVisible,
+          // Notifications have no BuildContext; Spanish is the only locale.
+          l10n: lookupAppLocalizations(const Locale('es')),
+        );
+
         return Ok(
           AppDependencies._(
             value,
             actionsSub,
             onReceiveStateChanged,
+            voiceNotices,
             contacts: contacts,
             settings: settings,
             discovery: disc,
@@ -168,6 +182,7 @@ final class AppDependencies {
             audioService: audio,
             foreground: fg,
             lastExitInfo: lastExitInfoNotifier,
+            appVisible: appVisible,
           ),
         );
     }
@@ -177,6 +192,8 @@ final class AppDependencies {
   void dispose() {
     settings.receiveState.removeListener(_receiveStateListener);
     unawaited(_actionsSubscription.cancel());
+    _voiceNotices.dispose();
+    appVisible.dispose();
     discovery.dispose();
     session.dispose();
     unawaited(audioService.dispose());

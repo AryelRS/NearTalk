@@ -563,4 +563,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get contactLockedScreenBlockHint => 'Ni sonido ni aviso.';
+
+  @override
+  String get voiceNoticePublic => 'Un contacto quiere hablar';
+
+  @override
+  String get voiceNoticeLiveHint =>
+      'Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.';
 }

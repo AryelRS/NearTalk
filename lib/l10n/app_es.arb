@@ -284,5 +284,13 @@
   "contactLiveVoiceBlockHint": "Su voz nunca suena.",
   "contactLockedScreenNotifyHint": "Ves que habla, sin sonido.",
   "contactLockedScreenSpeakerHint": "Suena aunque el teléfono esté bloqueado.",
-  "contactLockedScreenBlockHint": "Ni sonido ni aviso."
+  "contactLockedScreenBlockHint": "Ni sonido ni aviso.",
+  "voiceNoticePublic": "Un contacto quiere hablar",
+  "@voiceNoticePublic": {
+    "description": "Notificación de voz entrante en la pantalla bloqueada: nunca nombra al contacto (OQ-009, ADR-0014)."
+  },
+  "voiceNoticeLiveHint": "Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.",
+  "@voiceNoticeLiveHint": {
+    "description": "Transmisión en modo solo aviso: lo dicho antes no se recupera (ADR-0014)."
+  }
 }

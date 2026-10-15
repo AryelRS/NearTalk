@@ -61,20 +61,53 @@ class _Home extends StatefulWidget {
 class _HomeState extends State<_Home> {
   late final AppLifecycleListener _lifecycle;
 
+  /// The app is on screen, and no other route covers the contact list.
+  bool _shown = true;
+  bool _covered = false;
+
   AppDependencies get deps => widget.deps;
 
   @override
   void initState() {
     super.initState();
-    // Wi-Fi may have come or gone while the app was away (ADR-0007).
+    _shown = switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+      _ => false,
+    };
     _lifecycle = AppLifecycleListener(
+      // Wi-Fi may have come or gone while the app was away (ADR-0007).
       onResume: () => unawaited(deps.discovery.refreshNetwork()),
+      onShow: () => _setShown(true),
+      onHide: () => _setShown(false),
     );
+    _syncVisible();
+  }
+
+  void _setShown(bool shown) {
+    _shown = shown;
+    _syncVisible();
+  }
+
+  /// Presence is probed only while the list is visible (protocol v1 §10);
+  /// requests notify outside the app while it is not (TD-020).
+  void _syncVisible() {
+    final visible = _shown && !_covered;
+    deps.appVisible.value = visible;
+    deps.session.watchPresence(visible);
+  }
+
+  Future<void> _pair() async {
+    _covered = true;
+    _syncVisible();
+    await Navigator.of(context).push(Routes.pairing(deps));
+    _covered = false;
+    if (mounted) _syncVisible();
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    deps.session.watchPresence(false);
     super.dispose();
   }
 
@@ -84,12 +117,12 @@ class _HomeState extends State<_Home> {
     receiveState: deps.settings.receiveState,
     canReceiveListenable: deps.discovery.isNetworkAvailable,
     clientIsolationSuspected: deps.discovery.clientIsolationSuspected,
-    presence: deps.presence.presence,
+    presence: deps.session.presence,
     session: deps.session,
     lastExitInfo: deps.lastExitInfo,
     onDismissExitInfo: deps.dismissLastExitInfo,
     onOpenBatterySettings: deps.foreground.openBatteryOptimizationSettings,
-    onPair: () => Navigator.of(context).push(Routes.pairing(deps)),
+    onPair: _pair,
     onRename: (contact, alias) async =>
         await deps.contacts.rename(contact.publicKey, alias) is Ok,
     onSetReceiveState: (state) async =>

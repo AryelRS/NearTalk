@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/app/app.dart';
 import 'package:neartalk/core/result.dart';
+import 'package:neartalk/core/session/session.dart';
 
 import '../test_deps.dart';
 
@@ -19,6 +20,33 @@ void main() {
       expect(find.text('Bienvenido a NearTalk'), findsOneWidget);
     }
     tester.platformDispatcher.clearPlatformBrightnessTestValue();
+  });
+
+  testWidgets('presence is probed only while the list is on screen', (
+    tester,
+  ) async {
+    final deps = await testDependencies(tester);
+    await tester.runAsync(() => deps.settings.update(onboardingSeen: true));
+    final session = deps.session as MemorySessionManager;
+    await tester.pumpWidget(
+      NearTalkApp(open: () async => Ok(deps), startOver: () async {}),
+    );
+    await tester.pump();
+    expect(session.watchingPresence, isTrue);
+    expect(deps.appVisible.value, isTrue);
+
+    // Protocol v1 §10: never in the background; TD-020: notify instead.
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(session.watchingPresence, isFalse);
+    expect(deps.appVisible.value, isFalse);
+
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(session.watchingPresence, isTrue);
+    expect(deps.appVisible.value, isTrue);
   });
 
   testWidgets(
