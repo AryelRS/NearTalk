@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:neartalk/app/theme/motion.dart';
 import 'package:neartalk/app/theme/status_colors.dart';
 import 'package:neartalk/app/theme/tokens.dart';
+import 'package:neartalk/core/logging/log.dart';
 import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 import 'package:neartalk/shared/widgets/signal_rings.dart';
@@ -140,6 +141,7 @@ class _PttButtonState extends State<PttButton> {
     _pointer = event.pointer;
     if (!_canStart) return;
     setState(() => _startedByPress = true);
+    Log.debug('ptt', 'hold_start');
     _start();
   }
 
@@ -150,13 +152,18 @@ class _PttButtonState extends State<PttButton> {
     _pointer = null;
     final mustStop = _startedByPress || _canStop;
     setState(() => _startedByPress = false);
-    if (mustStop) _stop();
+    if (mustStop) {
+      Log.debug('ptt', 'hold_release_stop');
+      _stop();
+    }
   }
 
   void _onTap() {
     if (_canStart) {
+      Log.debug('ptt', 'toggle_start');
       _start();
     } else if (_canStop) {
+      Log.debug('ptt', 'toggle_stop');
       _stop();
     }
   }
@@ -170,6 +177,7 @@ class _PttButtonState extends State<PttButton> {
     final name = widget.contactName ?? l10n.contactUnnamed;
     final look = _look;
     final enabled = _canStart || _canStop;
+    final accessibleNavigation = MediaQuery.accessibleNavigationOf(context);
     final idleText = widget.toggleMode ? l10n.pttTapToTalk : l10n.pttHoldToTalk;
     final endText = widget.toggleMode ? l10n.pttTapToEnd : l10n.pttReleaseToEnd;
 
@@ -229,7 +237,11 @@ class _PttButtonState extends State<PttButton> {
       child: InkWell(
         customBorder: const CircleBorder(),
         // Hold mode feeds on raw pointers below; the ripple is for taps.
-        onTap: enabled && widget.toggleMode ? _onTap : null,
+        // Accessibility uses the outer semantic action. A pending pointer
+        // tap must not toggle it again when the same finger lifts (TD-019).
+        onTap: enabled && widget.toggleMode && !accessibleNavigation
+            ? _onTap
+            : null,
         // The disc cannot grow: at large text sizes its content shrinks to
         // fit instead of clipping (the label below carries scaled text).
         child: Padding(

@@ -353,6 +353,8 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         con pantalla bloqueada sin nombre, desbloqueo, «Bloquear» desde la notificación, 0 archivos de audio.
   - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): PTT con TalkBack, icono en launchers y temático,
         splash en API 29–30 y 31+.
+        Seguimiento (2026-10-15): el propietario confirma que oía «Toca para hablar» pero soltar cortaba.
+        Corregida doble entrada de activación accesible/táctil con dos regresiones; falta validar el gesto nativo.
   - [x] TD-021: `UNPAIR` conserva bloqueo y política; sin autorización de voz hasta nuevo QR/SAS. Persistencia
         con Keystore real tras reinicio en Redmi (2026-10-15); errores de escritura preexistentes en TD-024.
   - [x] TD-023 (parcial): contactos pendientes no pueden solicitar voz ni aprender presencia/dirección con mensajes

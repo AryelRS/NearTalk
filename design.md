@@ -366,6 +366,9 @@ Parte del diseño desde el primer widget (NFR-D01):
 - **PTT accesible:** con navegación accesible (TalkBack) se activa automáticamente tocar para empezar y tocar
   para terminar (OQ-008), mediante la acción semántica de doble toque. La prueba real de mantener con TalkBack
   falló (TD-019). Sin navegación accesible se mantiene pulsar y soltar; el límite de duración sigue aplicado.
+  Mientras hay navegación accesible, la activación pertenece solo a `Semantics.onTap`: el `InkWell` no registra
+  otro tap físico que pueda alternar por segunda vez al soltar el dedo. Sin navegación accesible se conserva
+  el tap físico del modo alternativo opcional.
 - **Movimiento reducido:** respetado en todas las animaciones (§7).
 - **No solo color:** estados con icono + texto; errores con texto.
 - **Háptica y sonido** como refuerzo, nunca como único canal.

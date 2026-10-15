@@ -211,6 +211,10 @@ sin modificar los contactos reales. Ejecutar con `flutter run --no-resident` (no
 TD-019 requiere una persona: TalkBack debe enfocar el PTT y anunciar «Toca para hablar»; doble toque inicia
 voz y otro doble toque la detiene (alternativa automática de OQ-008); explorar la pantalla no transmite.
 Sin TalkBack se conserva mantener y soltar. Registrar dispositivo/Android y resultado.
+La regresión en `ptt_button_test.dart` combina puntero abajo → acción semántica → cambio de estado → puntero
+arriba: soltar no debe repetir ni el inicio ni la parada. Esto prueba el manejo de eventos de Flutter; no acredita
+que TalkBack nativo produzca esa combinación. Si el fallo persiste, recoger los mensajes estáticos de `ptt`
+con `flutter attach` (`hold_start`, `hold_release_stop`, `toggle_start`, `toggle_stop`), sin datos de contacto ni audio.
 Durante esta prueba no usar `uiautomator dump`: su `UiAutomation` suspende por defecto otros servicios de
 accesibilidad y cambia el estado que se intenta observar. Usar `dumpsys accessibility` y capturas de pantalla;
 una instrumentación propia tendría que pedir `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`

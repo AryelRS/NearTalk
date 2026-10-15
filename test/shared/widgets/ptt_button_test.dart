@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show SemanticsAction, SemanticsActionEvent;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,48 @@ void main() {
   });
 
   group('tap to talk (OQ-008)', () {
+    for (final (initial, next, firstAction, secondAction) in [
+      (const SessionIdle(), _talking, 'start', 'stop'),
+      (_talking, const SessionIdle(), 'stop', 'start'),
+    ]) {
+      testWidgets('lifting a touch cannot repeat accessibility $firstAction', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(accessibleNavigation: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await tester.pumpWidget(ptt(initial, toggleMode: true));
+          final gesture = await tester.startGesture(tester.getCenter(disc()));
+          expect(calls, isEmpty);
+          void activate() => tester.binding.performSemanticsAction(
+            SemanticsActionEvent(
+              type: SemanticsAction.tap,
+              viewId: tester.view.viewId,
+              nodeId: tester.getSemantics(find.byType(PttButton)).id,
+            ),
+          );
+          activate();
+          expect(calls, [firstAction]);
+          await tester.pumpWidget(ptt(next, toggleMode: true));
+          await gesture.up();
+          await tester.pump();
+          expect(calls, [
+            firstAction,
+          ], reason: 'release belongs to the same activation');
+          activate();
+          expect(calls, [
+            firstAction,
+            secondAction,
+          ], reason: 'a separate activation still works');
+        } finally {
+          semantics.dispose();
+        }
+      });
+    }
     testWidgets('a tap starts and a tap ends', (tester) async {
       await tester.pumpWidget(ptt(const SessionIdle(), toggleMode: true));
       expect(find.text('Toca para hablar'), findsOneWidget);
