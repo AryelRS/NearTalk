@@ -70,6 +70,19 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   - Tarjeta de solicitud entrante «X quiere hablarte» con «Escuchar» y «Rechazar» para los contactos con la
     política por defecto «Preguntar antes de reproducir» (OQ-001).
   - El destinatario del PTT aparece siempre escrito («HABLAR CON · Ana») junto al botón.
+- Notificaciones de voz entrante fuera de la app (TD-020, OQ-001, ADR-0014):
+  - Con la app en segundo plano, «X quiere hablarte» llega como notificación con «Escuchar» y «Rechazar»; antes
+    la solicitud solo se veía dentro de la app y se rechazaba sola.
+  - Con la pantalla bloqueada, la transmisión en modo solo aviso se notifica en vivo («Un contacto quiere
+    hablar») con «Escuchar», «No molestar» y «Bloquear contacto». «Escuchar», o desbloquear si el contacto tiene
+    la voz permitida, la reproduce desde ese momento.
+  - Mientras suena con la app en segundo plano queda un aviso para cortarla con «No molestar» o «Bloquear».
+  - El aviso desaparece al terminar la transmisión y no deja rastro.
+- La presencia («En red local») se consulta de verdad mientras la lista está en pantalla (TD-015, protocolo v1
+  §10): cada contacto como mucho una vez cada 30 s, escalonada, nunca en segundo plano ni en «Desconectado». El
+  canal de la consulta se reutiliza al pulsar para hablar, y un cambio de estado del otro (No molestar,
+  bloqueo) llega al momento.
+- Las notificaciones usan el icono de la marca en la barra de estado en lugar del de unos auriculares.
 
 ### Changed
 
@@ -118,6 +131,17 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Security
 
+- Notificación de voz entrante (revisión de seguridad del 2026-10-15):
+  - Sin nombre mientras la pantalla está bloqueada, aunque el sistema muestre todo el contenido. Se vuelve a
+    ocultar al apagarse la pantalla y nunca llega a un reloj (OQ-009, T-18).
+  - «Bloquear» exige desbloquear (T-42).
+  - Los botones de un aviso sustituido dejan de funcionar en lugar de actuar sobre la transmisión nueva.
+- Sesión (misma revisión):
+  - Un canal entrante se cierra tras 40 s sin mensajes y a los 10 min (protocolo v1 §7.4). Así, un mensaje 1
+    repetido no mantiene un canal que recibe los cambios de estado (T-41).
+  - Nunca se llama a la última dirección de un contacto si no está en la red actual (T-29).
+  - La búsqueda de un contacto prueba como mucho 16 direcciones y no empieza intentos nuevos pasados 3 s.
+  - Borrar un contacto cierra sus canales, así que recibe silencio.
 - Auditoría automatizada del `AndroidManifest.xml` (TD-013, T-09, T-35) en `test/android/manifest_audit_test.dart` garantizando que los servicios y receptores se mantengan no exportados (`exported="false"`), sin permisos abusivos y con protecciones de audio (`android:allowAudioPlaybackCapture="false"`) y backup (`android:allowBackup="false"`).
 - Servicio foreground (F1.8): componente no exportado (`android:exported="false"`) y `PendingIntent` con `FLAG_IMMUTABLE` protegiendo contra secuestro de intents y ejecución remota indebida (OWASP MASVS).
 - Sesión PTT (F1.6): rechazo inmediato y silencioso de mensajes 1 repetidos mediante memoria efímera en RAM de las últimas 256 claves `e` (10 min TTL); limitación de tasa por contacto para solicitudes que reclaman atención (AS-020).

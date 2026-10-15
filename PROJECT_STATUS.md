@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-13 |
-| Fase activa | **MVP 1 cerrado** (Fase 1 + auditoría de pruebas, lenguaje visual «Señal» e icono propio) · siguiente: validación en dispositivo del cierre (TD-019) y Fase 2 (F2.1) |
+| Última actualización | 2026-10-15 |
+| Fase activa | **MVP 1 cerrado** · TD-015 y TD-020 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (640 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 con icono adaptativo propio ✅ (`aapt2`) · validación física del cierre **pendiente** (sin dispositivos conectados en la sesión) |
-| Siguiente tarea recomendada | 1) TD-019: repetir en el Redmi y el HONOR la demo P0 con la sesión reescrita, el PTT por punteros con TalkBack, el icono y el splash. 2) TD-020 y TD-015: solicitudes y avisos fuera de la app, y presencia «En red local» sin transmitir. 3) Revisión `security-reviewer` de la rama (sesión y mensaje 1). 4) DP-002. Después, F2.1. |
+| Salud | `tool/check.sh` ✅ (674 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
+| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: TalkBack, launchers e iconos temáticos, splash. 3) TD-021 y TD-022 antes de F2.1. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -31,6 +31,7 @@
 ## Decisiones
 
 - **Tomadas:** ADR-0001…0008, ADR-0010…0016 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
+- **Pendientes del propietario (2026-10-15, con la opción prudente aplicada):** DP-017 (`Bloquear` desde la notificación exige desbloquear; `Escuchar` y `No molestar`, no) y DP-018 (desbloquear solo reproduce un contacto con la voz permitida).
 - **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-005, OQ-006, OQ-008…OQ-011 (resueltas: OQ-001, OQ-002, OQ-003, OQ-004, OQ-007, OQ-012 y OQ-013). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
@@ -61,12 +62,15 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-012 | Nombres (T-11): caracteres invisibles fuera de la lista del protocolo (U+00AD, U+2061–2064, U+180E, U+115F/1160/3164, U+FFFC, U+FFF9–FFFB, etiquetas U+E0000–E007F) y aviso de nombre repetido con otro contacto; requiere una errata de `docs/protocol/v1.md` §2. | F1.3 | F1.4 |
 | TD-013 | ~~DeviceChannel.keepScreenOn solo lo usa el conductor de pruebas~~ — **resuelta en F1.9** con prueba en `test/android/manifest_audit_test.dart` verificando componentes no exportados y lista blanca estricta de permisos. | F1.3 | ✅ |
 | TD-014 | Pruebas del emparejamiento que faltan: mensaje 1 repetido, sexto mensaje 1 y aviso de otro dispositivo antes de `PAIR_HELLO`, mensajes fuera de orden, `h` distinto, `Paired` con `awaitingAck` tras perder el canal. | F1.3 | F1.6 |
-| TD-015 | En producción nadie sondea la presencia: desde F1.6 `AppDependencies` usa `LanSessionManager` como `PresenceManager`, que solo conoce la presencia de un contacto tras una transmisión; `LanPresenceManager` (sí sondea, F1.5) no se usa y no puede compartir el puerto. «En red local» casi nunca aparece antes de hablar (criterio de F1.5). Mover el sondeo de `LanPresenceManager` a la sesión sin reemplazar canales en uso, con prueba en dos dispositivos. | F1.6 | Antes de F2.1 |
+| TD-015 | ~~En producción nadie sondea la presencia~~ — **resuelta el 2026-10-15** (`ed7ddf8`, `c373939`): la sesión sondea según §10 mientras la lista está en pantalla y reutiliza el canal para el PTT; verificado en dos dispositivos. Texto original: En producción nadie sondea la presencia: desde F1.6 `AppDependencies` usa `LanSessionManager` como `PresenceManager`, que solo conoce la presencia de un contacto tras una transmisión; `LanPresenceManager` (sí sondea, F1.5) no se usa y no puede compartir el puerto. «En red local» casi nunca aparece antes de hablar (criterio de F1.5). Mover el sondeo de `LanPresenceManager` a la sesión sin reemplazar canales en uso, con prueba en dos dispositivos. | F1.6 | Antes de F2.1 |
 | TD-016 | `ForegroundServiceChannel.queryLastExitInfo` informa de cualquier muerte por el sistema entre las 5 últimas salidas: el aviso de degradación reaparece en cada arranque hasta 5 salidas normales. Mirar solo la salida más reciente; necesita prueba en dispositivo. | F1.8 | Antes de F2.1 |
-| TD-017 | Desviaciones del protocolo v1 en la sesión: sin `STATUS` al cambiar el estado con el canal abierto (§7.3) ni comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin cierres por inactividad/vida ni límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms; la salida de audio se abre **antes** de `TX_ACCEPT` (al revés que §8.2 y ADR-0002) porque el reproductor descarta frames hasta arrancar, y abrirla bloquea el isolate de UI 190–454 ms: hay que almacenar frames en el búfer nativo antes del arranque o abrir la salida fuera del isolate principal. | F1.6 | F2 (antes de F2.6) |
+| TD-017 | Desviaciones del protocolo v1 en la sesión (el `STATUS` al cambiar, §7.3, y los cierres por inactividad y vida, §7.4, se hicieron el 2026-10-15): sin comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms; la salida de audio se abre **antes** de `TX_ACCEPT` (al revés que §8.2 y ADR-0002) porque el reproductor descarta frames hasta arrancar, y abrirla bloquea el isolate de UI 190–454 ms: hay que almacenar frames en el búfer nativo antes del arranque o abrir la salida fuera del isolate principal. Además (revisión de seguridad del 2026-10-15, T-25): abrir la salida antes de `TX_ACCEPT` solo en `AcceptVoice` hace que la latencia de la respuesta revele al emisor que la pantalla del receptor está bloqueada; enviar `TX_ACCEPT` antes en todos los modos lo resuelve. | F1.6 | F2 (antes de F2.6) |
 | TD-018 | ADR-0002: tras un reinicio del servicio por el sistema no se arranca en estado conservador (el evento `restarts` llega pero nadie lo usa). | F1.8 | F2 |
-| TD-020 | Las solicitudes `ask` (OQ-001) y la recepción en solo aviso solo se ven **dentro de la app**: con la app en segundo plano y la pantalla desbloqueada, `AskReceiver` no notifica y se rechaza sola a los 10 s; con la pantalla bloqueada, `NotifyOnly` acepta sin la notificación en vivo de ADR-0014 («Escuchar»/desbloquear). Notificación nativa con acciones desde el servicio foreground. Con la política por defecto, recibir voz exige tener la app abierta. | F1.6 | Antes de F2.1 (P0) |
-| TD-019 | Validación en dispositivo pendiente del cierre del MVP 1: sesión reescrita (un lector por canal, cortes del receptor), PTT por punteros crudos con TalkBack (doble toque y mantener), icono en launchers MIUI/MagicOS e iconos temáticos, splash en API 29–30 y 31+. | MVP 1 | Antes de F2.1 |
+| TD-020 | ~~Solicitudes y solo aviso solo dentro de la app~~ — **resuelta el 2026-10-15** (`23ef9c4`, `8a84781`, `e7f319c`): notificación de voz entrante con sus botones, sin nombre con la pantalla bloqueada; verificada en dos dispositivos. Texto original: Las solicitudes `ask` (OQ-001) y la recepción en solo aviso solo se ven **dentro de la app**: con la app en segundo plano y la pantalla desbloqueada, `AskReceiver` no notifica y se rechaza sola a los 10 s; con la pantalla bloqueada, `NotifyOnly` acepta sin la notificación en vivo de ADR-0014 («Escuchar»/desbloquear). Notificación nativa con acciones desde el servicio foreground. Con la política por defecto, recibir voz exige tener la app abierta. | F1.6 | Antes de F2.1 (P0) |
+| TD-019 | Validación en dispositivo pendiente del cierre del MVP 1: ~~sesión reescrita~~ (hecha el 2026-10-15 en la demo P0), PTT por punteros crudos con TalkBack (doble toque y mantener), icono en launchers MIUI/MagicOS e iconos temáticos, splash en API 29–30 y 31+. El icono de estado de las notificaciones ya se vio en ambos. | MVP 1 | Antes de F2.1 |
+| TD-021 | `UNPAIR` de un contacto borra su registro, también su bloqueo: si se vuelve a escanear su QR, desaparecen el aviso de «contacto bloqueado» (§4.2) y la protección del SAS (§4.5). Marcarlo «desemparejado por la otra persona» conservando `blocked` (§9.1). Revisión de seguridad del 2026-10-15 (M6; ya en `main`). | F1.6 | Antes de F2.1 |
+| TD-022 | Sin permiso de notificaciones, la pantalla bloqueada acepta en solo aviso sin ningún aviso visible (spec §12 pide degradar). Tratar `notify_only` como rechazo cuando no se puede notificar (nueva condición del dispositivo en `decideVoice`). Revisión del 2026-10-15 (L3). | TD-020 | Antes de F2.1 |
+| TD-023 | Endurecimiento de la sesión pendiente tras la revisión del 2026-10-15: un contacto `pending` puede enviar `TX_REQUEST` (§4.5 solo admite emparejamiento, L5); la regla 4 de `STATUS` (DND del sistema, llamada o `live_voice: block` → `unavailable`) no está, y con las sondas ese `STATUS` llega cada ~35 s (L6, DP-015); el cierre silencioso se cronometra tras el bucle de DH y no desde la trama, el listener no filtra orígenes fuera de las subredes y faltan los presupuestos C2 (L7, T-19, TD-006); máximo de 32 canales entrantes (§11, T-41); barrido NSD 4 a la vez y en orden aleatorio (§7.1, T-30); confirmación del iniciador antes de reenviar `STATUS` (consultar a `architect`). | F1.6 | F1.6 C2 / antes de v0.1.0 |
 
 ## Riesgos activos principales
 
@@ -81,6 +85,84 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-15 — F1.9: presencia y avisos fuera de la app (TD-015, TD-020), revisión de seguridad y demo P0
+
+- **Fase:** F1.9 (cierre del MVP 1). Rama `feat/f1.9-mvp-closure`, sin fusionar en `main`.
+- **Objetivo:** resolver TD-015 y TD-020, hacer la revisión `security-reviewer` pendiente de la rama y repetir la
+  demo P0 en los dos teléfonos.
+- **Trabajo completado:**
+  - **TD-015.** La sesión sondea la presencia según §10. Solo lo hace mientras la lista está en pantalla y no la
+    tapa el emparejamiento, nunca en segundo plano ni en `OFFLINE`. Sondea contactos emparejados y no
+    bloqueados, con 0–5 s de retardo aleatorio y como mucho uno cada 30 s, y un par recién anunciado al momento.
+    - Un canal saliente por contacto, reutilizado por el PTT.
+    - El respondedor reenvía `STATUS` en cada cambio (§7.3).
+    - `CLOSE(idle)` del iniciador a los 30 s, y del respondedor a los 40 s y a los 10 min (§7.4).
+    - Un cierre del otro que no sea rutinario lo deja «No disponible».
+    - `LanPresenceManager` y `MemoryPresenceManager` eliminados.
+  - **TD-020.** `VoiceNotices` (`lib/app/`) convierte el estado de la sesión en una notificación nativa
+    (`VoiceNotification.kt`) con botones mediante `PendingIntent` inmutables:
+    - Solicitud `ask` con la app oculta: «Escuchar», «Rechazar».
+    - Solo aviso con la pantalla bloqueada: «Escuchar», «No molestar», «Bloquear contacto».
+    - Voz sonando con la app oculta: «No molestar», «Bloquear contacto».
+    - `listenIncoming()` reproduce desde ese instante (ADR-0014).
+    - El desbloqueo llega por `ACTION_USER_PRESENT`.
+    - Icono de estado propio, generado desde la geometría de la marca.
+  - **Revisión `security-reviewer`:** 1 alta, 7 medias, 7 bajas y 5 informativas; ninguna bloqueante.
+    - **Corregidas:**
+      - H1: el nombre se veía en la pantalla bloqueada con el ajuste por defecto de Android. Ahora se redacta con
+        el keyguard puesto y al apagarse la pantalla, y nunca llega al reloj.
+      - M2: se sondeaba en `OFFLINE`.
+      - M3: la última dirección se llamaba en cualquier red. Ahora se filtra por subred, con 16 extremos como
+        máximo y 3 s.
+      - M1, en parte: cierres del respondedor.
+      - L1: botones obsoletos (`FLAG_CANCEL_CURRENT`).
+      - L2: avisos que caducan y se limpian al arrancar.
+      - L4: sondas a contactos bloqueados o borrados; borrar un contacto cierra sus canales.
+      - I1: receptor de pantalla exportado, porque el no exportado emulado bajo API 33 perdería `USER_PRESENT`.
+    - **Aplicadas con la opción prudente, pendientes del propietario:** M5 → DP-017 y M4 → DP-018.
+    - **Registradas:** M6 → TD-021, M7 → TD-017, L3 → TD-022, L5–L7 y el resto → TD-023.
+    - **Modelo de amenazas:** T-18, T-25, T-30 y T-41…T-43 actualizados.
+  - **Demo P0 en el Redmi Note 9S (Android 12) y el HONOR ELN-W09 (Android 13), sin Internet:**
+    - Emparejamiento QR, hecho por la persona usuaria.
+    - Presencia «En red local» en ambos tras la reinstalación.
+    - PTT Honor → Redmi con la tarjeta de solicitud en la app. Al soltar se retira la solicitud.
+    - Con la app del Redmi en segundo plano llega la notificación «Contacto sin nombre quiere hablarte» con
+      Escuchar/Rechazar. Tiene `timeout` de 12 s y desaparece al soltar.
+    - No molestar en el Honor llega al Redmi en < 2 s, y vuelve.
+    - «Desconectado» para el servicio y quita la presencia en ambos, y vuelve.
+    - PTT en ambos sentidos con audio.
+    - **Con el Honor bloqueado**, el aviso es «NearTalk · Un contacto quiere hablar» y no suena nada. Al
+      desbloquear aparece el nombre y, como ese contacto tenía «Permitir», suena «Escuchando a…».
+    - «Bloquear contacto» desde la notificación corta y quita el aviso. Después se desbloqueó desde la app.
+    - 0 archivos de audio y 0 fallos en ambos.
+- **Archivos principales:**
+  - `lib/core/session/session.dart`, `lib/core/transport/{presence,discovery}.dart`,
+    `lib/core/platform/foreground_service.dart`.
+  - `lib/app/{voice_notices,dependencies,routes}.dart`, `lib/l10n/app_es.arb`.
+  - `android/.../{VoiceNotification,NotificationActionReceiver,ForegroundService,ForegroundServiceChannel}.kt`,
+    `android/.../res/drawable/ic_stat_neartalk.xml`, `tool/brand/brand_assets.dart`.
+  - `test/core/session/session_presence_test.dart`, `test/app/voice_notices_test.dart` y pruebas ampliadas.
+  - `docs/threat-model.md`, `docs/requirements.md`, `ROADMAP.md`, `CHANGELOG.md`.
+- **Decisiones:**
+  - Un cierre rutinario (`idle`, `lifetime`) conserva el último `STATUS` hasta la siguiente sonda, para que la
+    lista no parpadee. Cualquier otro cierre deja al contacto «No disponible».
+  - DP-017 y DP-018 quedan pendientes del propietario, con la opción prudente aplicada.
+  - OQ-009 corregida: la versión pública no basta.
+- **Problemas:**
+  - El Redmi (MIUI) rechaza toques inyectados y concesiones de permisos por adb. Lo hizo a mano la persona
+    usuaria.
+  - El primer guion de recepción no encajó porque se tocó el Honor durante la prueba. Se repitió con una sola
+    pulsación.
+  - La detección de reproducción por `dumpsys audio` no ve los flujos AAudio MMAP. La reproducción se dedujo del
+    aviso «Escuchando a…» y de logcat.
+- **Deuda técnica:** TD-015 y TD-020 resueltas; TD-017 ampliada; TD-019 reducida; nuevas TD-021, TD-022 y
+  TD-023.
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ en cada commit por separado (674 tests al final, 1 omitido);
+  `flutter build apk --debug --target-platform android-arm64` ✅; demo en dos dispositivos ✅.
+- **Siguiente tarea recomendada:** DP-017/DP-018 (propietario); resto de TD-019 (TalkBack, launchers, splash);
+  TD-021 y TD-022; fusionar en `main` con autorización; DP-002; F2.1.
+- **Bloqueos:** DP-002 para publicar v0.1.0.
 
 ### 2026-10-13 — Cierre del MVP 1: auditoría de pruebas, lenguaje visual «Señal» e icono propio
 

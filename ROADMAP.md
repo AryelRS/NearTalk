@@ -344,7 +344,15 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         quedaban bloqueados, micrófono abierto tras `TX_STOP`, cortes del receptor por límite, silencio, No
         molestar y bloqueo en curso), UI de solicitud entrante (OQ-001), lenguaje visual «Señal» sobre M3 e icono
         propio (TD-005). Revisión `code-reviewer` aplicada. 640 tests.
-  - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): sesión, PTT con TalkBack, icono y splash.
+  - [x] TD-015 y TD-020 (2026-10-15): presencia sondeada en producción según §10 y notificaciones de voz entrante
+        fuera de la app (solicitud, solo aviso con pantalla bloqueada, voz sonando en segundo plano).
+  - [x] Revisión `security-reviewer` de la rama (2026-10-15): 1 alta (nombre en la pantalla bloqueada) y los
+        hallazgos del código nuevo corregidos; el resto, en TD-017, TD-021…TD-023 y DP-017/DP-018.
+  - [x] Demo P0 en el Redmi y el HONOR con la sesión reescrita (2026-10-15): emparejamiento, presencia, PTT en
+        ambos sentidos, solicitud en la app y por notificación, `STATUS` al cambiar, «Desconectado», solo aviso
+        con pantalla bloqueada sin nombre, desbloqueo, «Bloquear» desde la notificación, 0 archivos de audio.
+  - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): PTT con TalkBack, icono en launchers y temático,
+        splash en API 29–30 y 31+.
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 
