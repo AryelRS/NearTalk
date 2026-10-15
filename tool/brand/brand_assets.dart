@@ -92,18 +92,15 @@ String vectorDrawable({
   required Color signal,
   bool monochrome = false,
   double sizeDp = BrandMarkGeometry.canvas,
+  Rect? viewBox,
 }) {
   final b = androidColor(body);
   final s = androidColor(monochrome ? body : signal);
   final w = _n(BrandMarkGeometry.waveWidth);
-  return '''
-<?xml version="1.0" encoding="utf-8"?>
-<!-- $generatedNotice -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="${_n(sizeDp)}dp"
-    android:height="${_n(sizeDp)}dp"
-    android:viewportWidth="${_n(BrandMarkGeometry.canvas)}"
-    android:viewportHeight="${_n(BrandMarkGeometry.canvas)}">
+  final width = viewBox?.width ?? BrandMarkGeometry.canvas;
+  final height = viewBox?.height ?? BrandMarkGeometry.canvas;
+  final paths =
+      '''
     <path
         android:fillColor="$b"
         android:fillType="evenOdd"
@@ -121,9 +118,33 @@ ${monochrome ? '' : '''
         android:strokeColor="$s"
         android:strokeLineCap="round"
         android:strokeWidth="$w" />
-'''].join()}</vector>
+'''].join()}''';
+  return '''
+<?xml version="1.0" encoding="utf-8"?>
+<!-- $generatedNotice -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${_n(sizeDp)}dp"
+    android:height="${_n(sizeDp)}dp"
+    android:viewportWidth="${_n(width)}"
+    android:viewportHeight="${_n(height)}">
+${viewBox == null ? paths : '''
+    <group
+        android:translateX="${_n(-viewBox.left)}"
+        android:translateY="${_n(-viewBox.top)}">
+$paths    </group>
+'''}</vector>
 ''';
 }
+
+/// Status bar and notification icon: white silhouette on transparency, the
+/// form Android requires, framed like the in-app mark.
+String get statusIcon => vectorDrawable(
+  body: const Color(0xFFFFFFFF),
+  signal: const Color(0xFFFFFFFF),
+  monochrome: true,
+  sizeDp: 24,
+  viewBox: BrandMarkGeometry.frame,
+);
 
 /// The launcher icon: brand plate, light device, signal accents.
 String get launcherForeground =>
@@ -190,6 +211,7 @@ Map<String, String> get textAssets {
   return {
     '$res/drawable/ic_launcher_foreground.xml': launcherForeground,
     '$res/drawable/ic_launcher_monochrome.xml': launcherMonochrome,
+    '$res/drawable/ic_stat_neartalk.xml': statusIcon,
     '$res/drawable/splash_mark.xml': splashMark(dark: false),
     '$res/drawable-night/splash_mark.xml': splashMark(dark: true),
     '$res/mipmap-anydpi-v26/ic_launcher.xml': adaptiveIcon,

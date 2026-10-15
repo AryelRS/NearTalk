@@ -52,6 +52,21 @@ object ForegroundServiceChannel {
         }
     }
 
+    fun handleVoiceAction(action: String, sessionId: Long) {
+        mainHandler.post {
+            channel?.invokeMethod(
+                "onVoiceAction",
+                mapOf("action" to action, "sessionId" to sessionId),
+            )
+        }
+    }
+
+    fun onScreenUnlocked() {
+        mainHandler.post {
+            channel?.invokeMethod("onScreenUnlocked", null)
+        }
+    }
+
     fun onServiceStarted(restarted: Boolean) {
         mainHandler.post {
             channel?.invokeMethod("onServiceStarted", mapOf("restarted" to restarted))
@@ -123,6 +138,19 @@ object ForegroundServiceChannel {
             }
             "openBatteryOptimizationSettings" -> {
                 openBatterySettings(context)
+                result.success(null)
+            }
+            "showVoiceNotice" -> {
+                val args = call.arguments as? Map<*, *>
+                if (args == null) {
+                    result.error("bad_args", "showVoiceNotice needs a map", null)
+                    return
+                }
+                VoiceNotification.show(context, args)
+                result.success(null)
+            }
+            "clearVoiceNotice" -> {
+                VoiceNotification.clear(context)
                 result.success(null)
             }
             else -> result.notImplemented()

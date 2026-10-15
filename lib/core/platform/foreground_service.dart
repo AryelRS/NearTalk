@@ -10,6 +10,54 @@ import 'package:neartalk/core/policy/policy.dart';
 /// Actions triggered from persistent notification buttons.
 enum ForegroundAction { dnd, disconnect }
 
+/// What an incoming-voice notification is about (TD-020): a request that
+/// asks first (OQ-001) or a notify-only transmission (ADR-0014).
+enum VoiceNoticeKind { ask, live }
+
+/// Buttons of an incoming-voice notification.
+enum VoiceAction { listen, reject, doNotDisturb, block }
+
+/// An incoming-voice notification. Texts are already localized; the lock
+/// screen only shows [publicText] (OQ-009).
+@immutable
+final class VoiceNotice {
+  const VoiceNotice({
+    required this.kind,
+    required this.sessionId,
+    required this.title,
+    required this.text,
+    required this.publicText,
+    required this.actions,
+  });
+
+  final VoiceNoticeKind kind;
+  final int sessionId;
+  final String title;
+  final String text;
+  final String publicText;
+
+  /// Button labels, in display order.
+  final Map<VoiceAction, String> actions;
+}
+
+/// A button of a [VoiceNotice] pressed for [sessionId].
+@immutable
+final class VoiceActionEvent {
+  const VoiceActionEvent(this.action, this.sessionId);
+
+  final VoiceAction action;
+  final int sessionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceActionEvent &&
+      other.action == action &&
+      other.sessionId == sessionId;
+
+  @override
+  int get hashCode => Object.hash(action, sessionId);
+}
+
 /// Information about the previous process termination (API 30+, spec §12).
 @immutable
 class ExitInfo {
@@ -79,6 +127,18 @@ abstract class ForegroundPlatform {
   /// Stream of service restart events (true if restarted by system via START_STICKY).
   Stream<bool> get restarts;
 
+  /// Shows (or replaces) the incoming-voice notification (TD-020).
+  Future<void> showVoiceNotice(VoiceNotice notice);
+
+  /// Removes it: the transmission or the request ended (ADR-0014).
+  Future<void> clearVoiceNotice();
+
+  /// Its buttons.
+  Stream<VoiceActionEvent> get voiceActions;
+
+  /// The screen was unlocked while the service runs (ADR-0014).
+  Stream<void> get unlocks;
+
   /// Disposes resources.
   void dispose();
 }
@@ -108,6 +168,16 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
   @override
   Stream<bool> get restarts => _restartsController.stream;
 
+  final _voiceActionsController =
+      StreamController<VoiceActionEvent>.broadcast();
+  final _unlocksController = StreamController<void>.broadcast();
+
+  @override
+  Stream<VoiceActionEvent> get voiceActions => _voiceActionsController.stream;
+
+  @override
+  Stream<void> get unlocks => _unlocksController.stream;
+
   Future<dynamic> _handleMethodCall(MethodCall call) async {
     switch (call.method) {
       case 'onNotificationAction':
@@ -123,7 +193,48 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
         _restartsController.add(restarted);
       case 'onServiceStopped':
         break;
+      case 'onVoiceAction':
+        // From Kotlin, so validated like any external input.
+        final map = call.arguments as Map<Object?, Object?>?;
+        final name = map?['action'];
+        final sessionId = map?['sessionId'];
+        final action = VoiceAction.values.where((a) => a.name == name);
+        if (action.length == 1 && sessionId is int) {
+          _voiceActionsController.add(
+            VoiceActionEvent(action.single, sessionId),
+          );
+        }
+      case 'onScreenUnlocked':
+        _unlocksController.add(null);
     }
+  }
+
+  @override
+  Future<void> showVoiceNotice(VoiceNotice notice) async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('showVoiceNotice', {
+        'kind': notice.kind.name,
+        'sessionId': notice.sessionId,
+        'title': notice.title,
+        'text': notice.text,
+        'publicText': notice.publicText,
+        'actions': [
+          for (final MapEntry(:key, :value) in notice.actions.entries)
+            {'action': key.name, 'label': value},
+        ],
+      });
+    } catch (_) {
+      // No notification: the request is still visible inside the app.
+    }
+  }
+
+  @override
+  Future<void> clearVoiceNotice() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod('clearVoiceNotice');
+    } catch (_) {}
   }
 
   @override
@@ -215,6 +326,8 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
   void dispose() {
     _actionsController.close();
     _restartsController.close();
+    _voiceActionsController.close();
+    _unlocksController.close();
   }
 }
 
@@ -250,6 +363,31 @@ class MemoryForegroundPlatform implements ForegroundPlatform {
   void emitRestart(bool restarted) {
     _restartsController.add(restarted);
   }
+
+  /// The notification on screen, if any.
+  VoiceNotice? voiceNotice;
+
+  final _voiceActionsController =
+      StreamController<VoiceActionEvent>.broadcast();
+  final _unlocksController = StreamController<void>.broadcast();
+
+  @override
+  Stream<VoiceActionEvent> get voiceActions => _voiceActionsController.stream;
+
+  @override
+  Stream<void> get unlocks => _unlocksController.stream;
+
+  void emitVoiceAction(VoiceAction action, int sessionId) =>
+      _voiceActionsController.add(VoiceActionEvent(action, sessionId));
+
+  void emitUnlock() => _unlocksController.add(null);
+
+  @override
+  Future<void> showVoiceNotice(VoiceNotice notice) async =>
+      voiceNotice = notice;
+
+  @override
+  Future<void> clearVoiceNotice() async => voiceNotice = null;
 
   @override
   Future<void> startService({required ReceiveState state}) async {
@@ -288,5 +426,7 @@ class MemoryForegroundPlatform implements ForegroundPlatform {
   void dispose() {
     _actionsController.close();
     _restartsController.close();
+    _voiceActionsController.close();
+    _unlocksController.close();
   }
 }

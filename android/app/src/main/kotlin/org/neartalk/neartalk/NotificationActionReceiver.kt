@@ -8,7 +8,8 @@ import android.content.Intent
 
 /**
  * Receives immutable PendingIntent action clicks from the persistent foreground
- * notification (Do Not Disturb and Disconnect) and forwards them to Dart.
+ * notification (Do Not Disturb and Disconnect) and from the incoming-voice
+ * notification (VoiceNotification), and forwards them to Dart.
  */
 class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
@@ -21,7 +22,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
         when (action) {
             ACTION_DND -> ForegroundServiceChannel.handleNotificationAction("dnd")
             ACTION_DISCONNECT -> ForegroundServiceChannel.handleNotificationAction("disconnect")
+            else -> {
+                val name = VoiceNotification.dartName(action) ?: return
+                if (!intent.hasExtra(VoiceNotification.EXTRA_SESSION_ID)) return
+                val sessionId = intent.getLongExtra(VoiceNotification.EXTRA_SESSION_ID, 0)
+                ForegroundServiceChannel.handleVoiceAction(name, sessionId)
+            }
         }
     }
 }
-

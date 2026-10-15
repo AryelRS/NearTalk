@@ -135,6 +135,74 @@ void main() {
       },
     );
 
+    test('a voice notice goes out with its texts and buttons', () async {
+      await platform.showVoiceNotice(
+        const VoiceNotice(
+          kind: VoiceNoticeKind.live,
+          sessionId: 42,
+          title: 'Ana está hablando',
+          text: 'Pulsa Escuchar',
+          publicText: 'Un contacto quiere hablar',
+          actions: {
+            VoiceAction.listen: 'Escuchar',
+            VoiceAction.block: 'Bloquear',
+          },
+        ),
+      );
+      await platform.clearVoiceNotice();
+
+      expect(
+        [for (final c in calls) c.method],
+        ['showVoiceNotice', 'clearVoiceNotice'],
+      );
+      expect(calls[0].arguments, {
+        'kind': 'live',
+        'sessionId': 42,
+        'title': 'Ana está hablando',
+        'text': 'Pulsa Escuchar',
+        'publicText': 'Un contacto quiere hablar',
+        'actions': [
+          {'action': 'listen', 'label': 'Escuchar'},
+          {'action': 'block', 'label': 'Bloquear'},
+        ],
+      });
+    });
+
+    test('voice buttons and unlocks arrive; malformed ones do not', () async {
+      final actions = <VoiceActionEvent>[];
+      var unlocks = 0;
+      final subscriptions = [
+        platform.voiceActions.listen(actions.add),
+        platform.unlocks.listen((_) => unlocks++),
+      ];
+      addTearDown(() async {
+        for (final s in subscriptions) {
+          await s.cancel();
+        }
+      });
+
+      Future<void> fromKotlin(String method, Object? arguments) =>
+          messenger.handlePlatformMessage(
+            channel.name,
+            channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+            (_) {},
+          );
+
+      await fromKotlin('onVoiceAction', {'action': 'listen', 'sessionId': 7});
+      await fromKotlin('onVoiceAction', {'action': 'block', 'sessionId': 8});
+      await fromKotlin('onVoiceAction', {'action': 'explode', 'sessionId': 9});
+      await fromKotlin('onVoiceAction', {'action': 'reject'});
+      await fromKotlin('onVoiceAction', 'listen');
+      await fromKotlin('onScreenUnlocked', null);
+      await pumpEventQueue();
+
+      expect(actions, const [
+        VoiceActionEvent(VoiceAction.listen, 7),
+        VoiceActionEvent(VoiceAction.block, 8),
+      ]);
+      expect(unlocks, 1);
+    });
+
     test('off Android nothing reaches the channel', () async {
       final desktop = MethodChannelForegroundPlatform(isAndroid: false);
       addTearDown(desktop.dispose);

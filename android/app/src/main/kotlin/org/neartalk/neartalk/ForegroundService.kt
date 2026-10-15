@@ -7,12 +7,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /**
  * Foreground service that keeps the app process and application-scoped FlutterEngine
@@ -39,9 +42,25 @@ class ForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** Unlocking joins a notify-only transmission live (ADR-0014). */
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                ForegroundServiceChannel.onScreenUnlocked()
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         ensureNotificationChannel()
+        // A system broadcast: delivered although not exported to other apps.
+        ContextCompat.registerReceiver(
+            this,
+            unlockReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -78,6 +97,7 @@ class ForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(unlockReceiver)
         isRunning = false
         ForegroundServiceChannel.onServiceStopped()
         super.onDestroy()
@@ -117,7 +137,7 @@ class ForegroundService : Service() {
 
         // Lockscreen generic public version: does not leak caller names or private details (OQ-009).
         val publicNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_headset)
+            .setSmallIcon(R.drawable.ic_stat_neartalk)
             .setContentTitle("NearTalk")
             .setContentText("Servicio activo")
             .setOngoing(true)
@@ -142,7 +162,7 @@ class ForegroundService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_headset)
+            .setSmallIcon(R.drawable.ic_stat_neartalk)
             .setContentTitle("NearTalk")
             .setContentText(contentText)
             .setContentIntent(openAppIntent)
