@@ -146,6 +146,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get contactPending => 'Emparejamiento sin completar';
 
   @override
+  String get contactUnpaired =>
+      'Desemparejado por la otra persona · vuelve a emparejar';
+
+  @override
   String get pairingTitle => 'Emparejar';
 
   @override

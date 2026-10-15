@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show SemanticsAction, SemanticsActionEvent;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -106,6 +108,58 @@ void main() {
   }
 
   group('recipient', () {
+    testWidgets('TalkBack uses tap-to-start and tap-to-stop in production', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(accessibleNavigation: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(home());
+        expect(tester.widget<PttButton>(ptt()).toggleMode, isTrue);
+        expect(find.text('Toca para hablar'), findsOneWidget);
+        void activate() => tester.binding.performSemanticsAction(
+          SemanticsActionEvent(
+            type: SemanticsAction.tap,
+            nodeId: tester.getSemantics(ptt()).id,
+            viewId: tester.view.viewId,
+          ),
+        );
+        activate();
+        await tester.pumpAndSettle();
+        expect(started, hasLength(1));
+        session.setSessionState(
+          SessionTalking(
+            contact: contacts.value.first,
+            sessionId: 1,
+            rxIndex: 1,
+            mediaPort: 47110,
+            remoteAddress: InternetAddress.loopbackIPv4,
+          ),
+        );
+        await tester.pump();
+        activate();
+        await tester.pumpAndSettle();
+        expect(stops, 1);
+      } finally {
+        semantics.dispose();
+      }
+    });
+    testWidgets('unpaired or pending contacts cannot start PTT', (
+      tester,
+    ) async {
+      for (final status in [PairingStatus.unpaired, PairingStatus.pending]) {
+        contacts.value = [contacts.value.first.copyWith(status: status)];
+        await tester.pumpWidget(home());
+        await tester.pumpAndSettle();
+        expect(tester.widget<PttButton>(ptt()).enabled, isFalse);
+        await pressAndRelease(tester);
+        expect(started, isEmpty);
+      }
+    });
     testWidgets('is the first contact until another is tapped', (tester) async {
       await tester.pumpWidget(home());
       expect(dockName('Ana'), findsOneWidget);

@@ -30,6 +30,7 @@ class PttButton extends StatefulWidget {
     required this.onStopTransmission,
     this.contactName,
     this.blocked = false,
+    this.enabled = true,
     this.toggleMode = false,
     this.maxDuration = const Duration(seconds: 60),
     this.diameter = defaultDiameter,
@@ -48,6 +49,7 @@ class PttButton extends StatefulWidget {
 
   /// The recipient is blocked by me: talking makes no sense (spec §6).
   final bool blocked;
+  final bool enabled;
   final bool toggleMode;
   final Duration maxDuration;
   final double diameter;
@@ -112,6 +114,7 @@ class _PttButtonState extends State<PttButton> {
     SessionReceiving() || SessionAsking() => _Look.busy,
     _ when widget.contactName == null => _Look.disabled,
     _ when widget.blocked => _Look.blocked,
+    _ when !widget.enabled => _Look.disabled,
     SessionUnavailable() => _Look.unavailable,
     SessionIdle() => _Look.idle,
   };

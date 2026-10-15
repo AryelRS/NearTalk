@@ -340,6 +340,12 @@ abstract class AppLocalizations {
   /// **'Emparejamiento sin completar'**
   String get contactPending;
 
+  /// No description provided for @contactUnpaired.
+  ///
+  /// In es, this message translates to:
+  /// **'Desemparejado por la otra persona · vuelve a emparejar'**
+  String get contactUnpaired;
+
   /// No description provided for @pairingTitle.
   ///
   /// In es, this message translates to:

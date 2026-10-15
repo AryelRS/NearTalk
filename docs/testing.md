@@ -194,6 +194,30 @@ adb shell bmgr backupnow <package>      # con la app instalada: debe rechazarla 
   sobrevive al reinicio. Entre las dos, `adb shell run-as <package> ls -la no_backup` debe mostrar archivos
   `-rw-------`, sin texto legible.
 
+### 7.5 Regresiones de TD-021 / TD-022 y cierre visual TD-019
+
+`integration_test/debt_regression_test.dart` usa su propio subdirectorio `no_backup/debt_regression`,
+sin modificar los contactos reales. Ejecutar con `flutter run --no-resident` (no `flutter test`, que desinstala):
+
+1. Con notificaciones permitidas: `flutter run --no-resident -d <serie> -t integration_test/debt_regression_test.dart --dart-define=DEBT_PHASE=create --dart-define=EXPECT_NOTIFICATIONS=true`.
+2. Leer `adb -s <serie> shell run-as org.neartalk.neartalk cat no_backup/debt_regression_result.txt`: debe decir `PASS create canNotifyVoice=true`.
+3. Detener el proceso y desactivar las notificaciones de NearTalk desde ajustes del sistema (en API 33+ también
+   puede usarse `adb shell pm revoke org.neartalk.neartalk android.permission.POST_NOTIFICATIONS`).
+4. Repetir con `DEBT_PHASE=verify` y `EXPECT_NOTIFICATIONS=false`: debe decir `PASS verify canNotifyVoice=false`.
+   Comprueba el bloqueo persistido tras reinicio y que solo aviso se rechaza con la capacidad nativa real.
+5. Restaurar el permiso/ajuste previo e instalar de nuevo el APK de producción debug. `verify` elimina únicamente
+   el subdirectorio de prueba; el archivo de resultado puede retirarse tras recoger la evidencia.
+
+TD-019 requiere una persona: TalkBack debe enfocar el PTT y anunciar «Toca para hablar»; doble toque inicia
+voz y otro doble toque la detiene (alternativa automática de OQ-008); explorar la pantalla no transmite.
+Sin TalkBack se conserva mantener y soltar. Registrar dispositivo/Android y resultado.
+Durante esta prueba no usar `uiautomator dump`: su `UiAutomation` suspende por defecto otros servicios de
+accesibilidad y cambia el estado que se intenta observar. Usar `dumpsys accessibility` y capturas de pantalla;
+una instrumentación propia tendría que pedir `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`
+([Android](https://developer.android.com/reference/android/app/UiAutomation#FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)).
+Ver también icono en MIUI/MagicOS (sin recortes, claro/oscuro), iconos temáticos donde se admitan, y arranque
+en frío (sin marca Flutter ni destellos) en API 29–30 y 31+. Una suite verde no sustituye estas pruebas.
+
 ## 8. Pruebas de rendimiento
 
 Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado, recepción en segundo plano.

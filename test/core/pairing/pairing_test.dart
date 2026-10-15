@@ -190,7 +190,7 @@ Future<void> main() async {
     expect(bob.contacts.contacts.value, isEmpty);
   }, skip: noLan);
 
-  test('a blocked peer sees a SAS that never completes (DP-015)', () async {
+  test('an unpaired blocked peer still cannot complete SAS (TD-021)', () async {
     await alice.contacts.save(
       Contact(
         publicKey: bob.identity.publicKey,
@@ -202,6 +202,7 @@ Future<void> main() async {
         policy: const ContactPolicy(blocked: true),
       ),
     );
+    await alice.contacts.markUnpaired(bob.identity.publicKey);
     final (host, guest, _) = await connect(sas: const Duration(seconds: 2));
     await _until<PeerBlocked>(host);
     await _until<Verifying>(guest);
@@ -210,7 +211,7 @@ Future<void> main() async {
     expect(alice.contacts.contacts.value.single.policy.blocked, isTrue);
   }, skip: noLan);
 
-  test('re-pairing a contact keeps its policy', () async {
+  test('re-pairing a remotely unpaired contact keeps its policy', () async {
     await alice.contacts.save(
       Contact(
         publicKey: bob.identity.publicKey,
@@ -222,6 +223,7 @@ Future<void> main() async {
         policy: const ContactPolicy(favorite: true),
       ),
     );
+    await alice.contacts.markUnpaired(bob.identity.publicKey);
     final (host, guest, _) = await connect();
     expect((await _until<Verifying>(host)).repairing, isTrue);
     await _until<Verifying>(guest);
@@ -249,28 +251,56 @@ Future<void> main() async {
     skip: noLan,
   );
 
-  test('with 8 pending pairings a new one fails before saving', () async {
-    for (var i = 0; i < ContactsRepository.maxPending; i++) {
-      await alice.contacts.save(
-        Contact(
-          publicKey: Uint8List(32)..fillRange(0, 32, i + 2),
-          deviceId: Uint8List(16)..[0] = i + 2,
-          alias: '',
-          pairingHash: Uint8List(32),
-          status: PairingStatus.pending,
-          since: DateTime.now(),
-        ),
-      );
-    }
-    final (host, guest, _) = await connect();
-    await _until<Verifying>(host);
-    await _until<Verifying>(guest);
-    host.confirm();
-    guest.confirm();
-    expect((await _until<Failed>(host)).reason, PairingFailure.tooManyPending);
-    expect((await _until<Failed>(guest)).reason, PairingFailure.peerCancelled);
-    expect(bob.contacts.contacts.value, isEmpty, reason: 'pending forgotten');
-  }, skip: noLan);
+  for (final repairing in [false, true]) {
+    test(
+      'with 8 pending pairings saving fails (repairing: $repairing)',
+      () async {
+        for (var i = 0; i < ContactsRepository.maxPending; i++) {
+          await alice.contacts.save(
+            Contact(
+              publicKey: Uint8List(32)..fillRange(0, 32, i + 2),
+              deviceId: Uint8List(16)..[0] = i + 2,
+              alias: '',
+              pairingHash: Uint8List(32),
+              status: PairingStatus.pending,
+              since: DateTime.now(),
+            ),
+          );
+        }
+        if (repairing) {
+          await alice.contacts.save(
+            Contact(
+              publicKey: bob.identity.publicKey,
+              deviceId: bob.identity.deviceId,
+              alias: 'Bob',
+              pairingHash: Uint8List(32),
+              status: PairingStatus.unpaired,
+              since: DateTime.now(),
+            ),
+          );
+        }
+        final (host, guest, _) = await connect();
+        await _until<Verifying>(host);
+        await _until<Verifying>(guest);
+        host.confirm();
+        guest.confirm();
+        expect(
+          (await _until<Failed>(host)).reason,
+          PairingFailure.tooManyPending,
+        );
+        expect(
+          (await _until<Failed>(guest)).reason,
+          PairingFailure.peerCancelled,
+        );
+        expect(
+          bob.contacts.contacts.value,
+          isEmpty,
+          reason: 'pending forgotten',
+        );
+      },
+      skip: noLan,
+    );
+  }
 
   test('hiding the app ends the QR visibly (§4.3)', () async {
     final host = PairingHost(context(alice), port: port);

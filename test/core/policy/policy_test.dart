@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Exhaustive checks of the receiver policy (NFR-007): every combination of
-// receive state, contact policy and device conditions (4 × 3 × 3 × 2⁵ = 1152).
+// receive state, contact policy and device conditions (4 × 3 × 3 × 2⁶ = 2304).
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/policy/policy.dart';
@@ -11,7 +11,7 @@ typedef Case = ({
   DeviceConditions device,
 });
 
-Iterable<Case> allCases() sync* {
+Iterable<Case> _baseCases() sync* {
   for (final state in ReceiveState.values) {
     for (final liveVoice in LiveVoice.values) {
       for (final lockedScreen in LockedScreenOutput.values) {
@@ -47,10 +47,27 @@ Iterable<Case> allCases() sync* {
 VoiceDecision decide(Case c) =>
     decideVoice(policy: c.policy, state: c.state, device: c.device);
 
+Iterable<Case> allCases() sync* {
+  for (final c in _baseCases()) {
+    for (final canNotify in [false, true]) {
+      yield (
+        policy: c.policy,
+        state: c.state,
+        device: DeviceConditions(
+          screenLocked: c.device.screenLocked,
+          systemDoNotDisturb: c.device.systemDoNotDisturb,
+          inPhoneCall: c.device.inPhoneCall,
+          canNotifyVoice: canNotify,
+        ),
+      );
+    }
+  }
+}
+
 void main() {
   final cases = allCases().toList();
 
-  test('enumerates every combination', () => expect(cases, hasLength(1152)));
+  test('enumerates every combination', () => expect(cases, hasLength(2304)));
 
   test('unknown senders are always rejected', () {
     for (final state in ReceiveState.values) {
@@ -86,6 +103,7 @@ void main() {
     for (final c in cases) {
       final d = decide(c);
       if (d is RejectVoice) continue;
+      if (d is NotifyOnly) expect(c.device.canNotifyVoice, isTrue);
       final reason = '$c -> $d';
       expect(c.policy.blocked, isFalse, reason: reason);
       expect(
@@ -136,6 +154,11 @@ void main() {
         expected = c.policy.liveVoice == LiveVoice.allow
             ? const AcceptVoice()
             : const AskReceiver();
+      } else if (!c.device.canNotifyVoice &&
+          (c.policy.lockedScreen == LockedScreenOutput.notifyOnly ||
+              (c.policy.lockedScreen == LockedScreenOutput.speaker &&
+                  c.policy.liveVoice == LiveVoice.askOrBlock))) {
+        expected = const RejectVoice(RejectReason.notificationsUnavailable);
       } else {
         expected = switch (c.policy.lockedScreen) {
           LockedScreenOutput.block => const RejectVoice(

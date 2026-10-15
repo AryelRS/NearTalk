@@ -59,6 +59,7 @@
   "homePair": "Emparejar contacto",
   "contactUnnamed": "Contacto sin nombre",
   "contactPending": "Emparejamiento sin completar",
+  "contactUnpaired": "Desemparejado por la otra persona · vuelve a emparejar",
   "pairingTitle": "Emparejar",
   "pairingIntro": "Los dos teléfonos deben estar en la misma Wi-Fi o hotspot. Uno muestra su código y el otro lo escanea.",
   "pairingNameLabel": "Tu nombre (opcional)",

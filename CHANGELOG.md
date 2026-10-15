@@ -101,6 +101,17 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Fixed
 
+- TD-019 (PTT): con TalkBack/navegación accesible se activa automáticamente «Toca para hablar / Toca para
+  terminar», con acciones semánticas; corrige el gesto de mantener que falló en la prueba real. Sin lector
+  de pantalla se conserva pulsar y soltar.
+
+- TD-021: recibir `UNPAIR` conserva el contacto como desemparejado y mantiene su bloqueo incluso tras reiniciar;
+  borra la última dirección, cierra sus canales y exige un nuevo emparejamiento mutuo para volver a hablar.
+- TD-022: el modo solo aviso rechaza la transmisión cuando el permiso o el canal de notificaciones de voz
+  están desactivados. La capacidad se consulta de nuevo en cada solicitud y falla cerrado ante errores.
+- TD-023 (parcial): un contacto con emparejamiento pendiente no puede solicitar voz ni aprender presencia
+  o dirección enviando mensajes no autorizados; el canal termina con `ERROR(unexpected_message)`.
+
 - Tras un rechazo, un tiempo agotado o un contacto inalcanzable, la sesión se quedaba en «No disponible» para
   siempre: el PTT dejaba de funcionar y se rechazaban todas las llamadas entrantes hasta reiniciar la app.
 - Al recibir `TX_STOP`, perder la vivacidad o cerrarse el canal, el micrófono seguía capturando hasta el límite
@@ -158,6 +169,9 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   (`flutter_zxing` 3.1.0 fijado; guardrail para que solo dos widgets lo importen).
 
 ### Data
+
+- `contacts.status` admite `unpaired`; se leen los documentos anteriores sin migración. Una versión anterior
+  de la app no puede leer ese estado nuevo: no hacer downgrade tras recibir un desemparejamiento.
 
 - Documento `identity` versionado: `schemaVersion` (1), clave privada y `device_id`, envuelto por el Keystore.
 - Documentos `contacts` y `settings` versionados (`schemaVersion` 1): contactos por clave pública con estado de

@@ -105,6 +105,22 @@ void main() {
     expect(find.text('Emparejamiento sin completar'), findsOneWidget);
   });
 
+  testWidgets('a remote unpair hides stale presence and explains re-pairing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      tile(
+        _contact(status: PairingStatus.unpaired),
+        presence: StatusState.available,
+      ),
+    );
+    expect(
+      find.text('Desemparejado por la otra persona · vuelve a emparejar'),
+      findsOneWidget,
+    );
+    expect(find.text('En red local'), findsNothing);
+  });
+
   testWidgets('tapping selects; selection reaches TalkBack', (tester) async {
     var taps = 0;
     await tester.pumpWidget(

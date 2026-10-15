@@ -45,7 +45,10 @@ class ContactTile extends StatelessWidget {
     final isBlocked = contact.policy.blocked;
     final isFavorite = contact.policy.favorite;
     final isPending = contact.status == PairingStatus.pending;
-    final isOnline = presence == StatusState.available;
+    final isUnpaired = contact.status == PairingStatus.unpaired;
+    final isOnline =
+        contact.status == PairingStatus.paired &&
+        presence == StatusState.available;
     final title = contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias;
 
     // Blocked hides everything else: it takes precedence (spec §5).
@@ -53,6 +56,12 @@ class ContactTile extends StatelessWidget {
       if (isBlocked)
         _Fact(Icons.block, l10n.contactBlockedBadge, theme.colorScheme.error)
       else ...[
+        if (isUnpaired)
+          _Fact(
+            Icons.link_off,
+            l10n.contactUnpaired,
+            theme.colorScheme.onSurfaceVariant,
+          ),
         if (isPending)
           _Fact(
             Icons.hourglass_empty,

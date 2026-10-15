@@ -81,6 +81,17 @@ abstract final class Device {
     }
   }
 
+  /// Whether the incoming-voice channel can show a notification (TD-022).
+  /// Unknown capability fails closed; this never requests a permission.
+  static Future<bool> canNotifyVoice() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('canNotifyVoice') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Requests POST_NOTIFICATIONS permission at runtime (API 33+).
   static Future<bool> requestNotificationPermission() async {
     if (!Platform.isAndroid) return true;

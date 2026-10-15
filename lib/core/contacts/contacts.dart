@@ -9,7 +9,7 @@ import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/storage/secure_store.dart';
 
 /// `pending` until both sides committed the pairing (protocol v1 §4.5).
-enum PairingStatus { pending, paired }
+enum PairingStatus { pending, paired, unpaired }
 
 /// A contact is a static public key verified by SAS (protocol v1 §4.1).
 @immutable
@@ -165,7 +165,7 @@ final class ContactsRepository {
         final kept = all
             .where(
               (c) =>
-                  c.status == PairingStatus.paired ||
+                  c.status != PairingStatus.pending ||
                   now.difference(c.since) < pendingLifetime,
             )
             .toList();
@@ -234,7 +234,20 @@ final class ContactsRepository {
     required int port,
   }) => update(
     publicKey,
-    (c) => c.copyWith(lastAddress: address, lastPort: port),
+    (c) => c.status == PairingStatus.unpaired
+        ? c
+        : c.copyWith(lastAddress: address, lastPort: port),
+  );
+
+  /// An authenticated remote revocation preserves local policy, especially
+  /// blocking, until the receiver explicitly deletes the contact (§9.1).
+  Future<Result<void>> markUnpaired(Uint8List publicKey) => update(
+    publicKey,
+    (c) => c.copyWith(
+      status: PairingStatus.unpaired,
+      awaitingAck: false,
+      clearEndpoint: true,
+    ),
   );
 
   /// Clears the last known endpoint (e.g. upon unpair, OQ-013).

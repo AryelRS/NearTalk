@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
+import 'package:neartalk/core/crypto/channel.dart';
 import 'package:neartalk/core/crypto/noise.dart';
 import 'package:neartalk/core/crypto/sodium.dart';
 import 'package:neartalk/core/policy/policy.dart';
@@ -318,6 +319,177 @@ void main() {
       );
       expect(bob.state, isA<SessionIdle>());
     });
+
+    test(
+      'notify-only without notifications rejects, then recovers (TD-022)',
+      () async {
+        bob.device = const DeviceConditions(
+          screenLocked: true,
+          canNotifyVoice: false,
+        );
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Err<void>>(),
+        );
+        expect(bob.state, isA<SessionIdle>());
+        expect(bob.audio.isPlaying, isFalse);
+        bob.device = const DeviceConditions(
+          screenLocked: true,
+          canNotifyVoice: true,
+        );
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Ok<void>>(),
+        );
+        expect((bob.state as SessionReceiving).notifyOnly, isTrue);
+        expect(bob.audio.isPlaying, isFalse);
+      },
+    );
+
+    test(
+      'pending contacts cannot request voice even with allow (TD-023)',
+      () async {
+        await bob.contacts.update(
+          alice.identity.publicKey,
+          (c) => c.copyWith(
+            status: PairingStatus.pending,
+            policy: _allow,
+            clearEndpoint: true,
+          ),
+        );
+        final channel = await alice.rawChannelTo(bob);
+        addTearDown(channel.close);
+        expect(
+          (await channel.receive() as Status).state,
+          StatusState.unavailable,
+        );
+        channel.send(
+          const TxRequest(
+            sessionId: 11,
+            frameMs: 20,
+            bitrateKbps: 24,
+            fec: true,
+          ),
+        );
+        final error = await channel.receive();
+        expect(error, isA<ErrorMessage>());
+        expect((error as ErrorMessage).error, ProtocolError.unexpectedMessage);
+        expect(await channel.receive(), isNull);
+        expect(bob.state, isA<SessionIdle>());
+        expect(bob.audio.isPlaying, isFalse);
+        expect(bob.contactOf(alice).lastAddress, isNull);
+        expect(bob.manager.presence.value, isEmpty);
+      },
+    );
+
+    test('UNPAIR keeps blocking and closes every channel (TD-021)', () async {
+      // Multiple authenticated channels can still be waiting for CONTROL.
+      final first = await alice.rawChannelTo(bob);
+      final second = await alice.rawChannelTo(bob);
+      addTearDown(first.close);
+      addTearDown(second.close);
+      await first.receive();
+      await second.receive();
+      await bob.contacts.setBlocked(alice.identity.publicKey, true);
+      first.send(const Unpair());
+      await eventually(
+        () => bob.contactOf(alice).status == PairingStatus.unpaired,
+      );
+      final kept = bob.contactOf(alice);
+      expect(kept.policy.blocked, isTrue);
+      expect(kept.lastAddress, isNull);
+      expect(kept.lastPort, isNull);
+      // There may be the STATUS(blocked) update before EOF, never acceptance.
+      for (final c in [first, second]) {
+        while (await c.receive() != null) {}
+      }
+      expect(await bob.manager.startTransmission(kept), isA<Err<void>>());
+      expect(bob.audio.isPlaying, isFalse);
+      final connections = bob.connections;
+      expect(await bob.manager.probe(kept), isNull);
+      expect(
+        bob.connections,
+        connections,
+        reason: 'a revoked contact is never called',
+      );
+      // Even a modified peer with its old static key gets no new KK reply.
+      final handshake = Handshake.kk(
+        initiator: true,
+        prologue: sessionPrologue,
+        localStatic: alice.identity.privateKey,
+        remoteStatic: bob.identity.publicKey,
+      );
+      final message = handshake.writeMessage();
+      handshake.abandon();
+      // ignore: close_sinks, closed through FrameConnection below
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        bob.manager.listeningPort!,
+      );
+      final connection = FrameConnection(socket);
+      addTearDown(connection.close);
+      connection.send([protocolVersion, Kind.hsSession1, ...message]);
+      expect(await connection.next(const Duration(seconds: 1)), isNull);
+    });
+
+    test(
+      'UNPAIR from a responder revokes the contact during TX (TD-021)',
+      () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        SecureChannel? responder;
+        server.listen((socket) async {
+          final connection = FrameConnection(socket);
+          final frame = await connection.next(const Duration(seconds: 2));
+          final handshake = Handshake.kk(
+            initiator: false,
+            prologue: sessionPrologue,
+            localStatic: bob.identity.privateKey,
+            remoteStatic: alice.identity.publicKey,
+          )..readMessage(frame!.sublist(2));
+          connection.send([
+            protocolVersion,
+            Kind.hsSession2,
+            ...handshake.writeMessage(),
+          ]);
+          final keys = deriveChannelKeys(handshake.finish(), media: true);
+          keys.mediaI2R?.destroy();
+          final channel = responder = SecureChannel(
+            connection,
+            sendKey: keys.controlR2I,
+            receiveKey: keys.controlI2R,
+          );
+          channel.send(const Status(StatusState.available));
+          final request = await channel.receive() as TxRequest;
+          channel.send(
+            TxAccept(
+              sessionId: request.sessionId,
+              rxIndex: 1,
+              mediaPort: 47110,
+            ),
+          );
+        });
+        addTearDown(() async {
+          responder?.close();
+          await server.close();
+        });
+        await alice.contacts.update(
+          bob.identity.publicKey,
+          (c) => c.copyWith(lastPort: server.port),
+        );
+        expect(
+          await alice.manager.startTransmission(alice.contactOf(bob)),
+          isA<Ok<void>>(),
+        );
+        expect(alice.audio.isCapturing, isTrue);
+        responder!.send(const Unpair());
+        await eventually(
+          () => alice.contactOf(bob).status == PairingStatus.unpaired,
+        );
+        await eventually(() => !alice.audio.isCapturing);
+        expect(alice.contactOf(bob).lastAddress, isNull);
+        expect(await alice.manager.probe(alice.contactOf(bob)), isNull);
+      },
+    );
 
     test('a busy receiver rejects a second sender', () async {
       final carol = await Peer.create();

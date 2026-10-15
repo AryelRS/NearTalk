@@ -82,6 +82,35 @@ void main() {
     expect(reread.pendingCount, 0, reason: 'the expiry was persisted');
   });
 
+  test('remote unpair persists blocking and never expires (TD-021)', () async {
+    final r = repository();
+    await r.load();
+    final contact = _contact(1).copyWith(
+      awaitingAck: true,
+      lastAddress: '192.168.1.2',
+      lastPort: 47121,
+      policy: const ContactPolicy(blocked: true, favorite: true),
+    );
+    await r.save(contact);
+    expect(await r.markUnpaired(contact.publicKey), isA<Ok<void>>());
+    // A connection already in flight must not restore its endpoint.
+    await r.updateEndpoint(contact.publicKey, address: '192.168.1.3', port: 7);
+    now = now.add(const Duration(days: 30));
+    final reloaded = repository();
+    await reloaded.load();
+    final kept = reloaded.find(contact.publicKey)!;
+    expect(kept.status, PairingStatus.unpaired);
+    expect(kept.policy.blocked, isTrue);
+    expect(kept.policy.favorite, isTrue);
+    expect(kept.alias, contact.alias);
+    expect(kept.awaitingAck, isFalse);
+    expect(kept.lastAddress, isNull);
+    expect(kept.lastPort, isNull);
+    expect(reloaded.pendingCount, 0);
+    await reloaded.setBlocked(kept.publicKey, false);
+    expect(reloaded.find(kept.publicKey)!.status, PairingStatus.unpaired);
+  });
+
   test(
     'a failed write publishes nothing and a later one still works',
     () async {

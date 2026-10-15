@@ -177,6 +177,7 @@ Qué se persiste (y solo esto; ADR-0005):
 | Identidad: clave privada X25519 y `device_id` | Crítica | Documento binario envuelto por una clave AES-256-GCM no exportable del Android Keystore (AS-005, ADR-0016); en memoria, en `sodium_malloc` |
 | Contactos: clave pública, `device_id`, alias, política por contacto, favorito, bloqueo, `h` del emparejamiento (`docs/protocol/v1.md` §4.5) | Alta (grafo social) | Almacén local cifrado (ADR-0016) |
 | Emparejamientos `pending` (`device_id`, clave pública, nombre, `h`, fecha) y marca `ack_h` (`docs/protocol/v1.md` §4.5) | Alta | Mismo almacén; caducan a los 7 días |
+| Contactos `unpaired` por aviso remoto (`UNPAIR`, TD-021), con su política y bloqueo | Alta | Mismo almacén; sin caducidad hasta eliminación local o nuevo QR/SAS; sin endpoint ni sesiones |
 | Última dirección conocida de cada contacto (IPv4 y puerto; `docs/protocol/v1.md` §7.1) | Media | Mismo almacén; se borra con el contacto o al recibir `UNPAIR` |
 | Ajustes: estado de recepción preferido, `maxTransmissionSeconds` (60, ADR-0015), salida de audio, `allow_mobile_data` (`false` por defecto, DP-011) | Media | Mismo almacén |
 | Contadores de cuota (Zumbido, solicitudes), memoria de efímeras, caché de instancias NSD | Baja | **Memoria** (se reinician al reiniciar el proceso; aceptable) |

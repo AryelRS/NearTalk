@@ -97,6 +97,8 @@ class PttDock extends StatelessWidget {
                       sessionState: state,
                       contactName: name,
                       blocked: target.policy.blocked,
+                      enabled: target.status == PairingStatus.paired,
+                      toggleMode: MediaQuery.accessibleNavigationOf(context),
                       diameter: pttDiameter,
                       onStartTransmission: onStart,
                       onStopTransmission: onStop,
@@ -147,7 +149,9 @@ class _Target extends StatelessWidget {
               ],
             ),
           ),
-          if (presence == StatusState.available) ...[
+          if (contact.status == PairingStatus.paired &&
+              !contact.policy.blocked &&
+              presence == StatusState.available) ...[
             const SizedBox(width: Spacing.sm),
             Icon(
               Icons.sensors,

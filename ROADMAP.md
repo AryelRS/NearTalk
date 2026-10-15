@@ -353,6 +353,12 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         con pantalla bloqueada sin nombre, desbloqueo, «Bloquear» desde la notificación, 0 archivos de audio.
   - [ ] Validación en dispositivo del cierre del MVP 1 (TD-019): PTT con TalkBack, icono en launchers y temático,
         splash en API 29–30 y 31+.
+  - [x] TD-021: `UNPAIR` conserva bloqueo y política; sin autorización de voz hasta nuevo QR/SAS. Persistencia
+        con Keystore real tras reinicio en Redmi (2026-10-15); errores de escritura preexistentes en TD-024.
+  - [x] TD-023 (parcial): contactos pendientes no pueden solicitar voz ni aprender presencia/dirección con mensajes
+        no autorizados. El resto del endurecimiento sigue pendiente.
+  - [x] TD-022: regresiones de política/sesión y prueba nativa en HONOR con permiso realmente revocado verdes;
+        permiso y APK normal restaurados (2026-10-15).
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 

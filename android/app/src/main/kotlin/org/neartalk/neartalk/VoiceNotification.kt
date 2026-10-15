@@ -54,6 +54,14 @@ object VoiceNotification {
     fun dartName(intentAction: String): String? =
         actions.entries.firstOrNull { it.value == intentAction }?.key
 
+    /** Permission and channel switches are checked afresh for each request. */
+    fun canNotify(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = manager.getNotificationChannel(CHANNEL_ID) ?: return true
+        return channel.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
     fun isLocked(context: Context): Boolean =
         (context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)
             ?.isKeyguardLocked ?: true

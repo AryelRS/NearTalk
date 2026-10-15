@@ -365,7 +365,11 @@ final class LanSessionManager implements SessionManager {
     final incoming = _incoming;
     if (incoming != null) {
       final decision = decideVoice(
-        policy: contacts.find(incoming.contact.publicKey)?.policy,
+        policy: switch (contacts.find(incoming.contact.publicKey)) {
+          final contact? when contact.status == PairingStatus.paired =>
+            contact.policy,
+          _ => null,
+        },
         state: receiveState.value,
         device: incoming.device,
       );
@@ -407,12 +411,29 @@ final class LanSessionManager implements SessionManager {
   /// A deleted contact gets silence, not STATUS (protocol v1 §7.2), and we
   /// stop calling a deleted or blocked one.
   void _closeChannelsOfGoneContacts() {
+    for (final key in _presence.value.keys.toList()) {
+      final contact = contacts.find(base64.decode(key));
+      if (contact == null ||
+          contact.status != PairingStatus.paired ||
+          contact.policy.blocked) {
+        _presence.value = Map.unmodifiable({..._presence.value}..remove(key));
+      }
+    }
     for (final managed in [..._liveIn]) {
-      if (contacts.find(managed.contact.publicKey) == null) managed.close();
+      final contact = contacts.find(managed.contact.publicKey);
+      if (contact == null || contact.status == PairingStatus.unpaired) {
+        managed.close();
+        _forgetPresence(managed.contact);
+      }
     }
     for (final managed in [..._outChannels.values]) {
       final contact = contacts.find(managed.contact.publicKey);
-      if (contact == null || contact.policy.blocked) managed.close();
+      if (contact == null ||
+          contact.policy.blocked ||
+          contact.status == PairingStatus.unpaired) {
+        managed.close();
+        _forgetPresence(managed.contact);
+      }
     }
   }
 
@@ -457,6 +478,9 @@ final class LanSessionManager implements SessionManager {
 
   void _setPresence(Contact contact, StatusState state) {
     if (_disposed) return;
+    if (!_probeable(contacts.find(contact.publicKey))) {
+      return;
+    }
     final key = base64.encode(contact.publicKey);
     if (_presence.value[key] == state) return;
     _presence.value = Map.unmodifiable({..._presence.value, key: state});
@@ -496,6 +520,7 @@ final class LanSessionManager implements SessionManager {
       // Noise KK against every contact, always all of them: no early exit,
       // so the time taken does not say who called (protocol v1 §7.2).
       for (final candidate in contacts.contacts.value) {
+        if (candidate.status == PairingStatus.unpaired) continue;
         final handshake = Handshake.kk(
           initiator: false,
           prologue: sessionPrologue,
@@ -564,6 +589,20 @@ final class LanSessionManager implements SessionManager {
       while (true) {
         final msg = await managed.channel.receive();
         if (msg == null) break;
+        final current = contacts.find(contact.publicKey);
+        if (current == null || current.status == PairingStatus.unpaired) break;
+        // Half-pairings authorize completion, never voice (protocol §4.5).
+        if (current.status == PairingStatus.pending &&
+            msg is! PairCommit &&
+            msg is! PairCommitAck &&
+            msg is! Unpair &&
+            msg is! Close &&
+            msg is! ErrorMessage) {
+          managed.channel.send(
+            ErrorMessage(ProtocolError.unexpectedMessage, msg.type),
+          );
+          break;
+        }
         _armResponderIdle(managed);
 
         // Effects only after the first valid CONTROL, never after message 1
@@ -655,7 +694,7 @@ final class LanSessionManager implements SessionManager {
           await _endIncoming(incoming);
         }
       case Unpair():
-        await contacts.remove(managed.contact.publicKey);
+        await contacts.markUnpaired(managed.contact.publicKey);
         managed.close();
       case Close():
         managed.close();
@@ -684,7 +723,7 @@ final class LanSessionManager implements SessionManager {
     }
     final current = contacts.find(managed.contact.publicKey);
     final decision = decideVoice(
-      policy: current?.policy,
+      policy: current?.status == PairingStatus.paired ? current?.policy : null,
       state: receiveState.value,
       device: device,
     );
@@ -929,6 +968,9 @@ final class LanSessionManager implements SessionManager {
   @override
   Future<Result<void>> startTransmission(Contact contact) async {
     if (!_isFree) return const Err(NetworkFailure());
+    if (contacts.find(contact.publicKey)?.status != PairingStatus.paired) {
+      return const Err(NetworkFailure());
+    }
 
     final out = _outgoing = _Outgoing(contact, _random.nextInt(0x7fffffff) + 1);
     // Feedback before the network: reaching the peer may take seconds.
@@ -946,6 +988,10 @@ final class LanSessionManager implements SessionManager {
     }
 
     out.channel = managed;
+    if (contacts.find(contact.publicKey)?.status != PairingStatus.paired) {
+      await _endOutgoing(out, null, closeChannel: true);
+      return const Err(NetworkFailure());
+    }
     managed.channel.send(
       TxRequest(
         sessionId: out.sessionId,
@@ -1022,6 +1068,10 @@ final class LanSessionManager implements SessionManager {
     ControlMessage msg,
   ) async {
     switch (msg) {
+      case Unpair():
+        await contacts.markUnpaired(managed.contact.publicKey);
+        managed.close();
+        return;
       case Status(:final state):
         _setPresence(managed.contact, state);
       case Close(:final reason):
@@ -1176,6 +1226,9 @@ final class LanSessionManager implements SessionManager {
   /// release and press again while connecting share it, so no channel is
   /// left behind with its keys), or a new one.
   Future<_ManagedChannel?> _outChannelTo(Contact contact) {
+    if (contacts.find(contact.publicKey)?.status == PairingStatus.unpaired) {
+      return Future.value(null);
+    }
     final key = base64.encode(contact.publicKey);
     final existing = _outChannels[key];
     final inUse = existing != null && identical(_outgoing?.channel, existing);
@@ -1226,6 +1279,11 @@ final class LanSessionManager implements SessionManager {
       if (elapsed.elapsed > _connectBudget) break;
       final managed = await _tryConnectEndpoint(contact, ep.address, ep.port);
       if (managed != null) {
+        final current = contacts.find(contact.publicKey);
+        if (current == null || current.status == PairingStatus.unpaired) {
+          managed.close();
+          return null;
+        }
         // At most one outgoing channel per contact (protocol v1 §7.2).
         final key = base64.encode(contact.publicKey);
         final previous = _outChannels[key];
@@ -1349,6 +1407,7 @@ final class LanSessionManager implements SessionManager {
 
   @override
   Future<StatusState?> probe(Contact contact) async {
+    if (!_probeable(contacts.find(contact.publicKey))) return null;
     // OFFLINE neither answers nor calls (spec §4).
     if (receiveState.value == ReceiveState.offline) return null;
     final key = base64.encode(contact.publicKey);

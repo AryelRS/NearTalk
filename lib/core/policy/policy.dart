@@ -57,11 +57,13 @@ class DeviceConditions {
     this.screenLocked = false,
     this.systemDoNotDisturb = false,
     this.inPhoneCall = false,
+    this.canNotifyVoice = true,
   });
 
   final bool screenLocked;
   final bool systemDoNotDisturb;
   final bool inPhoneCall;
+  final bool canNotifyVoice;
 }
 
 /// Why a request was refused. Stays on the receiver: the sender only ever
@@ -75,6 +77,7 @@ enum RejectReason {
   notFavorite,
   notAllowed,
   lockedScreen,
+  notificationsUnavailable,
 }
 
 sealed class VoiceDecision {
@@ -137,6 +140,13 @@ VoiceDecision decideVoice({
     return const RejectVoice(RejectReason.notAllowed);
   }
   if (device.screenLocked) {
+    final notificationOnly =
+        policy.lockedScreen == LockedScreenOutput.notifyOnly ||
+        (policy.lockedScreen == LockedScreenOutput.speaker &&
+            policy.liveVoice == LiveVoice.askOrBlock);
+    if (notificationOnly && !device.canNotifyVoice) {
+      return const RejectVoice(RejectReason.notificationsUnavailable);
+    }
     return switch (policy.lockedScreen) {
       LockedScreenOutput.block => const RejectVoice(RejectReason.lockedScreen),
       LockedScreenOutput.notifyOnly => const NotifyOnly(),

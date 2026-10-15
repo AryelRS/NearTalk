@@ -10,6 +10,7 @@ import 'package:neartalk/core/audio/audio_service.dart';
 import 'package:neartalk/core/audio/native_audio.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/identity/identity.dart';
+import 'package:neartalk/core/platform/device.dart';
 import 'package:neartalk/core/platform/foreground_service.dart';
 import 'package:neartalk/core/platform/keystore.dart';
 import 'package:neartalk/core/policy/policy.dart';
@@ -23,14 +24,19 @@ import 'package:neartalk/l10n/gen/app_localizations.dart';
 /// What the receiver policy needs from the device, read again for every
 /// incoming request (OQ-011, ADR-0014).
 @visibleForTesting
-Future<DeviceConditions> readDeviceConditions(ForegroundPlatform fg) async {
-  final (screenLocked, systemDoNotDisturb) = await (
+Future<DeviceConditions> readDeviceConditions(
+  ForegroundPlatform fg, {
+  Future<bool> Function() canNotifyVoice = Device.canNotifyVoice,
+}) async {
+  final (screenLocked, systemDoNotDisturb, notificationsAvailable) = await (
     fg.isScreenLocked(),
     fg.isSystemDndActive(),
+    canNotifyVoice(),
   ).wait;
   return DeviceConditions(
     screenLocked: screenLocked,
     systemDoNotDisturb: systemDoNotDisturb,
+    canNotifyVoice: notificationsAvailable,
   );
 }
 

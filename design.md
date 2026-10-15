@@ -210,6 +210,10 @@ Widgets de feature (no Design System) con regla propia: `QrScannerView` y `QrCod
 En `features/home/ui/widgets/`: `PttDock` (destinatario «HABLAR CON», solicitud o recepción en curso y PTT) e
 `IncomingRequestCard` («X quiere hablarte» con «Escuchar»/«Rechazar», OQ-001: nada suena antes del sí).
 
+Un contacto revocado por `UNPAIR` conserva la fila y la política local (TD-021): icono `link_off` y texto
+«Desemparejado por la otra persona · vuelve a emparejar», sin presencia y con PTT deshabilitado. El bloqueo
+mantiene su precedencia visual. Un emparejamiento pendiente tampoco habilita el PTT.
+
 Un componente nuevo entra en el Design System si se usa en ≥ 2 pantallas o encapsula una regla del producto
 (p. ej. semántica del PTT). Si no, vive en `features/<f>/ui/widgets/`.
 
@@ -359,7 +363,9 @@ Parte del diseño desde el primer widget (NFR-D01):
   banda de emergencia); `liveRegion` para cambios de estado relevantes (`Conectando` → `Hablando`); orden lógico
   de lectura igual al visual; agrupar con `MergeSemantics` lo que se lee junto.
 - **Foco:** orden de foco con `FocusTraversalGroup`; foco visible; al abrir diálogos el foco va al diálogo y vuelve al cerrarlo.
-- **PTT accesible:** TalkBack permite "doble toque y mantener"; además modo alternativo tocar-para-hablar (OQ-008).
+- **PTT accesible:** con navegación accesible (TalkBack) se activa automáticamente tocar para empezar y tocar
+  para terminar (OQ-008), mediante la acción semántica de doble toque. La prueba real de mantener con TalkBack
+  falló (TD-019). Sin navegación accesible se mantiene pulsar y soltar; el límite de duración sigue aplicado.
 - **Movimiento reducido:** respetado en todas las animaciones (§7).
 - **No solo color:** estados con icono + texto; errores con texto.
 - **Háptica y sonido** como refuerzo, nunca como único canal.

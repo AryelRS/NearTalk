@@ -296,16 +296,30 @@ void main() {
       systemDndActive: true,
       screenLocked: true,
     );
-    final conditions = await readDeviceConditions(fg);
+    var canNotify = false;
+    final conditions = await readDeviceConditions(
+      fg,
+      canNotifyVoice: () async => canNotify,
+    );
     expect(conditions.systemDoNotDisturb, isTrue);
     expect(conditions.screenLocked, isTrue);
     expect(conditions.inPhoneCall, isFalse);
+    expect(conditions.canNotifyVoice, isFalse);
 
     fg
       ..systemDndActive = false
       ..screenLocked = false;
-    final later = await readDeviceConditions(fg);
+    canNotify = true;
+    final later = await readDeviceConditions(
+      fg,
+      canNotifyVoice: () async => canNotify,
+    );
     expect(later.systemDoNotDisturb, isFalse, reason: 'read on every request');
     expect(later.screenLocked, isFalse);
+    expect(
+      later.canNotifyVoice,
+      isTrue,
+      reason: 'read afresh after settings change',
+    );
   });
 }

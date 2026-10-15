@@ -146,6 +146,7 @@ object DeviceChannel {
                 }
                 result.success(granted)
             }
+            "canNotifyVoice" -> result.success(VoiceNotification.canNotify(context))
             "requestNotificationPermission" -> {
                 val act = currentActivity
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

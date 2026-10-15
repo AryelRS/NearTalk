@@ -9,7 +9,7 @@ import 'package:neartalk/core/protocol/control.dart';
 /// (protocol v1 §9.1, DP-015).
 StatusState statusStateForContact(Contact contact, ReceiveState receiveState) {
   if (contact.policy.blocked) return StatusState.unavailable; // DP-015
-  if (contact.status == PairingStatus.pending) return StatusState.unavailable;
+  if (contact.status != PairingStatus.paired) return StatusState.unavailable;
   switch (receiveState) {
     case ReceiveState.available:
       return StatusState.available;

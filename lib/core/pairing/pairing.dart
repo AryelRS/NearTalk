@@ -570,7 +570,7 @@ final class _Conversation {
   /// Both confirmed: persist `pending` with `ack_h`, then `PAIR_COMMIT` (§4.5).
   Future<void> _commit() async {
     final existing = _existing;
-    if (existing == null &&
+    if ((existing == null || existing.status == PairingStatus.unpaired) &&
         _contacts.pendingCount >= ContactsRepository.maxPending) {
       return fail(PairingFailure.tooManyPending);
     }
