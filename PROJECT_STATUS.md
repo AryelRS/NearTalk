@@ -86,6 +86,20 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 
 ## Registro de sesiones
 
+### 2026-10-15 — Revisión de TD-019 y TD-021…TD-023
+
+- **Objetivo:** contrastar las deudas pendientes con el código y precisar su validación.
+- **Trabajo completado:** confirmados el borrado del bloqueo al recibir `UNPAIR` (TD-021) y la ausencia de capacidad de notificación en `DeviceConditions` (TD-022). En solo aviso se acepta la transmisión y se descarta el audio; no implica reproducción automática. TD-019 requiere pruebas manuales de TalkBack, launchers y splash. Se recomienda priorizar dentro de TD-023 el rechazo de voz de contactos `pending`; el resto conserva sus plazos registrados.
+- **Archivos modificados:** `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** ninguna; revisión sin cambios de producto.
+- **Problemas encontrados:** no se ejecutaron pruebas en dispositivos; ninguna deuda se marca resuelta.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** `tool/check.sh`.
+- **Estado de las pruebas:** ✅ 674 tests aprobados, 1 omitido; guardrails, formato y análisis correctos.
+- **Siguiente tarea recomendada:** corregir TD-021 y TD-022 con regresiones; validar TD-019 en dispositivos; priorizar autorización de contactos pendientes en TD-023. Se mantienen DP-017/DP-018 pendientes del propietario.
+- **Bloqueos:** DP-002 para publicación; validación manual pendiente.
+
+
 ### 2026-10-15 — F1.9: presencia y avisos fuera de la app (TD-015, TD-020), revisión de seguridad y demo P0
 
 - **Fase:** F1.9 (cierre del MVP 1). Rama `feat/f1.9-mvp-closure`, sin fusionar en `main`.
