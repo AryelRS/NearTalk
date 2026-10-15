@@ -42,11 +42,19 @@ class ForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Unlocking joins a notify-only transmission live (ADR-0014). */
-    private val unlockReceiver = object : BroadcastReceiver() {
+    /**
+     * Screen off hides the contact's name in the incoming-voice notice
+     * before the keyguard shows it (OQ-009); unlocking shows it again and
+     * may join a notify-only transmission live (ADR-0014).
+     */
+    private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                ForegroundServiceChannel.onScreenUnlocked()
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> VoiceNotification.redact(context)
+                Intent.ACTION_USER_PRESENT -> {
+                    VoiceNotification.reveal(context)
+                    ForegroundServiceChannel.onScreenUnlocked()
+                }
             }
         }
     }
@@ -54,12 +62,19 @@ class ForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureNotificationChannel()
-        // A system broadcast: delivered although not exported to other apps.
+        // A notice left behind by a killed process (ADR-0014: no trace).
+        VoiceNotification.clear(this)
+        // Both are protected broadcasts that only the system can send. Not
+        // exported would be emulated below API 33 with a permission that
+        // SystemUI, the sender of USER_PRESENT, does not hold.
         ContextCompat.registerReceiver(
             this,
-            unlockReceiver,
-            IntentFilter(Intent.ACTION_USER_PRESENT),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_EXPORTED,
         )
     }
 
@@ -97,7 +112,8 @@ class ForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        unregisterReceiver(unlockReceiver)
+        unregisterReceiver(screenReceiver)
+        VoiceNotification.clear(this)
         isRunning = false
         ForegroundServiceChannel.onServiceStopped()
         super.onDestroy()

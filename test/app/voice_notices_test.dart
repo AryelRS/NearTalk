@@ -25,7 +25,16 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('neartalk_voice_notices');
-    fg = MemoryForegroundPlatform();
+    // Left behind by a previous process: cleared at start (ADR-0014).
+    fg = MemoryForegroundPlatform()
+      ..voiceNotice = const VoiceNotice(
+        kind: VoiceNoticeKind.live,
+        sessionId: 1,
+        title: 'Old',
+        text: '',
+        publicText: '',
+        actions: {},
+      );
     session = MemorySessionManager();
     final opened = await AppDependencies.open(
       SecureStore(dir, FakeKeystore()),
@@ -52,6 +61,10 @@ void main() {
 
   bool blocked() => deps.contacts.find(ana.publicKey)!.policy.blocked;
 
+  test('a notice left by a previous process is cleared at start', () {
+    expect(fg.voiceNotice, isNull);
+  });
+
   group('a request that asks first (OQ-001)', () {
     test('notifies only while the app is not in front', () {
       session.setSessionState(SessionAsking(contact: ana, sessionId: 5));
@@ -69,15 +82,22 @@ void main() {
       expect(fg.voiceNotice, isNull);
     });
 
-    test('Escuchar accepts it and the notice goes away', () async {
-      deps.appVisible.value = false;
-      session.setSessionState(SessionAsking(contact: ana, sessionId: 5));
+    test(
+      'Escuchar accepts it; the notice turns into the playing one',
+      () async {
+        deps.appVisible.value = false;
+        session.setSessionState(SessionAsking(contact: ana, sessionId: 5));
 
-      fg.emitVoiceAction(VoiceAction.listen, 5);
-      await pumpEventQueue();
-      expect(session.sessionState.value, isA<SessionReceiving>());
-      expect(fg.voiceNotice, isNull);
-    });
+        fg.emitVoiceAction(VoiceAction.listen, 5);
+        await pumpEventQueue();
+        expect(session.sessionState.value, isA<SessionReceiving>());
+        expect(fg.voiceNotice!.kind, VoiceNoticeKind.live);
+        expect(
+          fg.voiceNotice!.actions.keys,
+          isNot(contains(VoiceAction.reject)),
+        );
+      },
+    );
 
     test('Rechazar rejects it', () async {
       deps.appVisible.value = false;
@@ -130,12 +150,28 @@ void main() {
       expect(fg.voiceNotice, isNull);
     });
 
-    test('unlocking the screen plays it from then on', () async {
+    test('unlocking plays a contact allowed to sound, from then on', () async {
+      await deps.contacts.updatePolicy(
+        ana.publicKey,
+        const ContactPolicy(liveVoice: LiveVoice.allow),
+      );
       receiveSilently();
+      expect(fg.voiceNotice!.text, contains('desbloquea'));
+
       fg.emitUnlock();
       await pumpEventQueue();
       final state = session.sessionState.value as SessionReceiving;
       expect(state.notifyOnly, isFalse);
+    });
+
+    test('unlocking never plays a contact that asks first', () async {
+      receiveSilently();
+      expect(fg.voiceNotice!.text, isNot(contains('desbloquea')));
+
+      fg.emitUnlock();
+      await pumpEventQueue();
+      final state = session.sessionState.value as SessionReceiving;
+      expect(state.notifyOnly, isTrue, reason: 'only Escuchar plays it');
     });
 
     test('No molestar switches the receive state', () async {
@@ -161,5 +197,36 @@ void main() {
       await deps.contacts.update(ana.publicKey, (c) => c);
       expect(blocked(), isFalse);
     });
+  });
+
+  test('a voice playing in the background can be cut from there', () async {
+    session.setSessionState(
+      SessionReceiving(contact: ana, sessionId: 7, notifyOnly: false),
+    );
+    expect(fg.voiceNotice, isNull, reason: 'the app shows it');
+
+    deps.appVisible.value = false;
+    final notice = fg.voiceNotice!;
+    expect(notice.title, contains('Ana'));
+    expect(notice.actions.keys, [VoiceAction.doNotDisturb, VoiceAction.block]);
+
+    fg.emitVoiceAction(VoiceAction.block, 7);
+    await pumpEventQueue();
+    await deps.contacts.update(ana.publicKey, (c) => c);
+    expect(blocked(), isTrue);
+  });
+
+  test('Escuchar turns the silent notice into the playing one', () async {
+    deps.appVisible.value = false;
+    session.setSessionState(
+      SessionReceiving(contact: ana, sessionId: 6, notifyOnly: true),
+    );
+    final silent = fg.voiceNotice!;
+
+    fg.emitVoiceAction(VoiceAction.listen, 6);
+    await pumpEventQueue();
+    final playing = fg.voiceNotice!;
+    expect(playing.title, isNot(silent.title));
+    expect(playing.actions.keys, isNot(contains(VoiceAction.listen)));
   });
 }

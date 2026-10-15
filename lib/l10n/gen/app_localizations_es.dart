@@ -570,4 +570,12 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get voiceNoticeLiveHint =>
       'Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.';
+
+  @override
+  String get voiceNoticeAskHint =>
+      'Pulsa Escuchar para oírlo en vivo, desde ahora.';
+
+  @override
+  String get voiceNoticePlayingHint =>
+      'Para cortarlo, pulsa No molestar o Bloquear.';
 }

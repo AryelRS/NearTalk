@@ -5,6 +5,7 @@ package org.neartalk.neartalk
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 
 /**
  * Receives immutable PendingIntent action clicks from the persistent foreground
@@ -25,6 +26,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
             else -> {
                 val name = VoiceNotification.dartName(action) ?: return
                 if (!intent.hasExtra(VoiceNotification.EXTRA_SESSION_ID)) return
+                // API 31+ asks for the unlock itself (setAuthenticationRequired).
+                if (name == "block" &&
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+                    VoiceNotification.isLocked(context)
+                ) {
+                    return
+                }
                 val sessionId = intent.getLongExtra(VoiceNotification.EXTRA_SESSION_ID, 0)
                 ForegroundServiceChannel.handleVoiceAction(name, sessionId)
             }

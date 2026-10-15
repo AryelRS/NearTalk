@@ -1066,11 +1066,23 @@ abstract class AppLocalizations {
   /// **'Un contacto quiere hablar'**
   String get voiceNoticePublic;
 
-  /// Transmisión en modo solo aviso: lo dicho antes no se recupera (ADR-0014).
+  /// Transmisión en modo solo aviso de un contacto con voz en vivo permitida: lo dicho antes no se recupera (ADR-0014).
   ///
   /// In es, this message translates to:
   /// **'Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.'**
   String get voiceNoticeLiveHint;
+
+  /// Solo aviso de un contacto que pregunta antes de sonar: desbloquear no lo reproduce.
+  ///
+  /// In es, this message translates to:
+  /// **'Pulsa Escuchar para oírlo en vivo, desde ahora.'**
+  String get voiceNoticeAskHint;
+
+  /// Voz sonando con la app en segundo plano (spec §5: bloquear desde la notificación).
+  ///
+  /// In es, this message translates to:
+  /// **'Para cortarlo, pulsa No molestar o Bloquear.'**
+  String get voiceNoticePlayingHint;
 }
 
 class _AppLocalizationsDelegate
