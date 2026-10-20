@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-20 |
-| Fase activa | **F2.1 — preferencias de escucha**: implementación en `feat/f2.1-listening-preferences`, validación física pendiente. Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
+| Fase activa | **F2.1 — preferencias de escucha**: implementación en `feat/f2.1-listening-preferences`, validación física parcial en Redmi/HONOR. Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (742 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Validación física de F2.1 y perfilado PTT (TD-028) pendientes. |
+| Salud | `tool/check.sh` ✅ (742 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Voz bloqueada y notificación validadas; consentimiento tras emparejar y cierre de TD-028 pendientes. Perfilado parcial documentado. |
 | Siguiente tarea recomendada | Validar F2.1 en dos dispositivos (consentimiento, listas y pantalla bloqueada) y TD-028. Después F2.2 (rutas/foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
-| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Redmi y HONOR conectados: validación física en curso; TD-028 pendiente de perfilado. |
+| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Redmi y HONOR conectados: validación física en curso; TD-028 con perfilado parcial y seguimiento de CPU/raster pendiente. |
 
 ## Resumen por fase
 
@@ -78,7 +78,7 @@ libsodium y fallan sin `make`, y además dejan a medias la caché del hook (borr
 | TD-025 | **Resuelta el 2026-10-19.** Detección: `isInCall` (modo de `AudioManager` distinto de `NORMAL`, sin permisos; un error cuenta como llamada) rellena `inPhoneCall`; `decideVoice` rechaza y `STATUS` responde `unavailable`. Durante la recepción: cada `RX_REPORT` relee el dispositivo y la corta si empieza una llamada o el DND del sistema. Tras la llamada: mientras dura y hay canales confirmados, el dispositivo se relee cada 5 s para avisar del final. Verificada en el Redmi con una llamada VoIP real (`MODE_IN_COMMUNICATION`), sin falsos positivos con el audio propio. Residuales (T-17): hasta ~1 s de voz sobre una llamada que empieza a mitad; VoIP que no cambia el modo; ningún aviso en la UI si otra app deja el modo atascado. | MVP 1 | ✅ |
 | TD-026 | **Resuelta el 2026-10-19.** `ContactsRepository.put` construye cada contacto desde su valor actual, y `save`, `update` y `remove` se apoyan en él. El emparejamiento no pisa un bloqueo, un borrado ni un `UNPAIR` recibidos mientras tanto: `_commit` aborta ante un `unpaired` nuevo, y `_markPaired` y `_end` solo tocan el registro de esa conversación. Una revocación no guardada se reintenta a los 2 s, 10 s, 1 min y 5 min. Regresiones que fallan sin la corrección. Residual (R-022): agotados los reintentos, se pierde al reiniciar. | F1.3/F1.6 | ✅ |
 | TD-027 | Conexión saliente (§7.1): faltan los reintentos de despertar a 300 y 700 ms (R-020, pendiente de medir) y acotar cada intento al plazo restante de 3 s, así que un fallo puede tardar ~5 s en mostrarse. Con 32 canales, un handshake repetido expulsa el canal sin confirmar más antiguo, que puede ser una sonda de un 0.0.2 (T-41). | TD-023 | F2 |
-| TD-028 | Refinamiento visual PTT del 2026-10-20: verificar RMS con voz real/silencio y perfilar UI/CPU en Android. Sin dispositivo conectado en esta sesión. RX admite nivel opcional, pero aún no hay medidor entrante y no se simula amplitud. | UI posterior al MVP 1 | Antes de cerrar validación del rediseño |
+| TD-028 | Refinamiento visual PTT del 2026-10-20: verificar RMS con voz real/silencio y perfilar UI/CPU en Android. Perfilado parcial 2026-10-20 en Redmi/HONOR: integridad y limpieza pasan; raster HONOR p90 8,151 ms y muestras CPU requieren seguimiento. Falta voz/silencio controlados y repintados; ver docs/performance-budget.md. RX no simula amplitud. | UI posterior al MVP 1 | Antes de cerrar validación del rediseño |
 
 ## Riesgos activos principales
 
@@ -93,6 +93,19 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Perfilado parcial TD-028 en dos dispositivos
+
+- **Fase y objetivo:** F2.1 / deuda visual TD-028; ejecutar harness con micrófono real sin alterar contactos.
+- **Trabajo completado:** profile arm64 ejecutado en Redmi y HONOR, ambos PASS en integridad de niveles, frecuencia y limpieza. APK normal debug restaurado en ambos con datos preservados. Resultados agregados en `docs/performance-budget.md`.
+- **Archivos:** `integration_test/voice_feedback_profile_test.dart`, `docs/performance-budget.md`, `PROJECT_STATUS.md`.
+- **Decisiones:** ninguna nueva; no se interpreta PASS del harness como aprobación de rendimiento completo.
+- **Problemas:** HONOR raster p90 8,151 ms supera el objetivo específico de 8 ms; muestras CPU 46 % Redmi / 15 % HONOR requieren comparación controlada. Ambiente sin voz controlada; Redmi niveles cero.
+- **Deuda:** TD-028 sigue abierta. No se modificó producción para mejorar métricas artificialmente.
+- **Pruebas:** harness profile real PASS en ambos; 905/903 fotogramas activos; niveles a 21,84/20,21 Hz; captura/reproducción detenidas y nivel cero al finalizar. Check completo final verde: 742 tests pasan, 1 omitido exclusivo de Linux. El propietario confirma respuesta visual TX a voz normal, baja y silencio en ambos; observa ausencia de reacción RX en Redmi. Se inicia conexión de nivel RX real.
+- **Siguiente tarea:** voz normal/baja/silencio guiados, aislar repintados/CPU; completar consentimiento físico tras emparejar. F2.1 no cerrada.
+- **Bloqueos:** ayuda manual para voz y cámara en Redmi (no admite inyección ADB). Sin bloqueo por firma para desarrollar.
+
 
 ### 2026-10-20 — Prueba física de escucha y corrección de notificaciones
 

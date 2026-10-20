@@ -105,3 +105,34 @@ bibliotecas nativas necesarias. Se recalibra en F1.9 o se comprime con el empaqu
 | Tamaño | `flutter build apk --release --split-per-abi --analyze-size` |
 
 Resultados de cada medición formal se anotan en `PROJECT_STATUS.md` (sesión) y, si fijan un valor, aquí.
+
+## Medición parcial TD-028 — 2026-10-20
+
+Flutter 3.47.4, profile arm64, pantalla a 60 Hz. Harness
+`integration_test/voice_feedback_profile_test.dart`: Home con contacto y sesión ficticios,
+micrófono nativo real, 10 s de reposo y 15 s activos. Audio descartado inmediatamente;
+sin LAN, reproducción ni apertura del almacén real de contactos. Ambiente no controlado.
+
+| Métrica activa | Redmi Note 9S (Android 12) | HONOR ELN-W09 (Android 13) |
+|---|---:|---:|
+| Fotogramas | 905 | 903 |
+| Build p90 | 2,495 ms | 3,454 ms |
+| Raster p90 | 3,741 ms | 8,151 ms |
+| Fotogramas >16 ms / >32 ms | 0 / 0 | 2 / 0 |
+| Niveles por segundo | 21,84 Hz | 20,21 Hz |
+| Máximo normalizado observado | 0 | 0,0483 |
+| Nivel tras detener / captura o reproducción tras limpiar | 0 / ninguna | 0 / ninguna |
+
+Ambos pasan las aserciones de integridad, límite de 25 Hz y limpieza. Esto no equivale
+a aprobar el presupuesto completo: HONOR supera ligeramente el raster p90 de 8 ms (§6).
+Los seis fotogramas recibidos en cada ventana inactiva no prueban repintado cero.
+
+Muestras puntuales externas `top` observaron 46 % de un núcleo en Redmi y 15 % en HONOR;
+no son una media de sesión ni una comparación controlada: incluyen el harness integration_test en fullyLive y no equivalen a CPU de la app normal. Requieren investigar el
+objetivo de CPU <15 %. PSS puntual: Redmi 171080 KiB durante reposo del fixture,
+HONOR 200680 KiB durante captura; no son mediciones del producto en estado AVAILABLE.
+No cerrar CPU, memoria, repintados ni TD-028 con estos datos. Faltan voz normal/baja y
+silencio controlados, aislamiento de repintados y comparación de CPU sin visualizador.
+Ambos dispositivos restaurados con APK normal debug mediante install -r, sin borrar datos.
+
+Prueba humana posterior en la app normal: el propietario confirma respuesta TX a voz normal, voz baja y silencio en ambos equipos. En recepción Redmi no reacciona: la fuente RX aún no estaba conectada; queda pendiente de implementación y validación. Las muestras de CPU de esta prueba son debug y no sirven para aprobar rendimiento profile/release.
