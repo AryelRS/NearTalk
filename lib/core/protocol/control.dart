@@ -157,6 +157,14 @@ final class Buzz extends ControlMessage {
   int get type => 0x88;
 }
 
+/// The initiator confirms the first `STATUS` of a channel (protocol v1 §7.3,
+/// revision 4): only then are later changes of `STATUS` sent to it (T-41).
+final class StatusAck extends ControlMessage {
+  const StatusAck();
+  @override
+  int get type => 0x8A;
+}
+
 final class PairHello extends ControlMessage {
   PairHello({required this.deviceId, required this.name}) {
     if (deviceId.length != 16) throw ArgumentError('device_id is 16 bytes');
@@ -251,6 +259,7 @@ Decoded decodeControl(Uint8List plaintext) {
     0x09 => _decodeError(body),
     0x87 => _decodeRxReport(body),
     0x88 => body.isEmpty ? const Buzz() : null,
+    0x8A => body.isEmpty ? const StatusAck() : null,
     0x20 => _decodePairHello(body),
     0x21 => body.length == 32 ? PairConfirm(Uint8List.fromList(body)) : null,
     0x22 => body.length == 32 ? PairCommit(Uint8List.fromList(body)) : null,
@@ -266,7 +275,7 @@ Decoded decodeControl(Uint8List plaintext) {
 
 const _known = {
   0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, //
-  0x20, 0x21, 0x22, 0x23, 0x24, 0x87, 0x88,
+  0x20, 0x21, 0x22, 0x23, 0x24, 0x87, 0x88, 0x8A,
 };
 
 ControlMessage? _decodeStatus(Uint8List b) =>

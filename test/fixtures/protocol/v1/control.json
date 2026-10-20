@@ -87,6 +87,10 @@
       "plaintext": "88"
     },
     {
+      "note": "STATUS_ACK",
+      "plaintext": "8a"
+    },
+    {
       "note": "PAIR_HELLO",
       "plaintext": "20000102030405060708090a0b0c0d0e0f0a416e61204d6172c3ad61"
     },
@@ -224,6 +228,11 @@
     {
       "note": "BUZZ with a body",
       "plaintext": "8800",
+      "error": "malformed"
+    },
+    {
+      "note": "STATUS_ACK with a body",
+      "plaintext": "8a00",
       "error": "malformed"
     },
     {
