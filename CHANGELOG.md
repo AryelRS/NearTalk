@@ -147,6 +147,19 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Security
 
+- Endurecimiento de la sesión (TD-023, TD-024; 2026-10-19):
+  - Un desemparejamiento recibido revoca al contacto y cierra todos sus canales aunque no se pueda guardar. Se
+    guarda con la siguiente escritura que funcione (R-022, T-38).
+  - El listener de sesión solo atiende orígenes de sus redes. Admite 2 conexiones a medio abrir por IP y 8 en total,
+    y aplica presupuestos de mensajes 1 antes de cualquier DH: 30 cada 10 s por IP conocida; 5 por IP desconocida y
+    100 entre todas (C2, T-19, T-23).
+  - 3 canales confirmados por contacto cada 10 s y como mucho 32 canales entrantes (§7.2, §11).
+  - El cierre sin respuesta se cuenta desde que llega la trama, así que su duración no revela cuántos contactos se
+    probaron.
+  - Solo un canal confirmado recibe los cambios de `STATUS` (T-41).
+  - `STATUS` dice «No disponible» con el «No molestar» del sistema, en una llamada o con la voz bloqueada para ese
+    contacto (regla 4 de §9.1).
+  - La búsqueda de un contacto entre las instancias anunciadas prueba 4 a la vez y en orden aleatorio (T-30).
 - Notificación de voz entrante (revisión de seguridad del 2026-10-15):
   - Sin nombre mientras la pantalla está bloqueada, aunque el sistema muestre todo el contenido. Se vuelve a
     ocultar al apagarse la pantalla y nunca llega a un reloj (OQ-009, T-18).
@@ -184,6 +197,9 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Protocol
 
+- Errata compatible v1 rev. 4: `STATUS_ACK` (`0x8A`, ignorable). El iniciador confirma el primer `STATUS` y el
+  respondedor solo reenvía cambios de `STATUS` a canales confirmados (§7.3, T-41, AS-023). Un 0.0.2 lo ignora, y a un
+  iniciador 0.0.2 le pueden llegar tarde los cambios de presencia.
 - Aclaración del emparejamiento (`docs/protocol/v1.md` §4.5): un `ERROR` del par o un mensaje inesperado cuentan como
   aborto y borran el `pending`; sin cambio en el formato.
 

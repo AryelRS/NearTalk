@@ -129,6 +129,44 @@ void main() {
     },
   );
 
+  test('a remote unpair that fails to save still revokes, and is saved later '
+      '(TD-024)', () async {
+    final keystore = FakeKeystore();
+    final failingStore = SecureStore(
+      Directory('${dir.path}/failing'),
+      keystore,
+    );
+    final r = ContactsRepository(failingStore);
+    await r.load();
+    final contact = _contact(1).copyWith(lastAddress: '192.168.1.2');
+    await r.save(contact);
+    await r.save(_contact(2));
+
+    keystore.broken = true;
+    expect(await r.markUnpaired(contact.publicKey), isA<Err<void>>());
+    final revoked = r.find(contact.publicKey)!;
+    expect(revoked.status, PairingStatus.unpaired, reason: 'fails closed');
+    expect(revoked.lastAddress, isNull);
+    // A later change neither loses nor undoes the revocation.
+    expect(await r.rename(_contact(2).publicKey, 'Beto'), isA<Err<void>>());
+    expect(r.find(contact.publicKey)!.status, PairingStatus.unpaired);
+
+    keystore.broken = false;
+    final onDisk = ContactsRepository(failingStore);
+    await onDisk.load();
+    expect(
+      onDisk.find(contact.publicKey)!.status,
+      PairingStatus.paired,
+      reason: 'nothing pretends it was saved',
+    );
+
+    expect(await r.rename(_contact(2).publicKey, 'Beto'), isA<Ok<void>>());
+    final reloaded = ContactsRepository(failingStore);
+    await reloaded.load();
+    expect(reloaded.find(contact.publicKey)!.status, PairingStatus.unpaired);
+    expect(reloaded.find(_contact(2).publicKey)!.alias, 'Beto');
+  });
+
   test('changes made together are applied in order, none lost', () async {
     final r = repository();
     await r.load();

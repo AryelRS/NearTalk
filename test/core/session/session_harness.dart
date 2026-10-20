@@ -24,9 +24,12 @@ import '../fake_keystore.dart';
 /// One installation: identity, contacts, receive state, audio and its
 /// session manager listening on an ephemeral loopback port.
 final class Peer {
-  Peer._(this.dir, this.identity, this.contacts, this.audio);
+  Peer._(this.dir, this.keystore, this.identity, this.contacts, this.audio);
 
   final Directory dir;
+
+  /// Set `broken` to make every write of this peer fail.
+  final FakeKeystore keystore;
   final Identity identity;
   final ContactsRepository contacts;
   final MemoryAudioService audio;
@@ -53,13 +56,15 @@ final class Peer {
     Random? random,
   }) async {
     final dir = await Directory.systemTemp.createTemp('neartalk_session');
-    final store = SecureStore(dir, FakeKeystore());
+    final keystore = FakeKeystore();
+    final store = SecureStore(dir, keystore);
     final identity =
         (await IdentityRepository(store).loadOrCreate() as Ok<Identity>).value;
     final contacts = ContactsRepository(store);
     await contacts.load();
     final peer = Peer._(
       dir,
+      keystore,
       identity,
       contacts,
       MemoryAudioService(syntheticCapture: syntheticCapture),

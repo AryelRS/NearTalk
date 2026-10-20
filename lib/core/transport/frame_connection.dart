@@ -86,6 +86,7 @@ final class FrameConnection {
   final _frames = Queue<Uint8List>();
   Completer<void>? _waiter;
   Timer? _partial;
+  Stopwatch? _sinceFrame;
   var _closed = false;
   var _ended = false;
 
@@ -125,12 +126,13 @@ final class FrameConnection {
     _wake();
   }
 
-  /// Closes without replying at a fixed delay (250 ± 50 ms), so the timing
-  /// never says why (protocol v1 §7.2).
+  /// Closes without replying 250 ± 50 ms after the last frame arrived, not
+  /// after the work it caused, so the timing never says why nor how many
+  /// contacts were tried (protocol v1 §7.2).
   Future<void> closeSilently() async {
-    await Future<void>.delayed(
-      Duration(milliseconds: 200 + _random.nextInt(101)),
-    );
+    final target = Duration(milliseconds: 200 + _random.nextInt(101));
+    final remaining = target - (_sinceFrame?.elapsed ?? Duration.zero);
+    if (remaining > Duration.zero) await Future<void>.delayed(remaining);
     close();
   }
 
@@ -139,6 +141,7 @@ final class FrameConnection {
     final frames = _reader.add(chunk);
     if (frames == null) return close(); // length prefix out of range
     _frames.addAll(frames);
+    if (frames.isNotEmpty) _sinceFrame = Stopwatch()..start();
     if (_frames.length > maxQueuedFrames) return close();
     if (_reader.hasPartialFrame) {
       _partial ??= Timer(partialFrameLimit, close);

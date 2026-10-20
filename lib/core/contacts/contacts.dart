@@ -241,13 +241,23 @@ final class ContactsRepository {
 
   /// An authenticated remote revocation preserves local policy, especially
   /// blocking, until the receiver explicitly deletes the contact (§9.1).
-  Future<Result<void>> markUnpaired(Uint8List publicKey) => update(
-    publicKey,
-    (c) => c.copyWith(
-      status: PairingStatus.unpaired,
-      awaitingAck: false,
-      clearEndpoint: true,
-    ),
+  ///
+  /// It fails closed (TD-024, R-022): if saving fails, the revocation is
+  /// still applied in memory, so it closes the channels and authorizes
+  /// nothing; the error is returned, never reported as saved, and the next
+  /// write that succeeds carries it to disk. The one exception to T-38.
+  Future<Result<void>> markUnpaired(Uint8List publicKey) => _mutate(
+    (list) => [
+      for (final c in list)
+        listEquals(c.publicKey, publicKey)
+            ? c.copyWith(
+                status: PairingStatus.unpaired,
+                awaitingAck: false,
+                clearEndpoint: true,
+              )
+            : c,
+    ],
+    failClosed: true,
   );
 
   /// Clears the last known endpoint (e.g. upon unpair, OQ-013).
@@ -265,14 +275,15 @@ final class ContactsRepository {
 
   /// Applies [change] after the previous one finished, persists the result
   /// and publishes it only if that succeeded: what the lists shows is on
-  /// disk (T-38).
+  /// disk (T-38), unless [failClosed] says a revocation applies regardless.
   Future<Result<void>> _mutate(
-    List<Contact> Function(List<Contact> current) change,
-  ) {
+    List<Contact> Function(List<Contact> current) change, {
+    bool failClosed = false,
+  }) {
     final result = _queue.then((_) async {
       final next = List<Contact>.unmodifiable(change(_contacts.value));
       final saved = await _persist(next);
-      if (saved is Ok) _contacts.value = next;
+      if (saved is Ok || failClosed) _contacts.value = next;
       return saved;
     });
     _queue = result.then((_) {}, onError: (_) {});

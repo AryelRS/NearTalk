@@ -433,6 +433,38 @@ void main() {
     });
 
     test(
+      'UNPAIR revokes and closes every channel even if saving fails (TD-024)',
+      () async {
+        // Bob's own channel to Alice, and one from Alice.
+        expect(
+          await bob.manager.probe(bob.contactOf(alice)),
+          StatusState.available,
+        );
+        final incoming = await alice.rawChannelTo(bob);
+        addTearDown(incoming.close);
+        await incoming.receive();
+
+        bob.keystore.broken = true;
+        incoming.send(const Unpair());
+        await eventually(
+          () => bob.contactOf(alice).status == PairingStatus.unpaired,
+          reason: 'fails closed in memory',
+        );
+        while (await incoming.receive() != null) {}
+        await eventually(
+          () => bob.manager.presence.value.isEmpty,
+          reason: 'the outgoing channel is closed too',
+        );
+        final revoked = bob.contactOf(alice);
+        final connections = bob.connections;
+        expect(await bob.manager.probe(revoked), isNull);
+        expect(await bob.manager.startTransmission(revoked), isA<Err<void>>());
+        expect(bob.connections, connections);
+        expect(bob.audio.isPlaying, isFalse);
+      },
+    );
+
+    test(
       'UNPAIR from a responder revokes the contact during TX (TD-021)',
       () async {
         final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -459,6 +491,7 @@ void main() {
             receiveKey: keys.controlI2R,
           );
           channel.send(const Status(StatusState.available));
+          expect(await channel.receive(), isA<StatusAck>(), reason: '§7.3');
           final request = await channel.receive() as TxRequest;
           channel.send(
             TxAccept(

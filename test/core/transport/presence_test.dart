@@ -49,6 +49,50 @@ void main() {
       );
     });
 
+    test('system DND, a call or live_voice block say unavailable, after '
+        'NearTalk DND (§9.1 rule 4, TD-023)', () {
+      for (final device in const [
+        DeviceConditions(systemDoNotDisturb: true),
+        DeviceConditions(inPhoneCall: true),
+      ]) {
+        expect(
+          statusStateForContact(
+            favoriteContact,
+            ReceiveState.available,
+            device: device,
+          ),
+          StatusState.unavailable,
+        );
+        expect(
+          statusStateForContact(
+            normalContact,
+            ReceiveState.doNotDisturb,
+            device: device,
+          ),
+          StatusState.doNotDisturb,
+          reason: 'rule 3 comes first',
+        );
+      }
+      expect(
+        statusStateForContact(
+          normalContact.copyWith(
+            policy: const ContactPolicy(liveVoice: LiveVoice.block),
+          ),
+          ReceiveState.available,
+        ),
+        StatusState.unavailable,
+      );
+      expect(
+        statusStateForContact(
+          normalContact,
+          ReceiveState.available,
+          device: const DeviceConditions(screenLocked: true),
+        ),
+        StatusState.available,
+        reason: 'a locked screen never shows in STATUS (ADR-0014)',
+      );
+    });
+
     test('maps available, favoritesOnly, doNotDisturb correctly', () {
       expect(
         statusStateForContact(normalContact, ReceiveState.available),

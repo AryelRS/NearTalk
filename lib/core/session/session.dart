@@ -21,6 +21,8 @@ import 'package:neartalk/core/protocol/wire.dart';
 import 'package:neartalk/core/result.dart';
 import 'package:neartalk/core/transport/discovery.dart';
 import 'package:neartalk/core/transport/frame_connection.dart';
+import 'package:neartalk/core/transport/half_open_limits.dart';
+import 'package:neartalk/core/transport/handshake_budget.dart';
 import 'package:neartalk/core/transport/media_transport.dart';
 import 'package:neartalk/core/transport/presence.dart';
 
@@ -298,7 +300,12 @@ final class LanSessionManager implements SessionManager {
   static const _channelMaxAge = Duration(minutes: 9); // §7.4
   static const _responderLifetime = Duration(minutes: 10); // §7.4
   static const _maxEndpoints = 16; // §7.1, §11
+  static const _sweepWidth = 4; // §7.1: NSD instances tried at once
+  static const _sweepStart = Duration(milliseconds: 700); // §7.1
   static const _connectBudget = Duration(seconds: 3); // §11
+  static const _maxIncomingChannels = 32; // §11
+  static const _channelsPerContact = 3; // §7.2: confirmed in 10 s
+  static const _channelsWindow = Duration(seconds: 10);
   static const _probeSpacing = Duration(seconds: 30); // §10
   static const _probeJitterMs = 5000; // §10: 0-5 s
 
@@ -341,6 +348,21 @@ final class LanSessionManager implements SessionManager {
   final _inChannels = <String, _ManagedChannel>{};
   final _liveIn = <_ManagedChannel>{};
   _Incoming? _incoming;
+
+  // Before any DH (protocol v1 §7.2, §11, ADR-0006 C2, T-19, T-23).
+  late final _halfOpen = HalfOpenLimits<FrameConnection>(
+    evict: (connection) => connection.close(),
+  );
+  late final _handshakeBudget = HandshakeBudget(now: _now);
+
+  /// When each contact's incoming channels were confirmed, for the limit of
+  /// 3 every 10 s (§7.2), by contact public key (base64).
+  final _confirmedAt = <String, List<DateTime>>{};
+
+  /// What the device reported last, for the STATUS rule 4 (§9.1).
+  var _device = const DeviceConditions();
+  var _deviceReads = 0;
+  var _deviceReadsApplied = 0;
 
   bool get _isFree => _outgoing == null && _incoming == null;
 
@@ -494,7 +516,13 @@ final class LanSessionManager implements SessionManager {
   }
 
   Future<void> _serveIncoming(Socket socket) async {
+    final ip = socket.remoteAddress;
+    // Only peers of our own networks (§7.1, T-23, T-29).
+    if (!discovery.isLocalAddress(ip)) return socket.destroy();
     final connection = FrameConnection(socket);
+    if (!_halfOpen.admit(ip.address, connection)) {
+      return connection.close(); // too many from this address
+    }
     try {
       final frame = await connection.next(const Duration(seconds: 1));
       if (frame == null ||
@@ -508,8 +536,12 @@ final class LanSessionManager implements SessionManager {
       final m1 = frame.sublist(2);
       final ephemeralKey = Uint8List.fromList(m1.sublist(0, 32));
 
-      // Replay check before DH (ADR-0006 C2)
-      if (ephemeralMemory.seen(ephemeralKey)) {
+      // Budgets and replay check before any DH (ADR-0006 C2, §11).
+      final known = contacts.contacts.value.any(
+        (c) => c.lastAddress == ip.address,
+      );
+      if (!_handshakeBudget.allow(ip.address, knownAddress: known) ||
+          ephemeralMemory.seen(ephemeralKey)) {
         await connection.closeSilently();
         return;
       }
@@ -546,10 +578,17 @@ final class LanSessionManager implements SessionManager {
         await connection.closeSilently();
         return;
       }
+      // At most 3 confirmed channels of one contact every 10 s (§7.2).
+      if (_recentlyConfirmed(matchedContact).length >= _channelsPerContact) {
+        matchedHandshake.abandon();
+        await connection.closeSilently();
+        return;
+      }
       ephemeralMemory.remember(ephemeralKey);
 
       final m2 = matchedHandshake.writeMessage();
       connection.send([protocolVersion, Kind.hsSession2, ...m2]);
+      _halfOpen.release(connection);
 
       final result = matchedHandshake.finish();
       final keys = deriveChannelKeys(result, media: true);
@@ -567,23 +606,80 @@ final class LanSessionManager implements SessionManager {
         remotePort: socket.remotePort,
         mediaKey: keys.mediaI2R,
       );
-      final status = statusStateForContact(matchedContact, receiveState.value);
-      channel.send(Status(status));
-      managed.sentStatus = status;
+      // Full: a new channel replaces the oldest one never confirmed (§11).
+      if (_liveIn.length >= _maxIncomingChannels) {
+        _liveIn
+            .where((c) => !c.confirmed && !c.channel.isClosed)
+            .firstOrNull
+            ?.close();
+      }
       _liveIn.add(managed);
       _armResponderIdle(managed);
       managed.lifeTimer = Timer(_responderLifetime, () => _endOfLife(managed));
+      final device = await _readDevice();
+      // Deleted or revoked while the device answered: silence (§7.2).
+      final current = contacts.find(matchedContact.publicKey);
+      if (current == null || current.status == PairingStatus.unpaired) {
+        managed.close();
+        _liveIn.remove(managed);
+        return;
+      }
+      final status = statusStateForContact(
+        current,
+        receiveState.value,
+        device: device,
+      );
+      channel.send(Status(status));
+      managed.sentStatus = status;
 
       await _runIncomingChannelLoop(managed);
     } catch (_) {
       connection.close();
+    } finally {
+      _halfOpen.release(connection); // handshake over, either way
     }
+  }
+
+  /// When [contact]'s channels were confirmed in the last 10 s (§7.2).
+  List<DateTime> _recentlyConfirmed(Contact contact) {
+    final key = base64.encode(contact.publicKey);
+    final now = _now();
+    final times = (_confirmedAt[key] ?? [])
+      ..removeWhere((t) => now.difference(t) >= _channelsWindow);
+    if (times.isEmpty) {
+      _confirmedAt.remove(key);
+    } else {
+      _confirmedAt[key] = times;
+    }
+    return times;
+  }
+
+  /// Reads the device; if the STATUS rule 4 changed (system do-not-disturb
+  /// or a call, §9.1), the confirmed channels hear it (§7.3).
+  Future<DeviceConditions> _readDevice() async {
+    final provider = _deviceConditionsProvider;
+    if (provider == null) return _device;
+    final read = ++_deviceReads;
+    final DeviceConditions device;
+    try {
+      device = await provider();
+    } catch (_) {
+      return _device; // the platform failed: the last known conditions
+    }
+    // A later read finished first: it is newer than this one.
+    if (read < _deviceReadsApplied) return device;
+    _deviceReadsApplied = read;
+    final changed =
+        device.systemDoNotDisturb != _device.systemDoNotDisturb ||
+        device.inPhoneCall != _device.inPhoneCall;
+    _device = device;
+    if (changed && !_disposed) _sendStatusUpdates();
+    return device;
   }
 
   Future<void> _runIncomingChannelLoop(_ManagedChannel managed) async {
     final contact = managed.contact;
     final key = base64.encode(contact.publicKey);
-    var authenticated = false;
 
     try {
       while (true) {
@@ -593,6 +689,7 @@ final class LanSessionManager implements SessionManager {
         if (current == null || current.status == PairingStatus.unpaired) break;
         // Half-pairings authorize completion, never voice (protocol §4.5).
         if (current.status == PairingStatus.pending &&
+            msg is! StatusAck &&
             msg is! PairCommit &&
             msg is! PairCommitAck &&
             msg is! Unpair &&
@@ -603,15 +700,41 @@ final class LanSessionManager implements SessionManager {
           );
           break;
         }
-        _armResponderIdle(managed);
+        // Ignorable: it does not keep the channel alive (§7.4).
+        if (msg is! StatusAck) _armResponderIdle(managed);
 
         // Effects only after the first valid CONTROL, never after message 1
         // alone (protocol v1 §7.2).
-        if (!authenticated) {
-          authenticated = true;
+        if (!managed.confirmed) {
+          managed.confirmed = true;
+          (_confirmedAt[key] ??= []).add(_now());
+          // Known only once confirmed: a replayed message 1 never is (§11).
+          _handshakeBudget.succeeded(managed.remoteAddress.address);
           final previous = _inChannels[key];
           _inChannels[key] = managed;
           previous?.close();
+          // Full: the oldest idle channel makes room (§11).
+          if (_liveIn.length > _maxIncomingChannels) {
+            _liveIn
+                .where(
+                  (c) =>
+                      !identical(c, managed) &&
+                      !identical(_incoming?.channel, c) &&
+                      !c.channel.isClosed,
+                )
+                .firstOrNull
+                ?.close();
+          }
+          // What changed while unconfirmed, before answering (§7.3).
+          final status = statusStateForContact(
+            current,
+            receiveState.value,
+            device: _device,
+          );
+          if (status != managed.sentStatus) {
+            managed.sentStatus = status;
+            managed.channel.send(Status(status));
+          }
           // The source port of an incoming connection is ephemeral: learn
           // the address and keep the control port we already knew.
           await contacts.updateEndpoint(
@@ -666,12 +789,19 @@ final class LanSessionManager implements SessionManager {
 
   /// Protocol v1 §7.3: the responder sends STATUS again whenever it changes
   /// while a channel lives, so an open probe channel never shows a stale
-  /// presence (a block looks like "unavailable", DP-015).
+  /// presence (a block looks like "unavailable", DP-015). Only to confirmed
+  /// channels: a replayed message 1 must not watch the state change (T-41).
   void _sendStatusUpdates() {
     for (final managed in [..._liveIn]) {
       final contact = contacts.find(managed.contact.publicKey);
-      if (contact == null || managed.channel.isClosed) continue;
-      final status = statusStateForContact(contact, receiveState.value);
+      if (contact == null || !managed.confirmed || managed.channel.isClosed) {
+        continue;
+      }
+      final status = statusStateForContact(
+        contact,
+        receiveState.value,
+        device: _device,
+      );
       if (status == managed.sentStatus) continue;
       managed.sentStatus = status;
       managed.channel.send(Status(status));
@@ -711,10 +841,7 @@ final class LanSessionManager implements SessionManager {
       return;
     }
 
-    final provider = _deviceConditionsProvider;
-    final device = provider != null
-        ? await provider()
-        : const DeviceConditions();
+    final device = await _readDevice();
 
     // Decide with the state of now, not the one before reading the device.
     if (!_isFree || managed.channel.isClosed) {
@@ -1250,53 +1377,125 @@ final class LanSessionManager implements SessionManager {
     });
   }
 
-  /// Where [contact] may listen: its last address, then every NearTalk
-  /// instance announced on the LAN (the handshake tells which one it is).
-  List<({InternetAddress address, int port})> _endpointsOf(Contact contact) {
-    final endpoints = <({InternetAddress address, int port})>[];
+  /// Where [contact] may listen, in the order to try (§7.1): its last
+  /// address, if any ([lastFirst]), then at most 16 NearTalk instances
+  /// announced on the LAN in random order, so fake instances cannot push
+  /// the real one out (the handshake tells which one it is).
+  ({List<_Endpoint> endpoints, bool lastFirst}) _endpointsOf(Contact contact) {
     final last = InternetAddress.tryParse(contact.lastAddress ?? '');
     final lastPort = contact.lastPort;
     // An address from another network is never called: it would follow the
     // device from Wi-Fi to Wi-Fi (§7.1, T-29).
-    if (last != null && lastPort != null && discovery.isLocalAddress(last)) {
-      endpoints.add((address: last, port: lastPort));
-    }
-    for (final peer in discovery.discoveredPeers.value) {
-      if (endpoints.length >= _maxEndpoints) break;
-      if (!endpoints.any(
-        (e) => e.address == peer.address && e.port == peer.port,
-      )) {
-        endpoints.add((address: peer.address, port: peer.port));
-      }
-    }
-    return endpoints;
+    final first =
+        last != null && lastPort != null && discovery.isLocalAddress(last)
+        ? (address: last, port: lastPort)
+        : null;
+    final announced = [
+      for (final peer in discovery.discoveredPeers.value)
+        if (first == null ||
+            peer.address != first.address ||
+            peer.port != first.port)
+          (address: peer.address, port: peer.port),
+    ]..shuffle(_random);
+    return (
+      endpoints: [?first, ...announced.take(_maxEndpoints)],
+      lastFirst: first != null,
+    );
   }
 
   Future<_ManagedChannel?> _connectOutChannel(Contact contact) async {
     // A press must not hang in «Conectando» behind stalling instances.
     final elapsed = Stopwatch()..start();
-    for (final ep in _endpointsOf(contact)) {
-      if (elapsed.elapsed > _connectBudget) break;
-      final managed = await _tryConnectEndpoint(contact, ep.address, ep.port);
-      if (managed != null) {
-        final current = contacts.find(contact.publicKey);
-        if (current == null || current.status == PairingStatus.unpaired) {
-          managed.close();
-          return null;
-        }
-        // At most one outgoing channel per contact (protocol v1 §7.2).
-        final key = base64.encode(contact.publicKey);
-        final previous = _outChannels[key];
-        if (previous != null && !identical(previous, managed)) {
-          previous.close();
-        }
-        _outChannels[key] = managed;
-        _armIdle(managed);
-        unawaited(_runOutgoingChannelLoop(managed));
-        return managed;
+    final (:endpoints, :lastFirst) = _endpointsOf(contact);
+    final connected = await _firstConnected(
+      contact,
+      endpoints,
+      elapsed,
+      lastFirst: lastFirst,
+    );
+    if (connected != null) {
+      final (:managed, :status) = connected;
+      await contacts.updateEndpoint(
+        contact.publicKey,
+        address: managed.remoteAddress.address,
+        port: managed.remotePort,
+      );
+      // Checked after the write: an UNPAIR may have arrived meanwhile.
+      final current = contacts.find(contact.publicKey);
+      if (current == null || current.status == PairingStatus.unpaired) {
+        managed.close();
+        return null;
       }
+      // Only the winner confirms, so the losers do not spend the
+      // receiver's 3 channels every 10 s (§7.2, §7.3).
+      managed.channel.send(const StatusAck());
+      _setPresence(contact, status);
+      // At most one outgoing channel per contact (protocol v1 §7.2).
+      final key = base64.encode(contact.publicKey);
+      final previous = _outChannels[key];
+      if (previous != null && !identical(previous, managed)) {
+        previous.close();
+      }
+      _outChannels[key] = managed;
+      _armIdle(managed);
+      unawaited(_runOutgoingChannelLoop(managed));
+      return managed;
     }
     return null;
+  }
+
+  /// The first of [endpoints] that completes the handshake, trying 4 at
+  /// once and none after the connection budget (§7.1, §11); a later one
+  /// that also completes is closed. With [lastFirst], the last address
+  /// goes alone until it fails or 700 ms pass, so a stalling old address
+  /// never keeps the announced instances from being tried.
+  Future<({_ManagedChannel managed, StatusState status})?> _firstConnected(
+    Contact contact,
+    List<_Endpoint> endpoints,
+    Stopwatch elapsed, {
+    required bool lastFirst,
+  }) {
+    final winner =
+        Completer<({_ManagedChannel managed, StatusState status})?>();
+    var next = 0;
+    var running = 0;
+    var holding = lastFirst;
+    void launch() {
+      while (!(holding && next > 0) &&
+          running < _sweepWidth &&
+          next < endpoints.length &&
+          !winner.isCompleted &&
+          elapsed.elapsed <= _connectBudget) {
+        final ep = endpoints[next++];
+        running++;
+        unawaited(
+          _tryConnectEndpoint(contact, ep.address, ep.port)
+              .then((connected) => connected, onError: (_) => null)
+              .then((connected) {
+                running--;
+                holding = false;
+                if (connected != null && !winner.isCompleted) {
+                  winner.complete(connected);
+                } else {
+                  connected?.managed.close();
+                  launch();
+                }
+                if (running == 0 && !winner.isCompleted) {
+                  winner.complete(null);
+                }
+              }),
+        );
+      }
+    }
+
+    final release = Timer(_sweepStart, () {
+      holding = false;
+      launch();
+    });
+    unawaited(winner.future.whenComplete(release.cancel));
+    launch();
+    if (running == 0 && !winner.isCompleted) winner.complete(null);
+    return winner.future;
   }
 
   /// Protocol v1 §7.4: the initiator closes a channel with `CLOSE(idle)`
@@ -1315,7 +1514,8 @@ final class LanSessionManager implements SessionManager {
     });
   }
 
-  Future<_ManagedChannel?> _tryConnectEndpoint(
+  /// A channel to [contact] at one endpoint, with the first STATUS.
+  Future<({_ManagedChannel managed, StatusState status})?> _tryConnectEndpoint(
     Contact contact,
     InternetAddress address,
     int port,
@@ -1375,21 +1575,16 @@ final class LanSessionManager implements SessionManager {
         keys.mediaI2R?.destroy();
         return null;
       }
-      _setPresence(contact, first.state);
-
-      await contacts.updateEndpoint(
-        contact.publicKey,
-        address: address.address,
-        port: port,
-      );
-
-      return _ManagedChannel(
-        channel: channel,
-        contact: contact,
-        createdAt: _now(),
-        remoteAddress: address,
-        remotePort: port,
-        mediaKey: keys.mediaI2R,
+      return (
+        managed: _ManagedChannel(
+          channel: channel,
+          contact: contact,
+          createdAt: _now(),
+          remoteAddress: address,
+          remotePort: port,
+          mediaKey: keys.mediaI2R,
+        ),
+        status: first.state,
       );
     } catch (_) {
       handshake.abandon();
@@ -1428,7 +1623,7 @@ final class LanSessionManager implements SessionManager {
     if (!discovery.isNetworkAvailable.value) return null;
     // Nobody to call yet: not a probe, so a peer announced a moment later is
     // probed at once instead of 30 s later.
-    if (_endpointsOf(contact).isEmpty) {
+    if (_endpointsOf(contact).endpoints.isEmpty) {
       _forgetPresence(contact);
       return null;
     }
@@ -1627,6 +1822,8 @@ final class _Incoming {
   }
 }
 
+typedef _Endpoint = ({InternetAddress address, int port});
+
 final class _ManagedChannel {
   _ManagedChannel({
     required this.channel,
@@ -1652,6 +1849,9 @@ final class _ManagedChannel {
 
   /// Initiator side: why it ended, when a CLOSE said so (ours or theirs).
   CloseReason? closeReason;
+
+  /// Responder side: the initiator sent its first valid CONTROL (§7.3).
+  var confirmed = false;
 
   /// Responder side: the last STATUS sent, to send it again only on change.
   StatusState? sentStatus;

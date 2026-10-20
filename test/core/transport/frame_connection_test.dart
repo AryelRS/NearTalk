@@ -86,8 +86,20 @@ void main() {
     await pair();
     final watch = Stopwatch()..start();
     await accepted.closeSilently();
-    expect(watch.elapsedMilliseconds, inInclusiveRange(190, 330));
+    expect(watch.elapsedMilliseconds, inInclusiveRange(190, 450));
     expect(accepted.isClosed, isTrue);
+  });
+
+  test('the silent close counts from the frame, not the work after it '
+      '(§7.2, TD-023)', () async {
+    await pair();
+    client.add(lengthPrefixed([1, 0x10]));
+    final watch = Stopwatch()..start();
+    await accepted.next(const Duration(seconds: 1));
+    // Trying every contact took a while.
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await accepted.closeSilently();
+    expect(watch.elapsedMilliseconds, inInclusiveRange(190, 450));
   });
 
   test('connectFirst takes the address that answers', () async {

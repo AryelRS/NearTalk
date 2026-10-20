@@ -361,6 +361,10 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         no autorizados. El resto del endurecimiento sigue pendiente.
   - [x] TD-022: regresiones de política/sesión y prueba nativa en HONOR con permiso realmente revocado verdes;
         permiso y APK normal restaurados (2026-10-15).
+  - [x] TD-023 y TD-024 (2026-10-19): endurecimiento del listener de sesión (C2, origen, semiabiertas, 3 por
+        contacto, 32 canales), regla 4 de `STATUS`, `STATUS_ACK` (protocolo v1 rev. 4), barrido NSD y revocación que
+        falla cerrada. Revisiones de seguridad y de código aplicadas.
+  - [ ] TD-025 (llamadas en `STATUS` y `decideVoice`) y TD-026 (revocaciones no persistidas) antes de `v0.1.0`.
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 

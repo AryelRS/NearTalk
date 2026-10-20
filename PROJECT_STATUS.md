@@ -7,11 +7,11 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-15 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020, TD-021 y TD-022 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
+| Última actualización | 2026-10-19 |
+| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (685 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
-| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-023 parcial; TD-024 antes de v0.1.0. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
+| Salud | `tool/check.sh` ✅ (701 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
+| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0; aprobar la errata del protocolo v1 rev. 4 (`STATUS_ACK`) y probarla en los dos teléfonos. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -70,8 +70,11 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-019 | **PTT con TalkBack validado por el propietario el 2026-10-15 en HONOR ELN-W09 (Android 13)** tras `f5fb754`: la voz continúa al soltar y se detiene con otra activación. Dos regresiones automatizadas verdes. La combinación de eventos se reprodujo en Flutter; no hay traza que demuestre esa causa nativa exacta. Icono MIUI visto sin recortes. Pendientes: launcher MagicOS, iconos temáticos y splash API 29–30/31+. | MVP 1 | Antes de F2.1 (solo visual pendiente) |
 | TD-021 | **Resuelta el 2026-10-15:** `UNPAIR` conserva el registro `unpaired`, política y bloqueo; limpia dirección/ACK, cierra canales y exige QR/SAS para reactivar. Regresiones de ambos sentidos, TX activa, KK, sondeos y reemparejamiento; persistencia con Keystore real tras reinicio en Redmi y HONOR. Fallo de escritura preexistente registrado aparte en TD-024. | F1.6 | ✅ |
 | TD-022 | **Resuelta el 2026-10-15:** sin capacidad de notificación, solo aviso se rechaza. Consulta nativa de permiso global y canal de voz por solicitud, con fallo cerrado. Matriz de política de 2304 casos y regresión de sesión verdes. Prueba nativa en HONOR Android 13: create con capacidad true y verify tras reinicio con permiso revocado y capacidad false, ambas PASS; permiso y APK normal restaurados. | TD-020 | ✅ |
-| TD-023 | **Resuelto parcialmente el 2026-10-15:** mensajes no autorizados de contactos `pending` cierran con `ERROR(unexpected_message)` antes de aprender dirección o presencia. Pendiente de la revisión del 2026-10-15: la regla 4 de `STATUS` (DND del sistema, llamada o `live_voice: block` → `unavailable`) no está, y con las sondas ese `STATUS` llega cada ~35 s (L6, DP-015); el cierre silencioso se cronometra tras el bucle de DH y no desde la trama, el listener no filtra orígenes fuera de las subredes y faltan los presupuestos C2 (L7, T-19, TD-006); máximo de 32 canales entrantes (§11, T-41); barrido NSD 4 a la vez y en orden aleatorio (§7.1, T-30); confirmación del iniciador antes de reenviar `STATUS` (consultar a `architect`). | F1.6 | F1.6 C2 / antes de v0.1.0 |
-| TD-024 | Fallo de persistencia al recibir UNPAIR: se ignora el error del almacén; otros canales y futuras sesiones pueden conservar autorización previa. Hallazgo preexistente identificado por code-reviewer en esta sesión; R-022, T-38. Aplicar revocación temporal y cierre de todos los canales incluso si no se puede guardar, sin aparentar persistencia. | F1.6 | Antes de v0.1.0 |
+| TD-023 | **Resuelta el 2026-10-19** (revisada por `security-reviewer`, sin hallazgos altos). Resuelto parcialmente el 2026-10-15: los mensajes no autorizados de contactos `pending` cierran con `ERROR(unexpected_message)`. El 2026-10-19: regla 4 de `STATUS`; cierre silencioso medido desde la trama; listener con filtro de origen, `HalfOpenLimits` y `HandshakeBudget` antes de cualquier DH (C2); 3 canales confirmados por contacto cada 10 s; máximo de 32 canales entrantes; barrido NSD desde 700 ms, 4 a la vez y en orden aleatorio; `STATUS_ACK` (protocolo v1 rev. 4, AS-023), así que solo los canales confirmados reciben cambios de `STATUS` (T-41). Lo que queda va a TD-006 (coste del bucle KK y calibración con 50 contactos), TD-025, TD-027 y R-020. | F1.6 | ✅ |
+| TD-024 | **Resuelta el 2026-10-19:** `markUnpaired` falla cerrado. Aplica la revocación en memoria aunque no se pueda guardar, con lo que cierra todos los canales y no autoriza nada, y devuelve el error. La siguiente escritura correcta la persiste. Regresiones en el repositorio y en la sesión, que fallan sin la corrección. Residual en R-022/T-38: si la app muere antes de otra escritura, la revocación se pierde (TD-026). | F1.6 | ✅ |
+| TD-025 | `inPhoneCall` nunca se rellena en producción (`readDeviceConditions` no lo lee y no hay foco de audio): la regla 4 de `STATUS` y `decideVoice` no ven las llamadas, y la voz puede sonar durante una (T-17, spec §6, OQ-011). Detectar la llamada sin permisos nuevos (p. ej., modo de `AudioManager`) y probarlo en dispositivo. | MVP 1 | Antes de v0.1.0 |
+| TD-026 | Revocaciones que no se persisten: al cancelar un re-emparejamiento de un contacto ya `paired`, `save(before)` restaura la copia anterior y deshace un bloqueo o un `UNPAIR` recibidos mientras tanto (`lib/core/pairing/pairing.dart`). Además, un `UNPAIR` no guardado no se reintenta (T-38, R-022). Hallazgos de la revisión de seguridad del 2026-10-19; el primero es preexistente. | F1.3/F1.6 | Antes de v0.1.0 |
+| TD-027 | Conexión saliente (§7.1): faltan los reintentos de despertar a 300 y 700 ms (R-020, pendiente de medir) y acotar cada intento al plazo restante de 3 s, así que un fallo puede tardar ~5 s en mostrarse. Con 32 canales, un handshake repetido expulsa el canal sin confirmar más antiguo, que puede ser una sonda de un 0.0.2 (T-41). | TD-023 | F2 |
 
 ## Riesgos activos principales
 
@@ -86,6 +89,37 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-19 — TD-023 y TD-024: endurecimiento de la sesión y revocación que falla cerrada
+
+- **Objetivo:** resolver TD-024 y lo pendiente de TD-023. Antes se asignaron modelos por agente (`caccf94`).
+- **Trabajo completado:**
+  - **TD-024:** `markUnpaired` aplica la revocación en memoria aunque no se pueda guardar, y la siguiente escritura correcta la persiste.
+  - **TD-023:**
+    - Regla 4 de `STATUS`.
+    - Cierre silencioso medido desde la trama.
+    - Listener de sesión con filtro de origen, `HalfOpenLimits` y `HandshakeBudget` (C2). La IP solo pasa a «conocida» tras el primer `CONTROL`.
+    - 3 canales confirmados por contacto cada 10 s y máximo de 32 canales entrantes.
+    - Barrido NSD desde 700 ms, 4 a la vez y en orden aleatorio; solo el ganador confirma.
+  - **`STATUS_ACK` (`0x8A`):** diseñado por `architect` como errata compatible, protocolo v1 rev. 4 (AS-023). El respondedor solo reenvía `STATUS` a canales confirmados (T-41).
+- **Archivos modificados:**
+  - Código: `lib/core/contacts/contacts.dart`, `lib/core/session/session.dart`, `lib/core/protocol/control.dart`, `lib/core/transport/{presence,frame_connection,handshake_budget}.dart`.
+  - Tests: `test/core/{contacts,protocol,transport,session}/…`, `test/fixtures/protocol/v1/control.json`, `tool/protocol_vectors.py`.
+  - Documentación: `docs/protocol/v1.md`, `docs/requirements.md` (AS-023, R-022), `docs/threat-model.md`, `CHANGELOG.md`, `ROADMAP.md` y este archivo.
+- **Decisiones tomadas:** errata compatible `STATUS_ACK`, sin cambiar `version` ni crear ADR. Queda pendiente de aprobación por el propietario, porque el protocolo v1 está «aprobado por el propietario».
+- **Problemas encontrados:**
+  - `code-reviewer` encontró 1 hallazgo alto, ya corregido: un `UNPAIR` durante `updateEndpoint` podía dejar vivo un canal saliente. También 5 medios, corregidos, y 3 tests frágiles, estabilizados.
+  - `security-reviewer` no encontró hallazgos altos. De sus medios se corrigieron la IP «conocida» antes del primer `CONTROL` y el barrido bloqueado por la última dirección. El resto va a TD-006, TD-025, TD-026 y TD-027.
+  - Sin Python en esta máquina: los vectores de `STATUS_ACK` se añadieron a mano al JSON y al generador. Regenerarlos con `tool/protocol_vectors.py` donde haya Python.
+- **Deuda técnica introducida:** TD-025 (llamadas), TD-026 (revocaciones no persistidas, la primera preexistente) y TD-027 (reintentos de conexión y un caso de expulsión).
+- **Pruebas ejecutadas:**
+  - 16 tests nuevos: presupuesto, cierre silencioso, regla 4, vectores, TD-024 en repositorio y sesión, y 8 de límites de sesión.
+  - Los tests de sesión nuevos fallan con el código anterior.
+  - `tool/check.sh`.
+- **Estado de las pruebas:** ✅ 701 aprobados, 1 omitido; guardrails, formato y análisis correctos. Sin prueba en dispositivo: los dos teléfonos tienen la versión anterior, sin `STATUS_ACK`.
+- **Siguiente tarea recomendada:** aprobar la rev. 4 y repetir sondas y PTT en el Redmi y el HONOR con el APK nuevo. Después, TD-025 y TD-026, DP-017/DP-018 y el resto de TD-019.
+- **Bloqueos:** DP-002 para publicación; aprobación de la rev. 4 del protocolo.
+
 
 ### 2026-10-15 — TD-019: interacción PTT con TalkBack confirmada en HONOR
 
