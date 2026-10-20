@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-19 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
+| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: TD-025/TD-026, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (702 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
-| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
+| Siguiente tarea recomendada | 1) TD-025 y TD-026 antes de v0.1.0. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) Fusionar la rama en `main` (con autorización). 4) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -31,7 +31,7 @@
 ## Decisiones
 
 - **Tomadas:** ADR-0001…0008, ADR-0010…0016 (Accepted); DP-001…DP-013 (2026-10-06), DP-014 (2026-10-07) y DP-015/DP-016 (2026-10-09) aprobadas por el propietario.
-- **Pendientes del propietario (2026-10-15, con la opción prudente aplicada):** DP-017 (`Bloquear` desde la notificación exige desbloquear; `Escuchar` y `No molestar`, no) y DP-018 (desbloquear solo reproduce un contacto con la voz permitida).
+- **Aprobadas el 2026-10-19:** DP-017 (`No molestar` sin desbloquear; `Bloquear` exige desbloquear) y DP-018 (desbloquear solo reproduce un contacto `allow`; pregunta «¿Escuchar siempre?» al emparejar; listas «Escuchar siempre» y «Preguntar siempre»). Errata de ADR-0014 y AS-024.
 - **Pendientes:** ADR-0009 (rutas y DND, F2.2; parte de F0.3 hecha); OQ abiertas: OQ-005, OQ-006, OQ-008…OQ-011 (resueltas: OQ-001, OQ-002, OQ-003, OQ-004, OQ-007, OQ-012 y OQ-013). Detalle en `docs/requirements.md`.
 
 ## Bugs conocidos
@@ -89,6 +89,23 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-19 — Decisiones DP-017 y DP-018
+
+- **Objetivo:** cerrar con el propietario DP-017 (botones con la pantalla bloqueada) y DP-018 (desbloqueo y valor inicial de la voz).
+- **Trabajo completado:**
+  - DP-017 aprobada: `No molestar` sin desbloquear y `Bloquear` en la notificación, pero exigiendo desbloquear.
+  - DP-018 aprobada: al desbloquear solo suena un contacto `allow`; al emparejar, la app pregunta «¿Escuchar siempre a <nombre>, también con la pantalla bloqueada?», con «Sí» preseleccionado; en Ajustes, listas «Escuchar siempre» y «Preguntar siempre», independientes de Favoritos.
+  - El propietario pidió primero que la voz sonara por defecto; se le señaló el conflicto con spec §5, §13 e INV-006 y eligió el consentimiento explícito al emparejar.
+  - Errata de ADR-0014, AS-024, T-42 y T-43 actualizadas.
+- **Archivos modificados:** `docs/requirements.md`, `docs/adr/0014-locked-screen-notify-only.md`, `docs/threat-model.md`, `ROADMAP.md` (F2.1) y este archivo.
+- **Decisiones tomadas:** DP-017 y DP-018 (arriba). Sin cambios en la spec.
+- **Problemas encontrados:** ninguno. El comportamiento con la pantalla bloqueada ya coincidía con lo aprobado desde `e7f319c`; lo nuevo, la pregunta y las listas, va a F2.1.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** `tool/check.sh guardrails` (solo documentación).
+- **Siguiente tarea recomendada:** TD-025 y TD-026 antes de v0.1.0; después, F2.1.
+- **Bloqueos:** DP-002 para publicación.
+
 
 ### 2026-10-19 — Prueba en dos teléfonos del protocolo v1 rev. 4
 

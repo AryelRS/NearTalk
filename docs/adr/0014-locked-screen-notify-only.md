@@ -46,6 +46,22 @@ frames antes de decodificar, `docs/protocol/v1.md` §8.2; la prueba en dispositi
 - La tabla de política (`architecture.md` §10, paso 7) y sus tests cubren las tres opciones.
 - La pantalla de ajustes de un contacto incluye la explicación previa para habilitar `speaker`.
 
+## Erratas
+
+**2026-10-19, DP-017 y DP-018 (aprobadas por el propietario).** Prevalecen sobre la sección «Decisión»:
+
+- **Punto 2 (acciones de la notificación).** Con la pantalla bloqueada, `No molestar` funciona sin desbloquear y
+  `Bloquear` exige desbloquear: `setAuthenticationRequired` en API 31+, y en API 29–30 se ignora con el keyguard
+  puesto (T-42). `Escuchar` solo aparece cuando la voz no suena sola y no exige desbloquear (AS-024).
+- **Punto 4 (desbloquear).** Desbloquear solo une la reproducción en vivo de un contacto con `live_voice: allow`.
+  Con `ask_or_block` hace falta `Escuchar`, porque «Preguntar» promete preguntar antes de sonar (T-43).
+- **Valor inicial y `speaker`.** El valor almacenado al emparejar sigue siendo el conservador de spec §5
+  (`notify_only`). Al terminar un emparejamiento la app pregunta, tras la explicación de spec §13, si escuchar
+  siempre a ese contacto también con la pantalla bloqueada, con «Sí» preseleccionado. «Sí» fija
+  `live_voice: allow` + `speaker`; «No» deja `ask_or_block` + `notify_only`. En Ajustes, las listas
+  «Escuchar siempre» y «Preguntar siempre» (independientes de Favoritos) cambian esos valores por contacto. Así,
+  `speaker` se activa de forma explícita, como exige esta ADR, y se cumple INV-006. Implementación en F2.1.
+
 ## Validación
 
 F2.1: tests de política para las tres opciones; prueba en dispositivo bloqueado de que con `notify_only` no hay

@@ -377,7 +377,7 @@ Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se deta
 
 | Fase | Objetivo | FR | Criterios clave (resumen) | Riesgos |
 |---|---|---|---|---|
-| F2.1 | `FAVORITES_ONLY`, favoritos, `locked_screen_output` por contacto con `notify_only` por defecto (ADR-0014, OQ-002) | FR-009 | Tabla de política ampliada verde; explicación antes de habilitar salida bloqueada (spec §13) | R-008 |
+| F2.1 | `FAVORITES_ONLY`, favoritos, `locked_screen_output` por contacto con `notify_only` por defecto (ADR-0014, OQ-002); pregunta «¿Escuchar siempre?» al terminar el emparejamiento y listas «Escuchar siempre» y «Preguntar siempre» en Ajustes (DP-018) | FR-009 | Tabla de política ampliada verde; explicación antes de habilitar salida bloqueada (spec §13) | R-008 |
 | F2.2 | Rutas altavoz/auricular/BT y foco afinado (ADR-0009) | FR-008 | Salida activa siempre visible; matriz en 2 fabricantes | R-003 |
 | F2.3 | Zumbido con cuotas en ambos extremos | FR-010 | 4º Zumbido descartado en receptor; botón con cuenta atrás; silenciable por contacto | R-008 |
 | F2.4 | Bloquear/silenciar desde la notificación durante recepción | — | Una acción, efecto inmediato | T-09 |
