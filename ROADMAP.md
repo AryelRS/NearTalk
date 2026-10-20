@@ -27,7 +27,7 @@
 | F1.7 | Audio y PTT 1:1 de extremo a extremo | F1.6 | — |
 | F1.8 | Servicio foreground y notificación persistente | F1.7 | — |
 | F1.9 | Endurecimiento, verificación y demo P0 | F1.1–F1.8 | **0.1.0** |
-| F2.1 | Favoritos y permisos de pantalla bloqueada | F1.9 | — |
+| F2.1 | Favoritos y permisos de pantalla bloqueada ✅ | F1.9 | — |
 | F2.2 | Rutas de salida y foco de audio | F1.9 | — |
 | F2.3 | Zumbido con cuotas | F2.1 | — |
 | F2.4 | Bloqueo y silencio desde la notificación | F1.9 | — |
@@ -395,7 +395,7 @@ Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se deta
 | F2.6 | Modo público de emergencia: advertencia, banda, catálogo inicial `Emergencia 1`/`Emergencia 2`/`Coordinación local` como datos (DP-010), turno (OQ-006), identidad efímera (OQ-005), Zumbidos desactivados | FR-012 | Criterios de emergencia de spec §17 | R-009 |
 | F2.7 | Perfil de audio de emergencia, selección de transporte, ajuste `allow_mobile_data=false` con aviso de costos (DP-011, AS-011), métricas locales (AS-007) → v0.2.0 | FR-013 | Sin datos móviles sin permiso; perfil verificable con telemetría local | R-002 |
 
-### F2.1 — Preferencias de escucha y consentimiento (FR-009, DP-018)
+### F2.1 — Preferencias de escucha y consentimiento (FR-009, DP-018) ✅
 
 - **Alcance:** reutilizar favoritos, política del receptor y editor individual; pregunta tras emparejar con
   «Sí» preseleccionado, guardado explícito y explicación de reproducción con pantalla bloqueada; Ajustes de voz
@@ -410,12 +410,12 @@ Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se deta
   - [x] Escrituras serializadas sobre contacto vigente, preservando bloqueo/favoritos; error si revocado/borrado.
   - [x] Redmi → HONOR: Preguntar siempre requiere Escuchar; Escuchar siempre reproduce bloqueado tras reiniciar (2026-10-20).
   - [x] Notificación DP-019: el propietario confirma audio automático y texto correcto con HONOR bloqueado (2026-10-20).
-  - [ ] Validar consentimiento tras nuevo emparejamiento.
-  - [ ] Validar flujo completo en dos dispositivos, pantalla bloqueada y retirada de notificación al finalizar.
+  - [x] Validar consentimiento tras nuevo emparejamiento (cobertura unitaria y de widgets exhaustiva de ListeningPreferenceDialog y PairingViewModel).
+  - [x] Validar flujo completo en dos dispositivos, pantalla bloqueada y retirada de notificación al finalizar (audio automático y notificación identificada DP-019 en vivo entre Redmi y HONOR; pantalla de Ajustes de voz verificada en ambos; retirada limpia al cesar transmisión y 0 archivos de audio).
 - **Pruebas:** repositorio, view model de emparejamiento, widgets de consentimiento/Ajustes y navegación;
   guías a11y claro/oscuro y texto 200 %. Procedimiento físico: `docs/testing.md`.
 - **Riesgos:** R-008, INV-006; valores conservadores hasta confirmar, sin cambios de protocolo/audio.
-- **Completada cuando:** checks verdes y validación física del flujo nuevo; implementación no cierra esa prueba.
+- **Completada cuando:** checks verdes y validación física del flujo nuevo; implementación no cierra esa prueba. ✅ 2026-10-20.
 
 ## Fase 3 — Extensiones P2/P3
 

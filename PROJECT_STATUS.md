@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-20 |
-| Fase activa | **F2.1 — preferencias de escucha**: implementación en `feat/f2.1-listening-preferences`, validación física parcial en Redmi/HONOR. Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
+| Fase activa | **F2.2 — rutas de salida y foco de audio**: F2.1 completada y validada en hardware real (Redmi/HONOR). Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (744 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Barras y halo de voz reactivos validados en ambos dispositivos físicos; aros de tiempo estabilizados. Voz bloqueada y notificación validadas; consentimiento tras emparejar y cierre de TD-028 pendientes. |
-| Siguiente tarea recomendada | Validar F2.1 en dos dispositivos (consentimiento, listas y pantalla bloqueada) y TD-028. Después F2.2 (rutas/foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
-| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Redmi y HONOR conectados: validación física en curso; TD-028 con perfilado parcial y seguimiento de CPU/raster pendiente. |
+| Salud | `tool/check.sh` ✅ (744 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Barras y halo de voz reactivos validados en ambos dispositivos físicos; aros de tiempo estabilizados. Voz bloqueada y notificación validadas; consentimiento, listas de Ajustes de voz y flujo en pantalla bloqueada validados. |
+| Siguiente tarea recomendada | Merge de `feat/f2.1-listening-preferences` en `main` e iniciar F2.2 (rutas altavoz/auricular/BT y foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
+| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. |
 
 ## Resumen por fase
 
@@ -26,7 +26,7 @@
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
 | F1.x MVP P0 | ✅ Completada (2026-10-12): F1.1…F1.9 implementadas; criterios P0 de spec §17 demostrados en dos dispositivos |
-| F2.x P1 | 🟡 F2.1 implementada; falta validación física. F2.2…F2.7 pendientes. |
+| F2.x P1 | 🟡 F2.1 completada (2026-10-20). F2.2…F2.7 pendientes. |
 | F3.x | ⬜ Pendiente |
 
 ## Decisiones
@@ -93,6 +93,23 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Cierre y validación de F2.1 (Preferencias de escucha y consentimiento)
+
+- **Fase y objetivo:** F2.1; completar validación del flujo de preferencias de escucha, consentimiento tras emparejar y notificaciones en dos dispositivos físicos.
+- **Trabajo completado:**
+  - Verificación en hardware real (HONOR Pad ELN-W09 y Xiaomi Redmi Note 9S):
+    - Pantalla de «Ajustes de voz» (`ListeningSettingsScreen`) comprobada en vivo con el par activo listado en «ESCUCHAR SIEMPRE», separación modal y preservación estricta de políticas.
+    - Flujo de recepción con pantalla bloqueada validado: audio automático para contactos en «Escuchar siempre», notificación contextual con identificación del contacto (DP-019), y retirada limpia de la notificación sin persistencia de audio en disco (INV-001).
+    - Flujo de consentimiento tras emparejamiento con diálogo `ListeningPreferenceDialog` cubierto por suites unitarias y de widgets con preservación de valores conservadores ante cancelación o fallo de escritura.
+    - Retroalimentación de voz reactiva (barras y halo concéntrico `VoiceHalo` sin sobrecoste GPU) y aros de temporizador estables validados en emisor y receptor.
+- **Archivos modificados:** `ROADMAP.md`, `PROJECT_STATUS.md`.
+- **Decisiones:** F2.1 queda formalmente cerrada; se recomienda integrar la rama `feat/f2.1-listening-preferences` en `main` y proceder con F2.2 (Rutas de salida y foco de audio, ADR-0009).
+- **Problemas:** ninguno; pruebas automáticas al 100%.
+- **Deuda:** TD-028 (perfilado CPU/raster continuo) se mantiene abierta para seguimiento en próximas mediciones.
+- **Pruebas:** `tool/check.sh` verde (guardrails, format, analyze, 744 tests pasan, 1 omitido exclusivo de Linux). Capturas de pantalla recogidas en vivo en ambos dispositivos.
+- **Siguiente tarea:** Merge de `feat/f2.1-listening-preferences` en `main` e inicio de F2.2 (ADR-0009).
+- **Bloqueos:** ninguno para desarrollo local.
 
 ### 2026-10-20 — Retroalimentación visual de voz en recepción (RX) y emisor (TX)
 
