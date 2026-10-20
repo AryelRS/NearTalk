@@ -252,6 +252,20 @@ Resultado del 2026-10-19, Redmi Note 9S (Android 12) como B y HONOR ELN-W09 (And
 misma Wi-Fi: pasos 1–9 superados. El paso 4 falló con el primer APK porque la sonda de B hacia A pisaba su propio
 `STATUS` en A; se corrigió y se repitió con éxito.
 
+**Llamadas (TD-025).** Sin SIM, la llamada se hace con una app VoIP en el receptor B. Pasos:
+- Mientras A transmite, iniciar la llamada en B.
+- Vigilar `adb -s <B> shell dumpsys audio | grep "Actual mode"`, que debe pasar a `MODE_IN_COMMUNICATION`. Si el
+  modo no cambia, la llamada no ocurrió y la prueba no vale.
+
+Esperado:
+- La voz se corta en ≤ 1 s.
+- A deja de ver «En red local» durante la llamada.
+- A lo recupera a los pocos segundos de colgar, con la pantalla de A encendida para que haya sondas.
+- Sin llamada, una recepción de 6–8 s debe seguir en `MODE_NORMAL` sin cortes.
+
+Resultado del 2026-10-19 en el Redmi: superado, con la llamada de 23:48:18 a 23:48:35. La primera versión no
+recuperaba la presencia al colgar; se corrigió releyendo el dispositivo cada 5 s.
+
 ## 8. Pruebas de rendimiento
 
 Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado, recepción en segundo plano.

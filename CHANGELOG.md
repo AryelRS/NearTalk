@@ -150,6 +150,14 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Security
 
+- NearTalk ya no suena durante una llamada, telefónica o VoIP (TD-025, T-17):
+  - Una llamada en curso rechaza la voz entrante y corta en un segundo la que ya sonaba.
+  - Los contactos ven «No disponible» sin motivo y vuelven a ver la presencia al colgar.
+  - No pide permisos nuevos.
+- Las revocaciones ya no se deshacen (TD-026, T-38):
+  - Cancelar un re-emparejamiento ya no restaura una versión anterior que deshacía un bloqueo, un borrado o un
+    desemparejamiento recibido mientras tanto.
+  - Un desemparejamiento que no se pudo guardar se vuelve a intentar solo.
 - Endurecimiento de la sesión (TD-023, TD-024; 2026-10-19):
   - Un desemparejamiento recibido revoca al contacto y cierra todos sus canales aunque no se pueda guardar. Se
     guarda con la siguiente escritura que funcione (R-022, T-38).

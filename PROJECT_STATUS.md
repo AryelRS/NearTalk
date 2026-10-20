@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-19 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: TD-025/TD-026, resto de TD-019 y Fase 2 (F2.1) |
+| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: resto de TD-019, fusionar en `main` y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (702 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
-| Siguiente tarea recomendada | 1) TD-025 y TD-026 antes de v0.1.0. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) Fusionar la rama en `main` (con autorización). 4) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
+| Salud | `tool/check.sh` ✅ (709 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
+| Siguiente tarea recomendada | 1) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 2) Fusionar la rama en `main` (con autorización). 3) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -72,8 +72,8 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-022 | **Resuelta el 2026-10-15:** sin capacidad de notificación, solo aviso se rechaza. Consulta nativa de permiso global y canal de voz por solicitud, con fallo cerrado. Matriz de política de 2304 casos y regresión de sesión verdes. Prueba nativa en HONOR Android 13: create con capacidad true y verify tras reinicio con permiso revocado y capacidad false, ambas PASS; permiso y APK normal restaurados. | TD-020 | ✅ |
 | TD-023 | **Resuelta el 2026-10-19** (revisada por `security-reviewer`, sin hallazgos altos). Resuelto parcialmente el 2026-10-15: los mensajes no autorizados de contactos `pending` cierran con `ERROR(unexpected_message)`. El 2026-10-19: regla 4 de `STATUS`; cierre silencioso medido desde la trama; listener con filtro de origen, `HalfOpenLimits` y `HandshakeBudget` antes de cualquier DH (C2); 3 canales confirmados por contacto cada 10 s; máximo de 32 canales entrantes; barrido NSD desde 700 ms, 4 a la vez y en orden aleatorio; `STATUS_ACK` (protocolo v1 rev. 4, AS-023), así que solo los canales confirmados reciben cambios de `STATUS` (T-41). Lo que queda va a TD-006 (coste del bucle KK y calibración con 50 contactos), TD-025, TD-027 y R-020. | F1.6 | ✅ |
 | TD-024 | **Resuelta el 2026-10-19:** `markUnpaired` falla cerrado. Aplica la revocación en memoria aunque no se pueda guardar, con lo que cierra todos los canales y no autoriza nada, y devuelve el error. La siguiente escritura correcta la persiste. Regresiones en el repositorio y en la sesión, que fallan sin la corrección. Residual en R-022/T-38: si la app muere antes de otra escritura, la revocación se pierde (TD-026). | F1.6 | ✅ |
-| TD-025 | `inPhoneCall` nunca se rellena en producción (`readDeviceConditions` no lo lee y no hay foco de audio): la regla 4 de `STATUS` y `decideVoice` no ven las llamadas, y la voz puede sonar durante una (T-17, spec §6, OQ-011). Detectar la llamada sin permisos nuevos (p. ej., modo de `AudioManager`) y probarlo en dispositivo. | MVP 1 | Antes de v0.1.0 |
-| TD-026 | Revocaciones que no se persisten: al cancelar un re-emparejamiento de un contacto ya `paired`, `save(before)` restaura la copia anterior y deshace un bloqueo o un `UNPAIR` recibidos mientras tanto (`lib/core/pairing/pairing.dart`). Además, un `UNPAIR` no guardado no se reintenta (T-38, R-022). Hallazgos de la revisión de seguridad del 2026-10-19; el primero es preexistente. | F1.3/F1.6 | Antes de v0.1.0 |
+| TD-025 | **Resuelta el 2026-10-19.** Detección: `isInCall` (modo de `AudioManager` distinto de `NORMAL`, sin permisos; un error cuenta como llamada) rellena `inPhoneCall`; `decideVoice` rechaza y `STATUS` responde `unavailable`. Durante la recepción: cada `RX_REPORT` relee el dispositivo y la corta si empieza una llamada o el DND del sistema. Tras la llamada: mientras dura y hay canales confirmados, el dispositivo se relee cada 5 s para avisar del final. Verificada en el Redmi con una llamada VoIP real (`MODE_IN_COMMUNICATION`), sin falsos positivos con el audio propio. Residuales (T-17): hasta ~1 s de voz sobre una llamada que empieza a mitad; VoIP que no cambia el modo; ningún aviso en la UI si otra app deja el modo atascado. | MVP 1 | ✅ |
+| TD-026 | **Resuelta el 2026-10-19.** `ContactsRepository.put` construye cada contacto desde su valor actual, y `save`, `update` y `remove` se apoyan en él. El emparejamiento no pisa un bloqueo, un borrado ni un `UNPAIR` recibidos mientras tanto: `_commit` aborta ante un `unpaired` nuevo, y `_markPaired` y `_end` solo tocan el registro de esa conversación. Una revocación no guardada se reintenta a los 2 s, 10 s, 1 min y 5 min. Regresiones que fallan sin la corrección. Residual (R-022): agotados los reintentos, se pierde al reiniciar. | F1.3/F1.6 | ✅ |
 | TD-027 | Conexión saliente (§7.1): faltan los reintentos de despertar a 300 y 700 ms (R-020, pendiente de medir) y acotar cada intento al plazo restante de 3 s, así que un fallo puede tardar ~5 s en mostrarse. Con 32 canales, un handshake repetido expulsa el canal sin confirmar más antiguo, que puede ser una sonda de un 0.0.2 (T-41). | TD-023 | F2 |
 
 ## Riesgos activos principales
@@ -89,6 +89,41 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-19 — TD-025 (llamadas) y TD-026 (revocaciones no persistidas)
+
+- **Objetivo:** resolver las dos deudas que bloqueaban v0.1.0.
+- **Trabajo completado:**
+  - **TD-025:**
+    - `isInCall` en Kotlin (modo de `AudioManager` distinto de `NORMAL`) y en Dart (un error cuenta como llamada).
+    - `readDeviceConditions` rellena `inPhoneCall`.
+    - La recepción se corta en ≤ 1 s si empieza una llamada o el DND del sistema.
+    - Mientras hay llamada y canales confirmados, se relee el dispositivo cada 5 s para que el final llegue a los contactos.
+  - **TD-026:**
+    - `ContactsRepository.put`, con `save`, `update` y `remove` sobre él.
+    - El emparejamiento ya no pisa bloqueos, borrados ni `UNPAIR` recibidos a mitad.
+    - Reintento automático de revocaciones no guardadas.
+- **Archivos modificados:**
+  - Código: `lib/core/contacts/contacts.dart`, `lib/core/pairing/pairing.dart`, `lib/core/platform/foreground_service.dart`, `lib/core/session/session.dart`, `lib/app/dependencies.dart`, `android/.../ForegroundServiceChannel.kt`.
+  - Tests: `test/core/{contacts,pairing,platform,session}/…`.
+  - Documentación: `docs/threat-model.md`, `docs/requirements.md` (R-022), `docs/testing.md`, `CHANGELOG.md`, `ROADMAP.md` y este archivo.
+- **Decisiones tomadas:**
+  - Un error al consultar la llamada cuenta como llamada: nunca suena por encima del sistema.
+  - La relectura cada 5 s solo ocurre durante una llamada o el DND del sistema.
+- **Problemas encontrados:**
+  - `security-reviewer` no encontró hallazgos altos. Sus dos medios, un `UNPAIR` durante el re-emparejamiento pisado por `_commit` y `_markPaired`, están corregidos.
+  - `code-reviewer`: el reintento podía rearmarse fuera de orden (corregido con un contador de generación), `load()` y `dispose()` lo detienen ahora, y `put` sustituye a la lógica duplicada.
+  - En el teléfono, la presencia no volvía tras colgar: nada releía el dispositivo. Corregido y repetido con éxito.
+  - Una primera confirmación de la prueba B no coincidía con los registros del sistema (sin llamada); se repitió mientras se vigilaba el modo de audio.
+- **Deuda técnica introducida:** ninguna nueva. Residuales registrados en T-17 y R-022.
+- **Pruebas ejecutadas:**
+  - `tool/check.sh` ✅ (709 aprobados, 1 omitido); las regresiones nuevas fallan sin la corrección.
+  - En los teléfonos, el 2026-10-19, con el Redmi como receptor:
+    - 7 s de recepción sin cortes en `MODE_NORMAL`;
+    - llamada VoIP de 23:48:18 a 23:48:35 (`MODE_IN_COMMUNICATION`, registrado por `dumpsys audio`): la voz se corta, el HONOR deja de ver «En red local» y lo recupera a los pocos segundos de colgar.
+- **Siguiente tarea recomendada:** resto de TD-019 (launcher de MagicOS, iconos temáticos y splash); fusionar la rama en `main` con autorización; DP-002; después, F2.1.
+- **Bloqueos:** DP-002 para publicación.
+
 
 ### 2026-10-19 — Decisiones DP-017 y DP-018
 

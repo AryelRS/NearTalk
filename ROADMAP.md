@@ -365,7 +365,8 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         contacto, 32 canales), regla 4 de `STATUS`, `STATUS_ACK` (protocolo v1 rev. 4), barrido NSD y revocación que
         falla cerrada. Revisiones de seguridad y de código aplicadas.
   - [x] Protocolo v1 rev. 4 (`STATUS_ACK`) aprobado y validado en el Redmi y el HONOR (2026-10-19, `docs/testing.md` §7.6).
-  - [ ] TD-025 (llamadas en `STATUS` y `decideVoice`) y TD-026 (revocaciones no persistidas) antes de `v0.1.0`.
+  - [x] TD-025 (llamadas en `STATUS` y `decideVoice`, verificado con una llamada VoIP en el Redmi) y TD-026 (revocaciones
+        no persistidas) resueltas el 2026-10-19.
   - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 
