@@ -58,11 +58,13 @@ void main() {
         'isSystemDndActive' => true,
         'isScreenLocked' => false,
         'isServiceRunning' => true,
+        'isInCall' => true,
         _ => null,
       };
       expect(await platform.isSystemDndActive(), isTrue);
       expect(await platform.isScreenLocked(), isFalse);
       expect(await platform.isServiceRunning(), isTrue);
+      expect(await platform.isInCall(), isTrue);
     });
 
     test('parses the previous exit (spec §12)', () async {
@@ -99,6 +101,11 @@ void main() {
         reason: 'the receiver policy still applies its own state',
       );
       expect(await platform.isScreenLocked(), isFalse);
+      expect(
+        await platform.isInCall(),
+        isTrue,
+        reason: 'unknown counts as a call: never sound over one (TD-025)',
+      );
       expect(await platform.getLastExitInfo(), isNull);
     });
 
@@ -208,6 +215,7 @@ void main() {
       addTearDown(desktop.dispose);
       await desktop.startService(state: ReceiveState.available);
       expect(await desktop.isSystemDndActive(), isFalse);
+      expect(await desktop.isInCall(), isFalse);
       expect(calls, isEmpty);
     });
   });
@@ -291,35 +299,48 @@ void main() {
     });
   });
 
-  test('receiver policy reads lock screen and system DND (OQ-011)', () async {
-    final fg = MemoryForegroundPlatform(
-      systemDndActive: true,
-      screenLocked: true,
-    );
-    var canNotify = false;
-    final conditions = await readDeviceConditions(
-      fg,
-      canNotifyVoice: () async => canNotify,
-    );
-    expect(conditions.systemDoNotDisturb, isTrue);
-    expect(conditions.screenLocked, isTrue);
-    expect(conditions.inPhoneCall, isFalse);
-    expect(conditions.canNotifyVoice, isFalse);
+  test(
+    'receiver policy reads lock screen, system DND and calls (OQ-011)',
+    () async {
+      final fg = MemoryForegroundPlatform(
+        systemDndActive: true,
+        screenLocked: true,
+      );
+      var canNotify = false;
+      final conditions = await readDeviceConditions(
+        fg,
+        canNotifyVoice: () async => canNotify,
+      );
+      expect(conditions.systemDoNotDisturb, isTrue);
+      expect(conditions.screenLocked, isTrue);
+      expect(conditions.inPhoneCall, isFalse);
+      expect(conditions.canNotifyVoice, isFalse);
 
-    fg
-      ..systemDndActive = false
-      ..screenLocked = false;
-    canNotify = true;
-    final later = await readDeviceConditions(
-      fg,
-      canNotifyVoice: () async => canNotify,
-    );
-    expect(later.systemDoNotDisturb, isFalse, reason: 'read on every request');
-    expect(later.screenLocked, isFalse);
-    expect(
-      later.canNotifyVoice,
-      isTrue,
-      reason: 'read afresh after settings change',
-    );
-  });
+      fg
+        ..systemDndActive = false
+        ..screenLocked = false
+        ..inCall = true;
+      canNotify = true;
+      final later = await readDeviceConditions(
+        fg,
+        canNotifyVoice: () async => canNotify,
+      );
+      expect(
+        later.systemDoNotDisturb,
+        isFalse,
+        reason: 'read on every request',
+      );
+      expect(later.screenLocked, isFalse);
+      expect(
+        later.inPhoneCall,
+        isTrue,
+        reason: 'calls reach the policy (TD-025)',
+      );
+      expect(
+        later.canNotifyVoice,
+        isTrue,
+        reason: 'read afresh after settings change',
+      );
+    },
+  );
 }

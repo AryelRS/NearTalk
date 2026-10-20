@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -21,7 +22,7 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * Platform bridge for foreground receiver service, lockscreen visibility (OQ-009),
- * system Do Not Disturb (OQ-011), and exit reasons for safe degradation (spec §12).
+ * system Do Not Disturb and calls (OQ-011), and exit reasons for safe degradation (spec §12).
  */
 object ForegroundServiceChannel {
     private const val CHANNEL = "org.neartalk/foreground_service"
@@ -127,6 +128,13 @@ object ForegroundServiceChannel {
                     false
                 }
                 result.success(dndActive)
+            }
+            "isInCall" -> {
+                // Ringing, a phone call or a VoIP call (also call screening and
+                // redirection) all leave the audio mode out of NORMAL. No
+                // permission needed (T-17, OQ-011). Unknown counts as a call.
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                result.success(am == null || am.mode != AudioManager.MODE_NORMAL)
             }
             "isScreenLocked" -> {
                 val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager

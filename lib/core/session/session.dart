@@ -227,6 +227,7 @@ final class LanSessionManager implements SessionManager {
     this.askTimeout = const Duration(seconds: 10),
     this.channelIdle = const Duration(seconds: 30),
     this.responderIdle = const Duration(seconds: 40),
+    this.deviceRecheck = const Duration(seconds: 5),
     this._deviceConditionsProvider,
     Future<ServerSocket> Function(dynamic, int)? bindServer,
     Future<Socket> Function(dynamic, int, {Duration? timeout})? connectSocket,
@@ -272,6 +273,12 @@ final class LanSessionManager implements SessionManager {
   /// transmission (protocol v1 §7.4: 40 s), so a replayed message 1 does
   /// not keep a channel, and its STATUS updates, for ever. Tests shorten it.
   final Duration responderIdle;
+
+  /// How often the device is read again while it reports a call or the
+  /// system's do-not-disturb and a confirmed channel is open: their end
+  /// raises no event, and those contacts must see it (TD-025). Tests
+  /// shorten it.
+  final Duration deviceRecheck;
 
   final Future<DeviceConditions> Function()? _deviceConditionsProvider;
   final Future<ServerSocket> Function(dynamic, int) _bindServer;
@@ -674,7 +681,19 @@ final class LanSessionManager implements SessionManager {
         device.inPhoneCall != _device.inPhoneCall;
     _device = device;
     if (changed && !_disposed) _sendStatusUpdates();
+    _armDeviceRecheck();
     return device;
+  }
+
+  Timer? _deviceRecheckTimer;
+
+  /// Reads the device again later while rule 4 holds for someone listening.
+  void _armDeviceRecheck() {
+    final busy = _device.inPhoneCall || _device.systemDoNotDisturb;
+    final listening = _liveIn.any((c) => c.confirmed && !c.channel.isClosed);
+    if (_disposed || !busy || !listening) return;
+    if (_deviceRecheckTimer?.isActive ?? false) return;
+    _deviceRecheckTimer = Timer(deviceRecheck, () => unawaited(_readDevice()));
   }
 
   Future<void> _runIncomingChannelLoop(_ManagedChannel managed) async {
@@ -710,6 +729,7 @@ final class LanSessionManager implements SessionManager {
           (_confirmedAt[key] ??= []).add(_now());
           // Known only once confirmed: a replayed message 1 never is (§11).
           _handshakeBudget.succeeded(managed.remoteAddress.address);
+          _armDeviceRecheck(); // it may now be waiting for a call to end
           final previous = _inChannels[key];
           _inChannels[key] = managed;
           previous?.close();
@@ -1016,6 +1036,15 @@ final class LanSessionManager implements SessionManager {
         : 0;
     incoming.channel.channel.send(
       RxReport(sessionId: incoming.sessionId, lossPermille: permille),
+    );
+    // A call or the system's do-not-disturb that starts meanwhile ends it
+    // within a second: never louder than the system (OQ-011, T-17, TD-025).
+    unawaited(
+      _readDevice().then((device) {
+        if (device.inPhoneCall || device.systemDoNotDisturb) {
+          unawaited(_stopIncoming(incoming));
+        }
+      }),
     );
   }
 
@@ -1741,6 +1770,7 @@ final class LanSessionManager implements SessionManager {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _deviceRecheckTimer?.cancel();
     unawaited(stop());
     unawaited(audioService.dispose());
     _sessionState.dispose();

@@ -52,6 +52,7 @@ final class Peer {
     Duration askTimeout = const Duration(seconds: 10),
     Duration channelIdle = const Duration(seconds: 30),
     Duration responderIdle = const Duration(seconds: 40),
+    Duration deviceRecheck = const Duration(seconds: 5),
     DateTime Function()? now,
     Random? random,
   }) async {
@@ -79,6 +80,7 @@ final class Peer {
       askTimeout: askTimeout,
       channelIdle: channelIdle,
       responderIdle: responderIdle,
+      deviceRecheck: deviceRecheck,
       now: now,
       random: random,
       unavailableFeedback: const Duration(milliseconds: 200),

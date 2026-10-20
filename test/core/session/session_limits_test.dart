@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
+import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/core/transport/discovery.dart';
 import 'package:neartalk/core/transport/frame_connection.dart';
 
@@ -21,10 +22,20 @@ void main() {
   late Peer bob;
   var clock = DateTime.utc(2026, 10, 19);
 
-  Future<void> start({bool bobClock = false, Random? aliceRandom}) async {
+  Future<void> start({
+    bool bobClock = false,
+    Random? aliceRandom,
+    bool aliceSpeaks = false,
+  }) async {
     clock = DateTime.utc(2026, 10, 19);
-    alice = await Peer.create(random: aliceRandom);
-    bob = await Peer.create(now: bobClock ? () => clock : null);
+    alice = await Peer.create(
+      random: aliceRandom,
+      syntheticCapture: aliceSpeaks,
+    );
+    bob = await Peer.create(
+      now: bobClock ? () => clock : null,
+      deviceRecheck: const Duration(milliseconds: 200),
+    );
     await alice.pair(bob);
     await bob.pair(alice);
   }
@@ -63,6 +74,43 @@ void main() {
     // Confirming late brings the current STATUS first (§7.3).
     unconfirmed.send(const StatusAck());
     expect((await next as Status).state, StatusState.doNotDisturb);
+  });
+
+  for (final cause in ['call', 'system DND']) {
+    test('a $cause that starts mid-transmission stops it (TD-025)', () async {
+      await start(aliceSpeaks: true);
+      await bob.contacts.updatePolicy(
+        alice.identity.publicKey,
+        const ContactPolicy(liveVoice: LiveVoice.allow),
+      );
+      await alice.manager.startTransmission(alice.contactOf(bob));
+      await eventually(() => bob.audio.isPlaying);
+      bob.device = cause == 'call'
+          ? const DeviceConditions(inPhoneCall: true)
+          : const DeviceConditions(systemDoNotDisturb: true);
+      // Within the next RX_REPORT (1 s), well before the 2 s media silence.
+      await eventually(
+        () => bob.state is! SessionReceiving && !bob.audio.isPlaying,
+        timeout: const Duration(milliseconds: 1500),
+      );
+      await eventually(() => alice.state is! SessionTalking);
+    });
+  }
+
+  test('the end of a call reaches an open probe channel (TD-025)', () async {
+    await start();
+    bob.device = const DeviceConditions(inPhoneCall: true);
+    expect(
+      await alice.manager.probe(alice.contactOf(bob)),
+      StatusState.unavailable,
+    );
+    // Hanging up raises no event: Bob reads his device again by himself.
+    bob.device = const DeviceConditions();
+    final key = base64.encode(bob.identity.publicKey);
+    await eventually(
+      () => alice.manager.presence.value[key] == StatusState.available,
+      reason: 'without a new probe',
+    );
   });
 
   test('STATUS follows rule 4: system DND and calls (§9.1)', () async {

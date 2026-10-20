@@ -28,14 +28,21 @@ Future<DeviceConditions> readDeviceConditions(
   ForegroundPlatform fg, {
   Future<bool> Function() canNotifyVoice = Device.canNotifyVoice,
 }) async {
-  final (screenLocked, systemDoNotDisturb, notificationsAvailable) = await (
+  final (
+    screenLocked,
+    systemDoNotDisturb,
+    inCall,
+    notificationsAvailable,
+  ) = await (
     fg.isScreenLocked(),
     fg.isSystemDndActive(),
+    fg.isInCall(),
     canNotifyVoice(),
   ).wait;
   return DeviceConditions(
     screenLocked: screenLocked,
     systemDoNotDisturb: systemDoNotDisturb,
+    inPhoneCall: inCall,
     canNotifyVoice: notificationsAvailable,
   );
 }
@@ -205,6 +212,7 @@ final class AppDependencies {
     unawaited(audioService.dispose());
     foreground.dispose();
     lastExitInfo.dispose();
+    contacts.dispose();
   }
 
   /// Starts over after a permanent failure (T-34): deletes every document

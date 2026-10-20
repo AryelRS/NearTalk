@@ -115,6 +115,11 @@ abstract class ForegroundPlatform {
   /// Checks if the device screen/keyguard is currently locked (OQ-009, ADR-0014).
   Future<bool> isScreenLocked();
 
+  /// Whether a phone or VoIP call is ringing or ongoing (audio mode not
+  /// normal; no permission needed). NearTalk is never louder than the
+  /// system (OQ-011, spec §6, T-17).
+  Future<bool> isInCall();
+
   /// Queries the system for the previous process exit reason (spec §12).
   Future<ExitInfo?> getLastExitInfo();
 
@@ -284,6 +289,16 @@ class MethodChannelForegroundPlatform implements ForegroundPlatform {
   }
 
   @override
+  Future<bool> isInCall() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isInCall') ?? true;
+    } catch (_) {
+      return true; // unknown: assume a call, never sound over one
+    }
+  }
+
+  @override
   Future<bool> isScreenLocked() async {
     if (!_isAndroid) return false;
     try {
@@ -337,12 +352,14 @@ class MemoryForegroundPlatform implements ForegroundPlatform {
     bool initialRunning = false,
     this.systemDndActive = false,
     this.screenLocked = false,
+    this.inCall = false,
     this.lastExitInfo,
   }) : _running = initialRunning;
 
   bool _running;
   bool systemDndActive;
   bool screenLocked;
+  bool inCall;
   ExitInfo? lastExitInfo;
   ReceiveState? lastState;
   int batterySettingsOpenedCount = 0;
@@ -410,6 +427,9 @@ class MemoryForegroundPlatform implements ForegroundPlatform {
 
   @override
   Future<bool> isSystemDndActive() async => systemDndActive;
+
+  @override
+  Future<bool> isInCall() async => inCall;
 
   @override
   Future<bool> isScreenLocked() async => screenLocked;
