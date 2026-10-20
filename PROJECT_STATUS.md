@@ -10,7 +10,7 @@
 | Última actualización | 2026-10-20 |
 | Fase activa | **F2.1 — preferencias de escucha**: implementación en `feat/f2.1-listening-preferences`, validación física parcial en Redmi/HONOR. Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (742 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Voz bloqueada y notificación validadas; consentimiento tras emparejar y cierre de TD-028 pendientes. Perfilado parcial documentado. |
+| Salud | `tool/check.sh` ✅ (744 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Barras y halo de voz reactivos validados en ambos dispositivos físicos; aros de tiempo estabilizados. Voz bloqueada y notificación validadas; consentimiento tras emparejar y cierre de TD-028 pendientes. |
 | Siguiente tarea recomendada | Validar F2.1 en dos dispositivos (consentimiento, listas y pantalla bloqueada) y TD-028. Después F2.2 (rutas/foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
 | Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Redmi y HONOR conectados: validación física en curso; TD-028 con perfilado parcial y seguimiento de CPU/raster pendiente. |
 
