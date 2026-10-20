@@ -282,7 +282,8 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
 - Breves (100–300 ms), funcionales (comunican cambio de estado o jerarquía), preferentemente implícitas
   (`AnimatedContainer`, `AnimatedSwitcher`, `AnimatedOpacity`, `FadeTransition`).
 - Ninguna animación decorativa continua. En reposo el PTT permanece quieto. Durante transmisión y recepción de voz, las barras
-  laterales y el aro representan amplitud real; el cronómetro se actualiza 1 vez/s.
+  laterales representan amplitud real y un halo circular suave detrás del disco (`VoiceHalo`) pulsa con la energía vocal, mientras
+  los aros exteriores (`SignalRings`) permanecen estáticos y nítidos dedicados a su función de temporizador (arco de cuenta atrás); el cronómetro se actualiza 1 vez/s.
 - **Reducción de movimiento:** toda duración pasa por `motionDuration(context, d)` (`lib/app/theme/motion.dart`),
   que devuelve `Duration.zero` si `MediaQuery.disableAnimationsOf(context)` es `true`.
 - Transiciones de página: las de M3 por defecto; no se crean transiciones propias.
@@ -290,8 +291,9 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
   mínima visible y repintado local. El RMS TX se calcula desde el mismo frame PCM de la captura PTT existente,
   suavizado y con puerta de ruido, a un máximo de 25 Hz; no hay otra captura de micrófono ni actualización de la
   lista de contactos.
-  El aro puede variar como máximo un 4 % con ese mismo nivel. Con movimiento reducido las barras y el aro
-  reactivo se mantienen estáticos. Son feedback funcional sin efectos GPU costosos; no requieren allowlist.
+  El halo circular detrás del botón pulsa suavemente con ese mismo nivel mediante un dibujo vectorial plano
+  (sin `BoxShadow` ni filtros de desenfoque GPU costosos). Con movimiento reducido las barras y el halo reactivo se
+  mantienen estáticos / invisibles. Son feedback funcional sin efectos GPU costosos; no requieren allowlist.
 - Conectando muestra progreso localizado; recibiendo usa altavoz e índigo (`scheme.tertiary`), con barras y aro reactivos
   a la voz entrante (`receivedLevels`). En recepción en solo aviso o sin medición entrante, las barras permanecen inactivas.
   Zumbido futuro: ≤ 600 ms, una vez.

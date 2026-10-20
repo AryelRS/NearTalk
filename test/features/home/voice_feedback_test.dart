@@ -112,29 +112,16 @@ void main() {
     dark: dark,
   );
 
-  double getRingScale(WidgetTester tester) {
-    // Inside PttButton -> _VoiceFeedback, the child containing SignalRings is wrapped in Transform.scale
-    final transforms = tester.widgetList<Transform>(
-      find.descendant(
-        of: find.byType(PttButton),
-        matching: find.byType(Transform),
-      ),
-    );
-    // Find the one that wraps SignalRings
-    for (final t in transforms) {
-      if (t.child is Stack || t.child is SignalRings) {
-        return t.transform.storage[0];
-      }
-    }
-    return 1.0;
-  }
-
   testWidgets(
-    'transmitter (emisor) responds to captureLevels in bars and ring; stop unsubscribes',
+    'transmitter (emisor) responds to captureLevels in bars and circular halo; timer ring stays stationary',
     (tester) async {
       session.value = talking();
       await tester.pumpWidget(home());
       final tile = tester.widget<ContactTile>(find.byType(ContactTile).first);
+
+      // Initially silent: bars level is 0, halo is not shown
+      expect(find.byType(VoiceHalo), findsNothing);
+      expect(find.byType(SignalRings), findsOneWidget);
 
       // Sound amplitude emitted from mic
       levels.add(0.75);
@@ -149,14 +136,19 @@ void main() {
       expect(visualizers[1].level, 0.75);
       expect(visualizers[1].mirrored, isTrue);
 
-      // Ring responds to sound (scale 1 + 0.75 * 0.04 = 1.03)
-      final scale = getRingScale(tester);
-      expect(scale, closeTo(1.03, 0.001));
+      // Circular shadow/halo pulses behind the disc with sound level
+      expect(find.byType(VoiceHalo), findsOneWidget);
+      final halo = tester.widget<VoiceHalo>(find.byType(VoiceHalo));
+      expect(halo.level, 0.75);
 
-      // Visualizer uses onAir container color in transmission
+      // Timer ring SignalRings remains present and completely stationary
+      expect(find.byType(SignalRings), findsOneWidget);
+
+      // Visualizer and halo use onAir container color in transmission
       final BuildContext context = tester.element(find.byType(PttButton));
       final expectedColor = StatusColors.of(context).onAir.container;
       expect(visualizers[0].color, expectedColor);
+      expect(halo.color, expectedColor);
 
       // Contact list is not rebuilt on level updates
       expect(
@@ -170,13 +162,14 @@ void main() {
       await tester.pump();
       expect(levels.hasListener, isFalse);
       expect(find.byType(VoiceLevelVisualizer), findsNothing);
+      expect(find.byType(VoiceHalo), findsNothing);
       await tester.pumpAndSettle();
       expect(tester.binding.transientCallbackCount, 0);
     },
   );
 
   testWidgets(
-    'receiver (receptor) responds to receivedLevels in bars and ring',
+    'receiver (receptor) responds to receivedLevels in bars and circular halo',
     (tester) async {
       session.value = SessionReceiving(
         contact: contacts.value[1],
@@ -185,7 +178,7 @@ void main() {
       );
       await tester.pumpWidget(home());
 
-      // Initial silence: visualizer is present with level 0, scale 1.0
+      // Initial silence: visualizer is present with level 0, halo not shown
       expect(find.byType(VoiceLevelVisualizer), findsNWidgets(2));
       expect(
         tester
@@ -195,7 +188,7 @@ void main() {
             .level,
         0.0,
       );
-      expect(getRingScale(tester), closeTo(1.0, 0.001));
+      expect(find.byType(VoiceHalo), findsNothing);
 
       // Sound arrives on speaker / RX
       rxLevels.add(0.8);
@@ -208,14 +201,16 @@ void main() {
       expect(visualizers[0].level, 0.8);
       expect(visualizers[1].level, 0.8);
 
-      // Ring responds to sound (scale 1 + 0.8 * 0.04 = 1.032)
-      final scale = getRingScale(tester);
-      expect(scale, closeTo(1.032, 0.001));
+      // Circular shadow/halo pulses behind the disc with sound level
+      expect(find.byType(VoiceHalo), findsOneWidget);
+      final halo = tester.widget<VoiceHalo>(find.byType(VoiceHalo));
+      expect(halo.level, 0.8);
 
-      // Visualizer uses tertiary (receiving) color
+      // Visualizer and halo use tertiary (receiving) color
       final BuildContext context = tester.element(find.byType(PttButton));
       final expectedColor = Theme.of(context).colorScheme.tertiary;
       expect(visualizers[0].color, expectedColor);
+      expect(halo.color, expectedColor);
 
       // Receiver button icon and label
       expect(
@@ -235,11 +230,12 @@ void main() {
       await tester.pump();
       expect(rxLevels.hasListener, isFalse);
       expect(find.byType(VoiceLevelVisualizer), findsNothing);
+      expect(find.byType(VoiceHalo), findsNothing);
     },
   );
 
   testWidgets(
-    'receiving has no inherited TX amplitude; silent reception has no active visualizer',
+    'receiving has no inherited TX amplitude; silent reception has no active visualizer or halo',
     (tester) async {
       session.value = talking();
       await tester.pumpWidget(home());
@@ -263,7 +259,7 @@ void main() {
             .level,
         0,
       );
-      expect(getRingScale(tester), closeTo(1.0, 0.001));
+      expect(find.byType(VoiceHalo), findsNothing);
 
       // Silent reception (notifyOnly: true) disables the visualizer completely
       session.value = SessionReceiving(
@@ -273,6 +269,7 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(VoiceLevelVisualizer), findsNothing);
+      expect(find.byType(VoiceHalo), findsNothing);
       expect(
         find.descendant(
           of: find.byType(PttButton),
@@ -308,7 +305,7 @@ void main() {
             .level,
         0,
       );
-      expect(getRingScale(tester), closeTo(1.0, 0.001));
+      expect(find.byType(VoiceHalo), findsNothing);
 
       // 2. Receiver with reduced motion
       session.value = SessionReceiving(
@@ -326,7 +323,7 @@ void main() {
             .level,
         0,
       );
-      expect(getRingScale(tester), closeTo(1.0, 0.001));
+      expect(find.byType(VoiceHalo), findsNothing);
     },
   );
 

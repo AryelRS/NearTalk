@@ -19,10 +19,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
   «Escuchar siempre» y «Preguntar siempre», independientes de Favoritos. Las políticas individuales restantes
   se conservan en «Otros permisos». Cancelar o fallar al guardar no concede permisos de voz.
 
-- Visualizador de voz PTT con barras laterales y aro reactivo al RMS tanto en transmisión (captura de micrófono)
+- Visualizador de voz PTT con barras laterales y halo circular suave (`VoiceHalo`) reactivo al RMS tanto en transmisión (captura de micrófono)
   como en recepción (reproducción entrante mediante `AudioService.playbackLevels`), limitado a 25 Hz, suavizado
-  y con puerta de ruido; sin animación decorativa en reposo ni simulación sintética sin audio. Recepción audible
-  diferenciada con icono de altavoz y color índigo (`scheme.tertiary`).
+  y con puerta de ruido; los aros exteriores (`SignalRings`) se mantienen estáticos preservando la función de temporizador (cuenta atrás de 60 s);
+  sin animación decorativa en reposo ni simulación sintética sin audio. Recepción audible diferenciada con icono de altavoz y color índigo (`scheme.tertiary`).
 
 - Núcleo criptográfico (`lib/core/crypto`, F1.2): libsodium 1.0.21 mediante `sodium` 4.0.4, `Noise_KK` y
   `Noise_IKpsk1`, claves por canal, contadores del emisor y ventana anti-replay de 128; reproduce los vectores

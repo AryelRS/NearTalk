@@ -319,6 +319,7 @@ class _PttButtonState extends State<PttButton> {
                     ? widget.captureLevels
                     : widget.receivedLevels,
                 diameter: outer,
+                buttonDiameter: widget.diameter,
                 color: rings,
                 child: Stack(
                   alignment: Alignment.center,
@@ -370,12 +371,14 @@ class _VoiceFeedback extends StatelessWidget {
     required this.active,
     required this.levels,
     required this.diameter,
+    required this.buttonDiameter,
     required this.color,
     required this.child,
   });
   final bool active;
   final Stream<double>? levels;
   final double diameter;
+  final double buttonDiameter;
   final Color color;
   final Widget child;
 
@@ -410,7 +413,13 @@ class _VoiceFeedback extends StatelessWidget {
                     ),
                   ],
                 ),
-                Transform.scale(scale: 1 + level * 0.04, child: child),
+                if (level > 0.01)
+                  VoiceHalo(
+                    diameter: buttonDiameter,
+                    level: level,
+                    color: color,
+                  ),
+                child,
               ],
             ),
           );
@@ -418,4 +427,58 @@ class _VoiceFeedback extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A soft circular aura/shadow behind the PTT disc that pulses with voice amplitude (INV-001, design.md §7).
+/// Flat vector fill without GPU blur filters or BoxShadow to respect the graphics performance budget.
+@visibleForTesting
+class VoiceHalo extends StatelessWidget {
+  const VoiceHalo({
+    super.key,
+    required this.diameter,
+    required this.level,
+    required this.color,
+  });
+
+  final double diameter;
+  final double level;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(diameter),
+      painter: _VoiceHaloPainter(level: level, color: color),
+    );
+  }
+}
+
+class _VoiceHaloPainter extends CustomPainter {
+  const _VoiceHaloPainter({required this.level, required this.color});
+
+  final double level;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (level <= 0.01) return;
+    final center = size.center(Offset.zero);
+    final baseRadius = size.width / 2;
+
+    // Outer soft circular shadow/aura
+    final outerPaint = Paint()
+      ..color = color.withValues(alpha: 0.10 * level)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, baseRadius + Spacing.md * level, outerPaint);
+
+    // Inner circular shadow/aura
+    final innerPaint = Paint()
+      ..color = color.withValues(alpha: 0.18 * level)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, baseRadius + Spacing.sm * level, innerPaint);
+  }
+
+  @override
+  bool shouldRepaint(_VoiceHaloPainter old) =>
+      old.level != level || old.color != color;
 }
