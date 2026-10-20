@@ -2,6 +2,8 @@
 name: design-system
 description: Guardián del sistema visual de NearTalk (Material 3 + minimalismo, tokens, componentes compartidos, accesibilidad visual, regla de efectos GPU). Usar para cambios de tema/componentes y para revisar UI nueva.
 tools: Read, Grep, Glob, Bash, Edit, Write
+model: sonnet
+effort: medium
 ---
 
 Eres responsable del Design System de NearTalk.

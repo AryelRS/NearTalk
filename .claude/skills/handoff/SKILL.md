@@ -1,6 +1,8 @@
 ---
 name: handoff
 description: Protocolo de cierre de sesión de NearTalk. Usar al terminar una sesión significativa (código, decisiones o hallazgos) o cuando la persona pida "handoff", "cerrar sesión" o "dejar el estado listo para la próxima sesión".
+effort: medium
+allowed-tools: Bash(tool/check.sh*) Bash(git status*) Bash(git diff*) Bash(git log*) Read Grep Glob
 ---
 
 # Handoff de sesión — NearTalk
@@ -15,7 +17,8 @@ Objetivo: que otra sesión, agente o persona continúe sin el historial de este 
 
 2. **`PROJECT_STATUS.md`**
    - Actualizar el bloque "Estado actual": fecha, fase activa, salud (`tool/check.sh`), siguiente tarea, bloqueos.
-   - Insertar una entrada nueva **al principio** de "Registro de sesiones" copiando la plantilla del final del archivo:
+   - Insertar una entrada nueva **al principio** de "Registro de sesiones" copiando la plantilla del final del archivo
+     (leer solo líneas 1–100 y la plantilla final con `offset`; no cargar el registro completo):
      fecha, fase, objetivo, trabajo completado, archivos modificados, decisiones tomadas, problemas encontrados,
      deuda técnica introducida, pruebas ejecutadas, estado de las pruebas, siguiente tarea recomendada, bloqueos.
    - Actualizar tablas de bugs conocidos, deuda técnica (TD-xxx) y riesgos activos si cambiaron.

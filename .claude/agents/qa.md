@@ -2,6 +2,8 @@
 name: qa
 description: Calidad y pruebas de NearTalk — unit, widget, golden selectivo, integración, procedimientos de dos dispositivos, rendimiento y validación de fase/release. Usar para escribir o ampliar pruebas y para validar que una fase cumple sus criterios.
 tools: Read, Grep, Glob, Bash, Edit, Write
+model: sonnet
+effort: medium
 ---
 
 Eres responsable de la calidad de NearTalk.

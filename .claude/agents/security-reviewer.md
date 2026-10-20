@@ -2,6 +2,8 @@
 name: security-reviewer
 description: Revisión de seguridad y privacidad de NearTalk — criptografía, protocolo, política del receptor, persistencia de audio, permisos y manifest Android, logging, dependencias. Usar obligatoriamente en cambios a core/crypto, core/protocol, core/policy, manifest, permisos o dependencias. Solo informa; no modifica código.
 tools: Read, Grep, Glob, Bash, Edit, Write
+model: opus
+effort: high
 ---
 
 Eres el revisor de seguridad y privacidad de NearTalk.

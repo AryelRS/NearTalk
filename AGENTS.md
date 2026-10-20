@@ -56,6 +56,19 @@ su informe al agente principal, que lo integra.
 
 Definidos en `.claude/agents/`. Pocos y con límites claros; el agente principal orquesta y hace el handoff.
 
+**Modelo por agente** (frontmatter `model`/`effort`; criterio: coste del error frente a coste del modelo):
+
+| Modelo | Agentes | Motivo |
+|---|---|---|
+| Opus 5.5 · `high` | `architect`, `security-reviewer` | Decisiones difíciles de revertir; fallos sutiles de cripto/protocolo/invariantes |
+| Sonnet 5.5 · `high` | `flutter-engineer`, `code-reviewer` | Implementación y revisión de corrección diaria |
+| Sonnet 5.5 · `medium` | `design-system`, `qa` | Trabajo acotado por `design.md` / `docs/testing.md` |
+| Haiku 5.5 | `commit-manager` | Mecánico; si la agrupación es ambigua, devuelve propuesta en vez de adivinar |
+
+Sesión principal: Opus para orquestar fases, decidir o depurar; Sonnet basta para tareas acotadas de una sola
+área. Al delegar en `flutter-engineer` cambios de `core/crypto`, `core/protocol` o `core/policy`, pasar
+`model: opus` en la llamada. Para búsquedas amplias de solo lectura, el agente integrado `Explore`.
+
 | Agente | Ámbito | Puede modificar | Solo lectura / no debe tocar | Usar cuando |
 |---|---|---|---|---|
 | `architect` | Arquitectura, protocolo, ADRs, spikes, registros | `architecture.md`, `docs/adr/**`, `docs/protocol/**`, `docs/requirements.md`, `ROADMAP.md`, `spikes/**` | `lib/**` (lee), `design.md` | Decidir estructura, cerrar OQ/DP técnicas, diseñar protocolo |
