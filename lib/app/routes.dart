@@ -139,6 +139,7 @@ class _HomeState extends State<_Home> {
     presence: deps.session.presence,
     session: deps.session,
     captureLevels: deps.audioService.captureLevels,
+    receivedLevels: deps.audioService.playbackLevels,
     lastExitInfo: deps.lastExitInfo,
     onDismissExitInfo: deps.dismissLastExitInfo,
     onOpenBatterySettings: deps.foreground.openBatteryOptimizationSettings,

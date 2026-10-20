@@ -21,6 +21,9 @@ abstract interface class AudioService {
   /// Local normalized microphone RMS, at most 25 Hz; no audio samples.
   Stream<double> get captureLevels;
 
+  /// Normalized speaker playback RMS, at most 25 Hz; no audio samples.
+  Stream<double> get playbackLevels;
+
   /// Starts microphone capture and Opus encoding.
   /// [onFrame] is invoked for each Opus frame produced.
   Future<void> startCapture({
@@ -62,8 +65,24 @@ final class MemoryAudioService implements AudioService {
 
   final bool syntheticCapture;
 
+  final _captureLevels = StreamController<double>.broadcast();
+  final _playbackLevels = StreamController<double>.broadcast();
+
   @override
-  Stream<double> get captureLevels => const Stream<double>.empty();
+  Stream<double> get captureLevels => _captureLevels.stream;
+
+  @override
+  Stream<double> get playbackLevels => _playbackLevels.stream;
+
+  @visibleForTesting
+  void emitCaptureLevel(double level) {
+    if (!_captureLevels.isClosed) _captureLevels.add(level);
+  }
+
+  @visibleForTesting
+  void emitPlaybackLevel(double level) {
+    if (!_playbackLevels.isClosed) _playbackLevels.add(level);
+  }
 
   var _capturing = false;
   var _playing = false;
@@ -104,6 +123,7 @@ final class MemoryAudioService implements AudioService {
     _capturing = false;
     _captureTimer?.cancel();
     _captureTimer = null;
+    if (!_captureLevels.isClosed) _captureLevels.add(0);
   }
 
   @override
@@ -129,6 +149,7 @@ final class MemoryAudioService implements AudioService {
   Future<void> stopPlayback() async {
     _playing = false;
     playedFrames.clear();
+    if (!_playbackLevels.isClosed) _playbackLevels.add(0);
   }
 
   @override
@@ -138,6 +159,8 @@ final class MemoryAudioService implements AudioService {
   Future<void> dispose() async {
     await stopCapture();
     await stopPlayback();
+    await _captureLevels.close();
+    await _playbackLevels.close();
   }
 }
 
@@ -149,9 +172,16 @@ final class PlatformAudioService implements AudioService {
 
   final NativeAudio? _native;
   final _levels = StreamController<double>.broadcast();
+  final _playbackLevels = StreamController<double>.broadcast();
 
   @override
   Stream<double> get captureLevels => _levels.stream;
+
+  @override
+  Stream<double> get playbackLevels => _playbackLevels.stream;
+
+  Timer? _playbackTimer;
+  final _playbackMeter = VoiceLevelMeter();
 
   var _capturing = false;
   var _playing = false;
@@ -264,6 +294,15 @@ final class PlatformAudioService implements AudioService {
     );
     if (err == 0) {
       _playing = true;
+      _playbackTimer?.cancel();
+      _playbackTimer = Timer.periodic(const Duration(milliseconds: 40), (_) {
+        if (!_playing || _native == null) return;
+        if (_playbackLevels.hasListener) {
+          final ms = native.rxMeanSquare();
+          final level = _playbackMeter.updateMeanSquare(ms);
+          _playbackLevels.add(level);
+        }
+      });
     }
   }
 
@@ -286,7 +325,10 @@ final class PlatformAudioService implements AudioService {
   Future<void> stopPlayback() async {
     if (!_playing) return;
     _playing = false;
+    _playbackTimer?.cancel();
+    _playbackTimer = null;
     _native?.rxStop();
+    if (!_playbackLevels.isClosed) _playbackLevels.add(0);
   }
 
   @override
@@ -299,7 +341,10 @@ final class PlatformAudioService implements AudioService {
   Future<void> dispose() async {
     await stopCapture();
     await stopPlayback();
+    _playbackTimer?.cancel();
+    _playbackTimer = null;
     await _levels.close();
+    await _playbackLevels.close();
   }
 }
 

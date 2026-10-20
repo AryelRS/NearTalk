@@ -281,7 +281,7 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
 
 - Breves (100–300 ms), funcionales (comunican cambio de estado o jerarquía), preferentemente implícitas
   (`AnimatedContainer`, `AnimatedSwitcher`, `AnimatedOpacity`, `FadeTransition`).
-- Ninguna animación decorativa continua. En reposo el PTT permanece quieto. Durante transmisión, las barras
+- Ninguna animación decorativa continua. En reposo el PTT permanece quieto. Durante transmisión y recepción de voz, las barras
   laterales y el aro representan amplitud real; el cronómetro se actualiza 1 vez/s.
 - **Reducción de movimiento:** toda duración pasa por `motionDuration(context, d)` (`lib/app/theme/motion.dart`),
   que devuelve `Duration.zero` si `MediaQuery.disableAnimationsOf(context)` es `true`.
@@ -292,8 +292,9 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
   lista de contactos.
   El aro puede variar como máximo un 4 % con ese mismo nivel. Con movimiento reducido las barras y el aro
   reactivo se mantienen estáticos. Son feedback funcional sin efectos GPU costosos; no requieren allowlist.
-- Conectando muestra progreso localizado; recibiendo usa altavoz e índigo. Sin medición entrante, la vista
-  conserva una API de nivel y no simula barras de voz. Zumbido futuro: ≤ 600 ms, una vez.
+- Conectando muestra progreso localizado; recibiendo usa altavoz e índigo (`scheme.tertiary`), con barras y aro reactivos
+  a la voz entrante (`receivedLevels`). En recepción en solo aviso o sin medición entrante, las barras permanecen inactivas.
+  Zumbido futuro: ≤ 600 ms, una vez.
 
 ## 8. Rendimiento gráfico: regla de efectos GPU
 

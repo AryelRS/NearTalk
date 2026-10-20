@@ -40,6 +40,7 @@ class HomeScreen extends StatefulWidget {
     this.session,
     this.sessionState,
     this.captureLevels,
+    this.receivedLevels,
     this.lastExitInfo,
     this.onDismissExitInfo,
     this.onOpenBatterySettings,
@@ -67,6 +68,7 @@ class HomeScreen extends StatefulWidget {
   /// Overrides [session]'s state (tests and previews).
   final ValueListenable<SessionState>? sessionState;
   final Stream<double>? captureLevels;
+  final Stream<double>? receivedLevels;
   final ValueListenable<ExitInfo?>? lastExitInfo;
   final VoidCallback? onDismissExitInfo;
   final VoidCallback? onOpenBatterySettings;
@@ -270,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         target: target,
                         sessionState: state,
                         captureLevels: widget.captureLevels,
+                        receivedLevels: widget.receivedLevels,
                         presence: presence[base64.encode(target.publicKey)],
                         side: side,
                         pttDiameter: (shortest * 0.3).clamp(

@@ -78,7 +78,7 @@ libsodium y fallan sin `make`, y además dejan a medias la caché del hook (borr
 | TD-025 | **Resuelta el 2026-10-19.** Detección: `isInCall` (modo de `AudioManager` distinto de `NORMAL`, sin permisos; un error cuenta como llamada) rellena `inPhoneCall`; `decideVoice` rechaza y `STATUS` responde `unavailable`. Durante la recepción: cada `RX_REPORT` relee el dispositivo y la corta si empieza una llamada o el DND del sistema. Tras la llamada: mientras dura y hay canales confirmados, el dispositivo se relee cada 5 s para avisar del final. Verificada en el Redmi con una llamada VoIP real (`MODE_IN_COMMUNICATION`), sin falsos positivos con el audio propio. Residuales (T-17): hasta ~1 s de voz sobre una llamada que empieza a mitad; VoIP que no cambia el modo; ningún aviso en la UI si otra app deja el modo atascado. | MVP 1 | ✅ |
 | TD-026 | **Resuelta el 2026-10-19.** `ContactsRepository.put` construye cada contacto desde su valor actual, y `save`, `update` y `remove` se apoyan en él. El emparejamiento no pisa un bloqueo, un borrado ni un `UNPAIR` recibidos mientras tanto: `_commit` aborta ante un `unpaired` nuevo, y `_markPaired` y `_end` solo tocan el registro de esa conversación. Una revocación no guardada se reintenta a los 2 s, 10 s, 1 min y 5 min. Regresiones que fallan sin la corrección. Residual (R-022): agotados los reintentos, se pierde al reiniciar. | F1.3/F1.6 | ✅ |
 | TD-027 | Conexión saliente (§7.1): faltan los reintentos de despertar a 300 y 700 ms (R-020, pendiente de medir) y acotar cada intento al plazo restante de 3 s, así que un fallo puede tardar ~5 s en mostrarse. Con 32 canales, un handshake repetido expulsa el canal sin confirmar más antiguo, que puede ser una sonda de un 0.0.2 (T-41). | TD-023 | F2 |
-| TD-028 | Refinamiento visual PTT del 2026-10-20: verificar RMS con voz real/silencio y perfilar UI/CPU en Android. Perfilado parcial 2026-10-20 en Redmi/HONOR: integridad y limpieza pasan; raster HONOR p90 8,151 ms y muestras CPU requieren seguimiento. Falta voz/silencio controlados y repintados; ver docs/performance-budget.md. RX no simula amplitud. | UI posterior al MVP 1 | Antes de cerrar validación del rediseño |
+| TD-028 | Refinamiento visual PTT del 2026-10-20: verificar RMS con voz real/silencio y perfilar UI/CPU en Android. Perfilado parcial 2026-10-20 en Redmi/HONOR: integridad y limpieza pasan; raster HONOR p90 8,151 ms y muestras CPU requieren seguimiento. Amplitud real conectada en TX y RX (`nt_rx_mean_square` y `AudioService.playbackLevels`); barras y aro reactivos en ambos sentidos. Falta voz/silencio controlados en dispositivos y seguimiento raster. | UI posterior al MVP 1 | Antes de cerrar validación del rediseño |
 
 ## Riesgos activos principales
 
@@ -93,6 +93,23 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Retroalimentación visual de voz en recepción (RX) y emisor (TX)
+
+- **Fase y objetivo:** F2.1 / TD-028; conectar amplitud real y respuesta de barras (`VoiceLevelVisualizer`) y aro (`Transform.scale`) tanto en el emisor como en el receptor.
+- **Trabajo completado:**
+  - En `android/app/src/main/cpp/ntaudio.c`: cálculo de `frame_square` en cada frame decodificado y limitado en `next_frame`; actualización thread-safe de `rx.mean_square`; reseteo en parada, silencio y fin; función exportada `nt_rx_mean_square()`.
+  - En `lib/core/audio/native_audio.dart`: enlace FFI a `nt_rx_mean_square`.
+  - En `lib/core/audio/audio_service.dart`: añadido `playbackLevels` en `AudioService`. `PlatformAudioService` ejecuta sondeo a 25 Hz (40 ms) con `VoiceLevelMeter` y emite niveles normalizados (0..1) al reproductor. `MemoryAudioService` soporta emisión controlada y reseteo en stop.
+  - En UI (`lib/features/home/ui/home_screen.dart`, `ptt_dock.dart`, `ptt_button.dart` y `routes.dart`): canalización de `receivedLevels` desde `deps.audioService.playbackLevels` hasta `PttButton`. En recepción (`SessionReceiving`, `notifyOnly: false`), las barras laterales y el aro escalan de forma idéntica a la transmisión, usando el color `tertiary` (índigo).
+  - En tests: ampliados `audio_service_test.dart` y `voice_feedback_test.dart` con verificación de respuesta en emisor y receptor (barras y aro escalando hasta 1.04), reducción de movimiento y desuscripción.
+- **Archivos modificados:** `android/app/src/main/cpp/ntaudio.c`, `lib/core/audio/native_audio.dart`, `lib/core/audio/audio_service.dart`, `lib/features/home/ui/home_screen.dart`, `lib/features/home/ui/widgets/ptt_dock.dart`, `lib/app/routes.dart`, `test/core/audio/audio_service_test.dart`, `test/features/home/voice_feedback_test.dart`, `architecture.md`, `design.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`.
+- **Decisiones:** RX usa la misma escala (1 + level * 0.04) y visualizador que TX, respetando tokens Material 3 (`scheme.tertiary` en RX, `onAir.container` en TX). La energía se calcula sobre el frame limitado sin persistencia ni envío por red.
+- **Problemas:** ninguno; pruebas automáticas y guardrails pasan al 100 %.
+- **Deuda:** TD-028 avanza al resolver la medición RX; queda pendiente la validación en dispositivo físico con voz controlada.
+- **Pruebas:** `tool/check.sh` verde (guardrails, format, analyze, 744 tests pasan, 1 omitido exclusivo de Linux).
+- **Siguiente tarea:** comprobación en los dispositivos Redmi y HONOR conectados de la respuesta de barras y aro en RX, y continuar con la validación de F2.1.
+- **Bloqueos:** ninguno para desarrollo local.
 
 ### 2026-10-20 — Perfilado parcial TD-028 en dos dispositivos
 

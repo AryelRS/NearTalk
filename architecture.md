@@ -91,7 +91,9 @@ los bordes por reescribir.
   vez por frame y dirección.
 - **Medidor visual local:** la energía del mismo frame PCM TX acompaña sus metadatos FFI, sin viajar en el
   paquete Opus. El isolate normaliza/suaviza a ≤25 Hz y `AudioService.captureLevels` publica solo escalares
-  efímeros para el PTT; la UI escucha en el subárbol visual, sin otro micrófono. RX no mide amplitud todavía.
+  efímeros para el PTT; en recepción (RX), cada frame decodificado y limitado calcula su energía PCM y `AudioService.playbackLevels`
+  publica la amplitud en tiempo real a ≤25 Hz para retroalimentación en receptor; la UI escucha en el subárbol visual `_VoiceFeedback`,
+  sin repintar la lista de contactos.
 - **Muerte del proceso:** el servicio se reinicia (`START_STICKY`) en estado conservador; nunca reanuda audio.
 - **Validación obligatoria:** spike F0.4 (R-001). Si falla, alternativa documentada en ADR-0002: motor completo en
   Kotlin con Flutter solo como UI.

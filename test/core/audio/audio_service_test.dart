@@ -77,4 +77,31 @@ void main() {
       expect(audio.playedFrames, isEmpty);
     },
   );
+
+  test('MemoryAudioService emits levels and resets on stop', () async {
+    final audio = MemoryAudioService();
+    final captureValues = <double>[];
+    final playbackValues = <double>[];
+
+    final cSub = audio.captureLevels.listen(captureValues.add);
+    final pSub = audio.playbackLevels.listen(playbackValues.add);
+
+    audio.emitCaptureLevel(0.42);
+    audio.emitPlaybackLevel(0.85);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(captureValues, [0.42]);
+    expect(playbackValues, [0.85]);
+
+    await audio.stopCapture();
+    await audio.stopPlayback();
+
+    await Future<void>.delayed(Duration.zero);
+    expect(captureValues, [0.42, 0.0]);
+    expect(playbackValues, [0.85, 0.0]);
+
+    await cSub.cancel();
+    await pSub.cancel();
+    await audio.dispose();
+  });
 }

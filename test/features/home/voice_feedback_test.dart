@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neartalk/app/theme/status_colors.dart';
 import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/policy/policy.dart';
 import 'package:neartalk/core/protocol/control.dart';
@@ -17,6 +18,7 @@ import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/shared/widgets/contact_tile.dart';
 import 'package:neartalk/shared/widgets/ptt_button.dart';
+import 'package:neartalk/shared/widgets/signal_rings.dart';
 import 'package:neartalk/shared/widgets/voice_level_visualizer.dart';
 
 import '../../test_app.dart';
@@ -43,6 +45,7 @@ void main() {
   late ValueNotifier<ReceiveState> reception;
   late ValueNotifier<SessionState> session;
   late StreamController<double> levels;
+  late StreamController<double> rxLevels;
   late ValueNotifier<Map<String, StatusState>> presence;
   const captureKey = ValueKey('voice-feedback-preview');
 
@@ -65,12 +68,14 @@ void main() {
     reception = ValueNotifier(ReceiveState.available);
     session = ValueNotifier(const SessionIdle());
     levels = StreamController<double>.broadcast();
+    rxLevels = StreamController<double>.broadcast();
     presence = ValueNotifier({
       base64.encode(contacts.value.first.publicKey): StatusState.available,
     });
   });
   tearDown(() async {
     await levels.close();
+    await rxLevels.close();
     contacts.dispose();
     reception.dispose();
     session.dispose();
@@ -93,6 +98,7 @@ void main() {
         receiveState: reception,
         sessionState: session,
         captureLevels: levels.stream,
+        receivedLevels: rxLevels.stream,
         presence: presence,
         onPair: () {},
         onRename: (_, _) async => true,
@@ -106,27 +112,60 @@ void main() {
     dark: dark,
   );
 
+  double getRingScale(WidgetTester tester) {
+    // Inside PttButton -> _VoiceFeedback, the child containing SignalRings is wrapped in Transform.scale
+    final transforms = tester.widgetList<Transform>(
+      find.descendant(
+        of: find.byType(PttButton),
+        matching: find.byType(Transform),
+      ),
+    );
+    // Find the one that wraps SignalRings
+    for (final t in transforms) {
+      if (t.child is Stack || t.child is SignalRings) {
+        return t.transform.storage[0];
+      }
+    }
+    return 1.0;
+  }
+
   testWidgets(
-    'real levels repaint feedback without rebuilding contacts; stop unsubscribes',
+    'transmitter (emisor) responds to captureLevels in bars and ring; stop unsubscribes',
     (tester) async {
       session.value = talking();
       await tester.pumpWidget(home());
       final tile = tester.widget<ContactTile>(find.byType(ContactTile).first);
+
+      // Sound amplitude emitted from mic
       levels.add(0.75);
       await tester.pump();
-      expect(
-        tester
-            .widget<VoiceLevelVisualizer>(
-              find.byType(VoiceLevelVisualizer).first,
-            )
-            .level,
-        0.75,
-      );
+
+      // Bars respond to level
+      final visualizers = tester
+          .widgetList<VoiceLevelVisualizer>(find.byType(VoiceLevelVisualizer))
+          .toList();
+      expect(visualizers.length, 2, reason: 'left and right mirrored bars');
+      expect(visualizers[0].level, 0.75);
+      expect(visualizers[1].level, 0.75);
+      expect(visualizers[1].mirrored, isTrue);
+
+      // Ring responds to sound (scale 1 + 0.75 * 0.04 = 1.03)
+      final scale = getRingScale(tester);
+      expect(scale, closeTo(1.03, 0.001));
+
+      // Visualizer uses onAir container color in transmission
+      final BuildContext context = tester.element(find.byType(PttButton));
+      final expectedColor = StatusColors.of(context).onAir.container;
+      expect(visualizers[0].color, expectedColor);
+
+      // Contact list is not rebuilt on level updates
       expect(
         tester.widget<ContactTile>(find.byType(ContactTile).first),
         same(tile),
       );
       expect(levels.hasListener, isTrue);
+
+      // Ending session clears feedback and unsubscribes
       session.value = const SessionIdle();
       await tester.pump();
       expect(levels.hasListener, isFalse);
@@ -137,26 +176,48 @@ void main() {
   );
 
   testWidgets(
-    'receiving has no inherited TX amplitude; silent reception has no active visualizer',
+    'receiver (receptor) responds to receivedLevels in bars and ring',
     (tester) async {
-      session.value = talking();
-      await tester.pumpWidget(home());
-      levels.add(1);
-      await tester.pump();
       session.value = SessionReceiving(
         contact: contacts.value[1],
         sessionId: 2,
         notifyOnly: false,
       );
-      await tester.pump();
+      await tester.pumpWidget(home());
+
+      // Initial silence: visualizer is present with level 0, scale 1.0
+      expect(find.byType(VoiceLevelVisualizer), findsNWidgets(2));
       expect(
         tester
             .widget<VoiceLevelVisualizer>(
               find.byType(VoiceLevelVisualizer).first,
             )
             .level,
-        0,
+        0.0,
       );
+      expect(getRingScale(tester), closeTo(1.0, 0.001));
+
+      // Sound arrives on speaker / RX
+      rxLevels.add(0.8);
+      await tester.pump();
+
+      // Bars respond to sound
+      final visualizers = tester
+          .widgetList<VoiceLevelVisualizer>(find.byType(VoiceLevelVisualizer))
+          .toList();
+      expect(visualizers[0].level, 0.8);
+      expect(visualizers[1].level, 0.8);
+
+      // Ring responds to sound (scale 1 + 0.8 * 0.04 = 1.032)
+      final scale = getRingScale(tester);
+      expect(scale, closeTo(1.032, 0.001));
+
+      // Visualizer uses tertiary (receiving) color
+      final BuildContext context = tester.element(find.byType(PttButton));
+      final expectedColor = Theme.of(context).colorScheme.tertiary;
+      expect(visualizers[0].color, expectedColor);
+
+      // Receiver button icon and label
       expect(
         find.descendant(
           of: find.byType(PttButton),
@@ -168,6 +229,43 @@ void main() {
         find.widgetWithText(PttButton, 'Oficina está hablando'),
         findsOneWidget,
       );
+
+      // Ending reception resets
+      session.value = const SessionIdle();
+      await tester.pump();
+      expect(rxLevels.hasListener, isFalse);
+      expect(find.byType(VoiceLevelVisualizer), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'receiving has no inherited TX amplitude; silent reception has no active visualizer',
+    (tester) async {
+      session.value = talking();
+      await tester.pumpWidget(home());
+      levels.add(1);
+      await tester.pump();
+
+      // Switch to active voice reception without incoming amplitude yet
+      session.value = SessionReceiving(
+        contact: contacts.value[1],
+        sessionId: 2,
+        notifyOnly: false,
+      );
+      await tester.pump();
+
+      // Does not inherit the 1.0 TX level
+      expect(
+        tester
+            .widget<VoiceLevelVisualizer>(
+              find.byType(VoiceLevelVisualizer).first,
+            )
+            .level,
+        0,
+      );
+      expect(getRingScale(tester), closeTo(1.0, 0.001));
+
+      // Silent reception (notifyOnly: true) disables the visualizer completely
       session.value = SessionReceiving(
         contact: contacts.value[1],
         sessionId: 2,
@@ -185,25 +283,52 @@ void main() {
     },
   );
 
-  testWidgets('reduced motion clears amplitude and cancels its subscription', (
-    tester,
-  ) async {
-    session.value = talking();
-    await tester.pumpWidget(home());
-    levels.add(1);
-    await tester.pump();
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await tester.pump();
-    expect(levels.hasListener, isFalse);
-    expect(
-      tester
-          .widget<VoiceLevelVisualizer>(find.byType(VoiceLevelVisualizer).first)
-          .level,
-      0,
-    );
-  });
+  testWidgets(
+    'reduced motion clears amplitude and cancels subscriptions in both directions',
+    (tester) async {
+      // 1. Transmitter with reduced motion
+      session.value = talking();
+      await tester.pumpWidget(home());
+      levels.add(1);
+      await tester.pump();
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+
+      expect(levels.hasListener, isFalse);
+      expect(
+        tester
+            .widget<VoiceLevelVisualizer>(
+              find.byType(VoiceLevelVisualizer).first,
+            )
+            .level,
+        0,
+      );
+      expect(getRingScale(tester), closeTo(1.0, 0.001));
+
+      // 2. Receiver with reduced motion
+      session.value = SessionReceiving(
+        contact: contacts.value.first,
+        sessionId: 1,
+        notifyOnly: false,
+      );
+      await tester.pump();
+      expect(rxLevels.hasListener, isFalse);
+      expect(
+        tester
+            .widget<VoiceLevelVisualizer>(
+              find.byType(VoiceLevelVisualizer).first,
+            )
+            .level,
+        0,
+      );
+      expect(getRingScale(tester), closeTo(1.0, 0.001));
+    },
+  );
 
   for (final dark in [false, true]) {
     for (final scale in [1.0, 2.0]) {
@@ -234,6 +359,7 @@ void main() {
           session.value = entry.value;
           await tester.pump();
           levels.add(0.7);
+          rxLevels.add(0.7);
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull, reason: entry.key);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

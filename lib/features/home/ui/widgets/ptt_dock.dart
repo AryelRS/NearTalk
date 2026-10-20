@@ -20,6 +20,7 @@ class PttDock extends StatelessWidget {
     required this.target,
     required this.sessionState,
     this.captureLevels,
+    this.receivedLevels,
     required this.presence,
     required this.side,
     required this.pttDiameter,
@@ -32,6 +33,7 @@ class PttDock extends StatelessWidget {
   final Contact target;
   final SessionState sessionState;
   final Stream<double>? captureLevels;
+  final Stream<double>? receivedLevels;
   final StatusState? presence;
 
   /// Beside the list (wide windows) instead of below it.
@@ -104,6 +106,7 @@ class PttDock extends StatelessWidget {
                     child: PttButton(
                       sessionState: state,
                       captureLevels: captureLevels,
+                      receivedLevels: receivedLevels,
                       contactName: name,
                       blocked: target.policy.blocked,
                       enabled: target.status == PairingStatus.paired,

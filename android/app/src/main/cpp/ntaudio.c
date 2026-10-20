@@ -309,6 +309,7 @@ static struct {
   int64_t received, played, fec_frames, plc_frames, late, dup, too_far;
   int64_t underruns, decode_ns, decoded;
   int64_t out_peak, out_sq, out_n;
+  int64_t mean_square; // Local visual metering of decoded PCM
   uint8_t in[MAX_PACKET]; // staging area for Dart
   pthread_mutex_t m;
   int64_t lat[3 * MAX_SAMPLES];
@@ -424,6 +425,7 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
   rx.decoded++;
   if (r != FRAME) memset(rx.pcm, 0, sizeof rx.pcm);
 
+  int64_t frame_square = 0;
   // Soft limiter to prevent acoustic clipping or loud feedback pops (R-019)
   for (int j = 0; j < FRAME; j++) {
     int32_t val = rx.pcm[j];
@@ -434,6 +436,7 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
     int64_t abs_v = val < 0 ? -val : val;
     if (abs_v > rx.out_peak) rx.out_peak = abs_v;
     rx.out_sq += abs_v * abs_v;
+    frame_square += (int64_t)rx.pcm[j] * rx.pcm[j];
   }
   rx.out_n += FRAME;
 
@@ -452,7 +455,13 @@ static int next_frame(AAudioStream *s, int64_t out_pos) {
       rx.nlat++;
     }
   }
-  if (rx.mute) memset(rx.pcm, 0, sizeof rx.pcm);
+  if (rx.mute) {
+    memset(rx.pcm, 0, sizeof rx.pcm);
+    frame_square = 0;
+  }
+  pthread_mutex_lock(&rx.m);
+  rx.mean_square = frame_square / FRAME;
+  pthread_mutex_unlock(&rx.m);
   rx.pcm_off = 0;
   rx.pcm_len = FRAME;
   return 1;
@@ -465,6 +474,9 @@ static aaudio_data_callback_result_t on_play(AAudioStream *s, void *user,
   for (int i = 0; i < n;) {
     if (rx.pcm_off == rx.pcm_len && !next_frame(s, rx.pos + i)) {
       memset(out + i, 0, (size_t)(n - i) * sizeof(int16_t));
+      pthread_mutex_lock(&rx.m);
+      rx.mean_square = 0;
+      pthread_mutex_unlock(&rx.m);
       break;
     }
     int k = rx.pcm_len - rx.pcm_off;
@@ -499,6 +511,7 @@ int32_t nt_rx_start(int32_t target_frames, int32_t fec, int32_t mute,
   rx.late = rx.dup = rx.too_far = rx.decode_ns = rx.decoded = rx.nlat = 0;
   rx.underruns = 0;
   rx.out_peak = rx.out_sq = rx.out_n = 0;
+  rx.mean_square = 0;
 
   AAudioStreamBuilder *b = builder(AAUDIO_DIRECTION_OUTPUT);
   if (!b) return -999;
@@ -556,6 +569,7 @@ const int64_t *nt_rx_stop(void) {
   rx_stats[22] = rx.target;
 
   // Zero-memory hygiene (ADR-0005)
+  rx.mean_square = 0;
   memset(rx.jb, 0, sizeof rx.jb);
   memset(rx.pcm, 0, sizeof rx.pcm);
   memset(rx.in, 0, sizeof rx.in);
@@ -564,3 +578,11 @@ const int64_t *nt_rx_stop(void) {
 }
 
 const int64_t *nt_rx_latency(void) { return rx.lat; }
+
+
+int64_t nt_rx_mean_square(void) {
+  pthread_mutex_lock(&rx.m);
+  int64_t ms = rx.mean_square;
+  pthread_mutex_unlock(&rx.m);
+  return ms;
+}

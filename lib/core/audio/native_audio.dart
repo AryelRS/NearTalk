@@ -42,6 +42,10 @@ final class NativeAudio {
         'nt_rx_end',
         isLeaf: true,
       ),
+      rxMeanSquare = lib.lookupFunction<Int64 Function(), int Function()>(
+        'nt_rx_mean_square',
+        isLeaf: true,
+      ),
       txData = _bytes(lib, 'nt_tx_data').asTypedList(maxAudioPacket),
       rxBuffer = _bytes(lib, 'nt_rx_buffer').asTypedList(maxAudioPacket),
       _txMeta = lib.lookupFunction<_LongsFn, _LongsFn>(
@@ -84,6 +88,7 @@ final class NativeAudio {
   rxStart;
   final void Function(int seq, int captureNs, int len) rxPush;
   final void Function(int lastSeq) rxEnd;
+  final int Function() rxMeanSquare;
 
   final Uint8List txData;
   final Uint8List rxBuffer;
