@@ -9,6 +9,7 @@ import 'package:neartalk/features/home/ui/home_screen.dart';
 import 'package:neartalk/features/onboarding/ui/onboarding_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_screen.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
+import 'package:neartalk/features/settings/ui/listening_settings_screen.dart';
 
 /// Typed routes (ADR-0004). Features never import each other: navigation
 /// between them is wired here and passed to screens as callbacks.
@@ -32,6 +33,19 @@ abstract final class Routes {
       onDone: () => Navigator.of(context).pop(),
     ),
   );
+
+  static Route<void> listeningSettings(AppDependencies deps) =>
+      MaterialPageRoute(
+        builder: (_) => ListeningSettingsScreen(
+          contacts: deps.contacts.contacts,
+          onSetAlwaysListen: (contact, alwaysListen) async =>
+              await deps.contacts.setAlwaysListen(
+                    contact.publicKey,
+                    alwaysListen,
+                  )
+                  is Ok,
+        ),
+      );
 }
 
 class _Onboarding extends StatelessWidget {
@@ -97,9 +111,14 @@ class _HomeState extends State<_Home> {
   }
 
   Future<void> _pair() async {
+    await _open(Routes.pairing(deps));
+  }
+
+  Future<void> _open(Route<void> route) async {
+    if (_covered) return;
     _covered = true;
     _syncVisible();
-    await Navigator.of(context).push(Routes.pairing(deps));
+    await Navigator.of(context).push(route);
     _covered = false;
     if (mounted) _syncVisible();
   }
@@ -124,6 +143,7 @@ class _HomeState extends State<_Home> {
     onDismissExitInfo: deps.dismissLastExitInfo,
     onOpenBatterySettings: deps.foreground.openBatteryOptimizationSettings,
     onPair: _pair,
+    onSettings: () => _open(Routes.listeningSettings(deps)),
     onRename: (contact, alias) async =>
         await deps.contacts.rename(contact.publicKey, alias) is Ok,
     onSetReceiveState: (state) async =>

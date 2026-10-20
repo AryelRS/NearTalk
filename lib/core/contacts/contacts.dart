@@ -243,6 +243,31 @@ final class ContactsRepository {
         (c) => c.copyWith(policy: c.policy.copyWith(favorite: favorite)),
       );
 
+  /// Sets only the pair of listening permissions chosen explicitly in DP-018.
+  /// Re-read inside the mutation queue so a newer block or favorite survives.
+  Future<Result<void>> setAlwaysListen(
+    Uint8List publicKey,
+    bool alwaysListen,
+  ) async {
+    var eligible = false;
+    final result = await update(publicKey, (current) {
+      if (current.status != PairingStatus.paired) return current;
+      eligible = true;
+      return current.copyWith(
+        policy: current.policy.copyWith(
+          liveVoice: alwaysListen ? LiveVoice.allow : LiveVoice.askOrBlock,
+          lockedScreen: alwaysListen
+              ? LockedScreenOutput.speaker
+              : LockedScreenOutput.notifyOnly,
+        ),
+      );
+    });
+    if (result is Err<void>) return result;
+    return eligible
+        ? const Ok(null)
+        : const Err(UnexpectedFailure('contact_unavailable'));
+  }
+
   /// Updates the per-contact policy (spec §5).
   Future<Result<void>> updatePolicy(
     Uint8List publicKey,

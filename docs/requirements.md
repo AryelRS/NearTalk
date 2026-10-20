@@ -194,6 +194,7 @@ La **regla de decisión final** (spec §20) se aplica a toda propuesta nueva (ve
 | AS-023 | Las versiones 0.0.x (no distribuibles) no garantizan entre sí más compatibilidad que el fallo seguro de NFR-006. La errata `STATUS_ACK` (protocolo v1 revisión 4, §7.3; T-41) se aplica sin cambiar `version`: un 0.0.2 ignora `STATUS_ACK`, y a un iniciador 0.0.2 un respondedor nuevo no le reenvía cambios de `STATUS` hasta su primer `CONTROL` válido, así que su presencia puede quedar obsoleta hasta que cierre el canal (30 s) y vuelva a sondear. Se acepta porque los dos teléfonos de prueba se actualizan juntos; PTT no se ve afectado. | Cierre del MVP 1 (TD-023, T-41) | F1.9 |
 | AS-024 | Con la pantalla bloqueada, `Escuchar` (solo para contactos que preguntan) no exige desbloquear, como prevé ADR-0014 y como se aplicó el 2026-10-15. El propietario no lo mencionó al aprobar DP-017. Coste aceptado: quien tenga el teléfono bloqueado puede oír esa voz en vivo (T-42). | DP-017 (2026-10-19) | F2.1 |
 | AS-025 | Rediseño PTT solicitado por el propietario (2026-10-20): el medidor local usa RMS del mismo frame PCM TX; puerta inicial de −50 dBFS, rango −50…−6 dBFS y suavizado 0,70/0,30 a un máximo de 25 Hz. Son valores visuales iniciales a calibrar en dispositivo, sin afectar audio ni política. RX admite un stream normalizado opcional, sin fingir amplitud cuando no existe. | Petición visual del propietario | UI posterior al MVP 1 |
+| AS-026 | En F2.1, las listas de DP-018 agrupan únicamente los pares exactos allow+speaker y ask_or_block+notify_only de contactos emparejados. Las combinaciones individuales restantes se muestran en «Otros permisos» sin normalizarlas; Favoritos y Bloqueado se conservan. Cambiar de lista modifica solo esos dos permisos desde el contacto vigente. | Compatibilidad con editor individual existente y DP-018 | F2.1 |
 
 ## 6. Registro: Open Questions
 
@@ -222,7 +223,7 @@ cambia la decisión en silencio). DP-017 y DP-018 se aprobaron el 2026-10-19.
 | ID | Decisión | Resolución | Formalizada en |
 |---|---|---|---|
 | DP-001 | Nombre del producto | **NearTalk**, definitivo. Nombre técnico de repositorio/paquete: `neartalk`. | ADR-0012 |
-| DP-002 | Package ID / `applicationId` | `org.neartalk.neartalk` **solo provisional para desarrollo**; centralizado en `android/gradle.properties`; Gradle impide releases publicables mientras sea provisional; no se asume ningún dominio. **Bloqueo obligatorio de F1.9.** Inmutable una vez publicado. | ADR-0012 |
+| DP-002 | Package ID / `applicationId` | `org.neartalk.neartalk` **solo provisional para desarrollo**; centralizado en `android/gradle.properties`; Gradle impide releases publicables mientras sea provisional; no se asume ningún dominio. **Pendiente; el propietario pospone identidad/firma hasta el final del proyecto (2026-10-20).** Sigue siendo requisito obligatorio antes de publicar; no bloquea F2/F3. Inmutable una vez publicado. | ADR-0012 |
 | DP-003 | Licencia y contribución | App `GPL-3.0-or-later` (`LICENSE`); módulos de biblioteca independientes `MPL-2.0`; SPDX por archivo; **DCO** (`Signed-off-by`); sin CLA. | ADR-0013 |
 | DP-004 | Alcance PTT v0.1 | Estrictamente **1:1**; modelo de sesión por `session_id` que no impide multiparte en F2. | ADR-0015 |
 | DP-005 | Pantalla bloqueada por defecto | **`notify_only`**. | ADR-0014 |

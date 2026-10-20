@@ -10,6 +10,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Added
 
+- F2.1 / DP-018: consentimiento explícito de escucha al completar un emparejamiento y Ajustes de voz con
+  «Escuchar siempre» y «Preguntar siempre», independientes de Favoritos. Las políticas individuales restantes
+  se conservan en «Otros permisos». Cancelar o fallar al guardar no concede permisos de voz.
+
 - Visualizador de voz PTT con barras laterales y aro reactivo al RMS de la captura existente, limitado a
   25 Hz, suavizado y con puerta de ruido; sin animación en reposo ni captura adicional. Recepción audible
   diferenciada con altavoz índigo; API de amplitud entrante preparada sin simular actividad.

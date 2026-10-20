@@ -316,6 +316,18 @@ En PR verifica además la firma DCO de cada commit.
 
 ## 12. Regresión y validación previa a release
 
+F2.1 / DP-018: pruebas en `test/features/pairing/pairing_view_model_test.dart`,
+`test/features/settings/listening_settings_screen_test.dart`, `test/shared/widgets/listening_preference_dialog_test.dart`,
+`test/app/listening_settings_route_test.dart` y `test/core/contacts/contacts_test.dart` cubren consentimiento,
+cancelación, reintento, cambios concurrentes de bloqueo/favoritos, revocación, listas y navegación.
+Capturas opcionales de los tests del diálogo/Ajustes con `--dart-define=CAPTURE_UI=true` y
+`--dart-define=FLUTTER_FONT_DIR=<SDK Flutter>/bin/cache/artifacts/material_fonts` en `build/f21-review/`.
+
+Validación física F2.1 pendiente: emparejar dos dispositivos y comprobar que antes de confirmar no suena voz
+automáticamente; Sí permite sonido en vivo con pantalla bloqueada; No exige «Escuchar», también tras desbloquear.
+Cambiar de lista y reiniciar para comprobar persistencia; Favoritos, bloqueo, No molestar y llamada mantienen
+prioridad. Terminar la transmisión debe retirar la notificación, sin audio guardado ni reproducción diferida.
+
 El refinamiento PTT tiene regresiones en `test/features/home/voice_feedback_test.dart`: separación de rebuilds,
 cancelación del medidor, TX→RX sin amplitud heredada, recepción silenciosa, movimiento reducido y los cuatro
 estados a 320×640, claro/oscuro y texto 100/200 %. El medidor se prueba en `test/core/audio/audio_service_test.dart`.

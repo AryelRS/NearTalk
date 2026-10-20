@@ -47,6 +47,7 @@ class HomeScreen extends StatefulWidget {
     this.onStopTransmission,
     this.permissions = const RuntimePermissions(),
     required this.onPair,
+    this.onSettings,
     required this.onRename,
     required this.onSetReceiveState,
     required this.onToggleFavorite,
@@ -75,6 +76,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onStopTransmission;
   final RuntimePermissions permissions;
   final VoidCallback onPair;
+  final VoidCallback? onSettings;
 
   /// Saves a new local name for [contact]; the peer never sees it.
   final Future<bool> Function(Contact contact, String alias) onRename;
@@ -222,6 +224,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          if (widget.onSettings != null)
+            IconButton(
+              onPressed: widget.onSettings,
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: l10n.listeningSettingsTitle,
+            ),
           IconButton(
             onPressed: widget.onPair,
             icon: const Icon(Icons.qr_code_scanner),

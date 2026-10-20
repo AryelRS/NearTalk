@@ -1089,6 +1089,72 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Para cortarlo, pulsa No molestar o Bloquear.'**
   String get voiceNoticePlayingHint;
+
+  /// No description provided for @listeningSettingsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes de voz'**
+  String get listeningSettingsTitle;
+
+  /// No description provided for @listeningAlways.
+  ///
+  /// In es, this message translates to:
+  /// **'Escuchar siempre'**
+  String get listeningAlways;
+
+  /// No description provided for @listeningAsk.
+  ///
+  /// In es, this message translates to:
+  /// **'Preguntar siempre'**
+  String get listeningAsk;
+
+  /// No description provided for @listeningOther.
+  ///
+  /// In es, this message translates to:
+  /// **'Otros permisos'**
+  String get listeningOther;
+
+  /// No description provided for @listeningEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay contactos en esta lista'**
+  String get listeningEmpty;
+
+  /// No description provided for @listeningSettingsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Decide quién puede sonar automáticamente. Estas listas son independientes de Favoritos; los bloqueos y No molestar siguen teniendo prioridad.'**
+  String get listeningSettingsHint;
+
+  /// No description provided for @listeningConsentTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Escuchar siempre a {name}, también con la pantalla bloqueada?'**
+  String listeningConsentTitle(String name);
+
+  /// No description provided for @listeningConsentExplanation.
+  ///
+  /// In es, this message translates to:
+  /// **'Si eliges Sí y guardas, este contacto podrá hacer sonar su voz automáticamente, también con la pantalla bloqueada. Con No tendrás que pulsar Escuchar. Puedes cambiarlo en Ajustes de voz o en los permisos del contacto. Esto no cambia Favoritos ni desbloquea contactos; No molestar sigue teniendo prioridad.'**
+  String get listeningConsentExplanation;
+
+  /// No description provided for @listeningYes.
+  ///
+  /// In es, this message translates to:
+  /// **'Sí'**
+  String get listeningYes;
+
+  /// No description provided for @listeningNo.
+  ///
+  /// In es, this message translates to:
+  /// **'No'**
+  String get listeningNo;
+
+  /// No description provided for @listeningSaving.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardando…'**
+  String get listeningSaving;
 }
 
 class _AppLocalizationsDelegate

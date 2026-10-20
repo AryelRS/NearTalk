@@ -582,4 +582,41 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get voiceNoticePlayingHint =>
       'Para cortarlo, pulsa No molestar o Bloquear.';
+
+  @override
+  String get listeningSettingsTitle => 'Ajustes de voz';
+
+  @override
+  String get listeningAlways => 'Escuchar siempre';
+
+  @override
+  String get listeningAsk => 'Preguntar siempre';
+
+  @override
+  String get listeningOther => 'Otros permisos';
+
+  @override
+  String get listeningEmpty => 'No hay contactos en esta lista';
+
+  @override
+  String get listeningSettingsHint =>
+      'Decide quién puede sonar automáticamente. Estas listas son independientes de Favoritos; los bloqueos y No molestar siguen teniendo prioridad.';
+
+  @override
+  String listeningConsentTitle(String name) {
+    return '¿Escuchar siempre a $name, también con la pantalla bloqueada?';
+  }
+
+  @override
+  String get listeningConsentExplanation =>
+      'Si eliges Sí y guardas, este contacto podrá hacer sonar su voz automáticamente, también con la pantalla bloqueada. Con No tendrás que pulsar Escuchar. Puedes cambiarlo en Ajustes de voz o en los permisos del contacto. Esto no cambia Favoritos ni desbloquea contactos; No molestar sigue teniendo prioridad.';
+
+  @override
+  String get listeningYes => 'Sí';
+
+  @override
+  String get listeningNo => 'No';
+
+  @override
+  String get listeningSaving => 'Guardando…';
 }

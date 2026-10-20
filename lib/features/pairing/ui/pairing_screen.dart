@@ -2,11 +2,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:neartalk/app/theme/tokens.dart';
+import 'package:neartalk/core/contacts/contacts.dart';
 import 'package:neartalk/core/pairing/pairing.dart';
 import 'package:neartalk/features/pairing/ui/pairing_view_model.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_code_view.dart';
 import 'package:neartalk/features/pairing/ui/widgets/qr_scanner_view.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
+import 'package:neartalk/shared/widgets/listening_preference_dialog.dart';
 import 'package:neartalk/shared/widgets/notice_banner.dart';
 import 'package:neartalk/shared/widgets/state_view.dart';
 import 'package:neartalk/shared/window_size.dart';
@@ -179,7 +181,7 @@ class _Progress extends StatelessWidget {
         message: l10n.pairingDoneMessage(
           contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias,
         ),
-        action: FilledButton(onPressed: onDone, child: Text(l10n.pairingDone)),
+        action: _ConsentButton(vm: vm, contact: contact, onDone: onDone),
       ),
       PeerBlocked() => StateMessage(
         icon: Icons.block,
@@ -213,6 +215,50 @@ class _Progress extends StatelessWidget {
         PairingFailure.protocol => l10n.pairingFailedProtocol,
         PairingFailure.incomplete => l10n.pairingFailedIncomplete,
       };
+}
+
+class _ConsentButton extends StatefulWidget {
+  const _ConsentButton({
+    required this.vm,
+    required this.contact,
+    required this.onDone,
+  });
+
+  final PairingViewModel vm;
+  final Contact contact;
+  final VoidCallback onDone;
+
+  @override
+  State<_ConsentButton> createState() => _ConsentButtonState();
+}
+
+class _ConsentButtonState extends State<_ConsentButton> {
+  bool _asking = false;
+
+  Future<void> _ask() async {
+    if (_asking) return;
+    setState(() => _asking = true);
+    final l10n = AppLocalizations.of(context);
+    final contact = widget.contact;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => ListeningPreferenceDialog(
+        name: contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias,
+        initialAlwaysListen: true,
+        onSave: (alwaysListen) =>
+            widget.vm.saveListeningPreference(contact, alwaysListen),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _asking = false);
+    if (saved == true) widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: _asking ? null : _ask,
+    child: Text(AppLocalizations.of(context).pairingDone),
+  );
 }
 
 class _ChooseRole extends StatefulWidget {

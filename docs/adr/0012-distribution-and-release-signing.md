@@ -61,6 +61,10 @@ limpios en F1.9.
 
 ## Validación
 
+**Planificación revisada por el propietario, 2026-10-20:** DP-002 (identidad definitiva y firma) se pospone
+hasta el final del proyecto. Se permite continuar F2/F3 con builds internos de desarrollo. La guardia de Gradle,
+el carácter no distribuible del ID provisional y la obligación de resolver DP-002 antes de publicar permanecen.
+
 - `flutter build apk --release` sin clave: compila (firma debug).
 - Con clave de release e ID provisional: el build falla con un mensaje que cita DP-002.
 - Con clave de release e ID marcado como definitivo: compila y `apksigner verify --print-certs` muestra la clave de release.

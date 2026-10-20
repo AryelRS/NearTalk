@@ -325,6 +325,11 @@ NearTalk escala en **capacidades**, no en usuarios de un servidor:
 
 ## 20. Mantenibilidad y continuidad
 
+F2.1 mantiene las preferencias de escucha en `ContactPolicy`, sin esquema adicional: las listas de Ajustes se
+derivan de `liveVoice` y `lockedScreen`. `ContactsRepository.setAlwaysListen` cambia solo esos campos dentro
+de la cola de escritura usando el contacto vigente y rechaza contactos que ya no estén emparejados. El diálogo
+compartido recoge consentimiento explícito; las rutas conectan Ajustes y Home sin imports entre features.
+
 - Decisiones en ADRs; estado en `PROJECT_STATUS.md`; plan en `ROADMAP.md`; normas en `RULES.md`.
 - Una sola herramienta de validación: `tool/check.sh`.
 - Código pequeño y explícito; simplificaciones deliberadas marcadas con `ponytail:` (`RULES.md` §2).

@@ -337,7 +337,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
 ### F1.9 — Endurecimiento, verificación y demo P0 → v0.1.0 🟡
 
 - **Alcance:** criterios P0 de spec §17 (AS-003), test de inspección de persistencia, perfilado contra presupuesto, revisión de seguridad completa, clave de release fuera del repo (TD-001), workflow de GitHub Releases (ADR-0012), release `v0.1.0`.
-- **Bloqueo obligatorio:** `applicationId` definitivo bajo un namespace verificablemente controlado y `neartalk.applicationIdProvisional=false` (DP-002, ADR-0012). Sin esto no hay publicación.
+- **Bloqueo de publicación (DP-002 pospuesta por el propietario hasta el final del proyecto, 2026-10-20; no bloquea el desarrollo F2/F3):** `applicationId` definitivo bajo un namespace verificablemente controlado y `neartalk.applicationIdProvisional=false` (DP-002, ADR-0012). Sin esto no hay publicación.
 - **Criterios de aceptación:** todos los criterios P0 de spec §17 demostrados en dos dispositivos sin Internet.
 - **Pruebas:** checklist de `docs/release.md` §4.
 - **Documentación requerida:** `CHANGELOG.md` `[0.1.0]`, `PROJECT_STATUS.md`, `README.md` (estado).
@@ -376,7 +376,7 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Protocolo v1 rev. 4 (`STATUS_ACK`) aprobado y validado en el Redmi y el HONOR (2026-10-19, `docs/testing.md` §7.6).
   - [x] TD-025 (llamadas en `STATUS` y `decideVoice`, verificado con una llamada VoIP en el Redmi) y TD-026 (revocaciones
         no persistidas) resueltas el 2026-10-19.
-  - [ ] **Bloqueo DP-002:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
+  - [ ] **DP-002 pospuesta hasta el final del proyecto (2026-10-20), obligatoria antes de publicar:** Confirmar por el propietario el `applicationId` definitivo y clave de release antes de empaquetar y etiquetar `v0.1.0`.
 - **Completada cuando:** criterios P0 verificados y `applicationId` definitivo configurado por el propietario para release.
 
 ---
@@ -394,6 +394,25 @@ Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se deta
 | F2.5 | Hotspot local | FR-011 | Funciona con un teléfono como AP | R-005 |
 | F2.6 | Modo público de emergencia: advertencia, banda, catálogo inicial `Emergencia 1`/`Emergencia 2`/`Coordinación local` como datos (DP-010), turno (OQ-006), identidad efímera (OQ-005), Zumbidos desactivados | FR-012 | Criterios de emergencia de spec §17 | R-009 |
 | F2.7 | Perfil de audio de emergencia, selección de transporte, ajuste `allow_mobile_data=false` con aviso de costos (DP-011, AS-011), métricas locales (AS-007) → v0.2.0 | FR-013 | Sin datos móviles sin permiso; perfil verificable con telemetría local | R-002 |
+
+### F2.1 — Preferencias de escucha y consentimiento (FR-009, DP-018)
+
+- **Alcance:** reutilizar favoritos, política del receptor y editor individual; pregunta tras emparejar con
+  «Sí» preseleccionado, guardado explícito y explicación de reproducción con pantalla bloqueada; Ajustes de voz
+  con listas «Escuchar siempre» / «Preguntar siempre», independientes de Favoritos.
+- **Dependencias:** F1 completada funcionalmente; DP-018 aprobada. DP-002 se difiere hasta el final del proyecto.
+- **Criterios:** ningún permiso cambia por preselección/cancelación; Sí=allow+speaker, No=ask_or_block+notify_only;
+  conservar bloqueo y permisos restantes, persistencia con fallos visibles y sin autorizar contactos revocados.
+- **Progreso:**
+  - [x] Motor de política y favoritos existentes, tabla exhaustiva de 2304 combinaciones.
+  - [x] Consentimiento al completar emparejamiento y guardado explícito con reintento.
+  - [x] Ajustes de voz y listas; combinaciones personalizadas visibles como «Otros permisos» (AS-026).
+  - [x] Escrituras serializadas sobre contacto vigente, preservando bloqueo/favoritos; error si revocado/borrado.
+  - [ ] Validar flujo completo en dos dispositivos, pantalla bloqueada y retirada de notificación al finalizar.
+- **Pruebas:** repositorio, view model de emparejamiento, widgets de consentimiento/Ajustes y navegación;
+  guías a11y claro/oscuro y texto 200 %. Procedimiento físico: `docs/testing.md`.
+- **Riesgos:** R-008, INV-006; valores conservadores hasta confirmar, sin cambios de protocolo/audio.
+- **Completada cuando:** checks verdes y validación física del flujo nuevo; implementación no cierra esa prueba.
 
 ## Fase 3 — Extensiones P2/P3
 

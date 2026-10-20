@@ -301,5 +301,24 @@
   "voiceNoticePlayingHint": "Para cortarlo, pulsa No molestar o Bloquear.",
   "@voiceNoticePlayingHint": {
     "description": "Voz sonando con la app en segundo plano (spec §5: bloquear desde la notificación)."
-  }
+  },
+  "listeningSettingsTitle":  "Ajustes de voz",
+    "listeningAlways":  "Escuchar siempre",
+    "listeningAsk":  "Preguntar siempre",
+    "listeningOther":  "Otros permisos",
+    "listeningEmpty":  "No hay contactos en esta lista",
+    "listeningSettingsHint":  "Decide quién puede sonar automáticamente. Estas listas son independientes de Favoritos; los bloqueos y No molestar siguen teniendo prioridad.",
+    "listeningConsentTitle":  "¿Escuchar siempre a {name}, también con la pantalla bloqueada?",
+    "@listeningConsentTitle":  {
+                                   "placeholders":  {
+                                                        "name":  {
+                                                                     "type":  "String",
+                                                                     "example":  "Ana"
+                                                                 }
+                                                    }
+                               },
+    "listeningConsentExplanation":  "Si eliges Sí y guardas, este contacto podrá hacer sonar su voz automáticamente, también con la pantalla bloqueada. Con No tendrás que pulsar Escuchar. Puedes cambiarlo en Ajustes de voz o en los permisos del contacto. Esto no cambia Favoritos ni desbloquea contactos; No molestar sigue teniendo prioridad.",
+    "listeningYes":  "Sí",
+    "listeningNo":  "No",
+    "listeningSaving":  "Guardando…"
 }

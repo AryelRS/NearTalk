@@ -38,6 +38,94 @@ void main() {
 
   ContactsRepository repository() => ContactsRepository(store, now: () => now);
 
+  test(
+    'listening choice preserves changes queued before it and persists both pairs',
+    () async {
+      final r = repository();
+      await r.load();
+      final contact = _contact(1).copyWith(
+        policy: const ContactPolicy(
+          buzz: BuzzPermission.block,
+          outputRoute: OutputRoute.earpiece,
+        ),
+      );
+      await r.save(contact);
+      final block = r.setBlocked(contact.publicKey, true);
+      final favorite = r.setFavorite(contact.publicKey, true);
+      final choice = r.setAlwaysListen(contact.publicKey, true);
+      await block;
+      await favorite;
+      expect(await choice, isA<Ok<void>>());
+      final stored = repository();
+      await stored.load();
+      var policy = stored.find(contact.publicKey)!.policy;
+      expect(policy.liveVoice, LiveVoice.allow);
+      expect(policy.lockedScreen, LockedScreenOutput.speaker);
+      expect(policy.blocked, isTrue);
+      expect(policy.favorite, isTrue);
+      expect(policy.buzz, BuzzPermission.block);
+      expect(policy.outputRoute, OutputRoute.earpiece);
+      expect(
+        await stored.setAlwaysListen(contact.publicKey, false),
+        isA<Ok<void>>(),
+      );
+      await stored.load();
+      policy = stored.find(contact.publicKey)!.policy;
+      expect(policy.liveVoice, LiveVoice.askOrBlock);
+      expect(policy.lockedScreen, LockedScreenOutput.notifyOnly);
+      expect(policy.blocked, isTrue);
+      expect(policy.favorite, isTrue);
+    },
+  );
+
+  test(
+    'listening choice never authorizes missing, pending or revoked contacts',
+    () async {
+      final r = repository();
+      await r.load();
+      final contact = _contact(1);
+      expect(
+        await r.setAlwaysListen(contact.publicKey, true),
+        isA<Err<void>>(),
+      );
+      for (final status in [PairingStatus.pending, PairingStatus.unpaired]) {
+        await r.save(contact.copyWith(status: status));
+        expect(
+          await r.setAlwaysListen(contact.publicKey, true),
+          isA<Err<void>>(),
+        );
+        expect(
+          r.find(contact.publicKey)!.policy.liveVoice,
+          LiveVoice.askOrBlock,
+        );
+      }
+      await r.save(contact);
+      final revoked = r.markUnpaired(contact.publicKey);
+      final choice = r.setAlwaysListen(contact.publicKey, true);
+      await revoked;
+      expect(await choice, isA<Err<void>>());
+      expect(r.find(contact.publicKey)!.status, PairingStatus.unpaired);
+      expect(r.find(contact.publicKey)!.policy.liveVoice, LiveVoice.askOrBlock);
+    },
+  );
+
+  test('failed consent write preserves the conservative policy', () async {
+    final key = FakeKeystore();
+    final r = ContactsRepository(SecureStore(dir, key));
+    await r.load();
+    final contact = _contact(1);
+    await r.save(contact);
+    key.broken = true;
+    expect(await r.setAlwaysListen(contact.publicKey, true), isA<Err<void>>());
+    expect(r.find(contact.publicKey)!.policy.liveVoice, LiveVoice.askOrBlock);
+    key.broken = false;
+    await r.load();
+    expect(
+      r.find(contact.publicKey)!.policy.lockedScreen,
+      LockedScreenOutput.notifyOnly,
+    );
+  });
+
   test('contacts persist, keyed by public key, with their policy', () async {
     final r = repository();
     expect(await r.load(), isA<Ok<void>>());

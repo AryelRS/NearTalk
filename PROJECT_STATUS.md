@@ -8,11 +8,11 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-20 |
-| Fase activa | **MVP 1 cerrado** · refinamiento visual PTT implementado en `feat/ui-voice-feedback`; validación física/perfilado pendiente (TD-028). Después: DP-002 y F2.1. |
+| Fase activa | **F2.1 — preferencias de escucha**: implementación en `feat/f2.1-listening-preferences`, validación física pendiente. Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (721 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · capturas UI claro/oscuro y texto 200 % ✅ · revisión de código, visual y de seguridad del medidor sin hallazgos pendientes. Voz real/perfilado del rediseño pendientes (TD-028). |
-| Siguiente tarea recomendada | Validar voz real y perfilado del rediseño en Android (TD-028). Después DP-002 (`applicationId`/firma) y F2.1 (DP-018). |
-| Bloqueos | TD-028 requiere dispositivo conectado. DP-002 (`applicationId` definitivo) bloquea publicar v0.1.0. |
+| Salud | `tool/check.sh` ✅ (742 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Validación física de F2.1 y perfilado PTT (TD-028) pendientes. |
+| Siguiente tarea recomendada | Validar F2.1 en dos dispositivos (consentimiento, listas y pantalla bloqueada) y TD-028. Después F2.2 (rutas/foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
+| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Faltan dispositivos conectados para validar F2.1 y TD-028. |
 
 ## Resumen por fase
 
@@ -26,7 +26,8 @@
 | F0.5 Spike cripto | ✅ Completada (2026-10-07): ADR-0006 Accepted con condiciones C1–C6 |
 | F0.6 Protocolo v1 | ✅ Completada (2026-10-09): revisión 3 aprobada por el propietario; versión 0.0.2 |
 | F1.x MVP P0 | ✅ Completada (2026-10-12): F1.1…F1.9 implementadas; criterios P0 de spec §17 demostrados en dos dispositivos |
-| F2.x P1 / F3.x | ⬜ Pendiente |
+| F2.x P1 | 🟡 F2.1 implementada; falta validación física. F2.2…F2.7 pendientes. |
+| F3.x | ⬜ Pendiente |
 
 ## Decisiones
 
@@ -50,8 +51,8 @@ libsodium y fallan sin `make`, y además dejan a medias la caché del hook (borr
 
 | ID | Descripción | Introducida | Resolver en |
 |---|---|---|---|
-| TD-001 | Release sin clave propia se firma con la clave debug. Mecanismo de firma externa ya implementado (ADR-0012); falta crear y custodiar la clave. | F0.0 | F1.9 |
-| TD-002 | `applicationId` `org.neartalk.neartalk` provisional (DP-002); Gradle bloquea releases publicables. | F0.0 | F1.9 (bloqueo) |
+| TD-001 | Release sin clave propia se firma con la clave debug. Mecanismo de firma externa ya implementado (ADR-0012); falta crear y custodiar la clave. Pospuesta por el propietario el 2026-10-20. | F0.0 | Final del proyecto, antes de publicar |
+| TD-002 | `applicationId` `org.neartalk.neartalk` provisional (DP-002); Gradle bloquea releases publicables. Pospuesta por el propietario el 2026-10-20. | F0.0 | Final del proyecto, antes de publicar |
 | TD-003 | Acciones de GitHub en CI/Dependabot sin fijar por SHA ni verificadas contra un remoto real. | F0.0 | Al crear remoto |
 | TD-004 | ~~Falta archivo `LICENSE`~~ — **resuelta** el 2026-10-06 (GPL-3.0-or-later). | F0.0 | ✅ |
 | TD-005 | ~~Icono de la app y splash son los de Flutter por defecto~~ — **resuelta** el 2026-10-13: icono adaptativo propio, splash de marca y maestros en `branding/` (`design.md` §4.9). | F0.0 | ✅ |
@@ -92,6 +93,34 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Integración del rediseño e inicio de F2.1
+
+- **Objetivo:** integrar UI en main, posponer identidad/firma DP-002 por instrucción del propietario y avanzar F2.1.
+- **Trabajo completado:** `main` actualizado por fast-forward a `ac2d9ff`; rama de UI eliminada. F2.1 desarrollada
+  en `feat/f2.1-listening-preferences`: «Listo» tras emparejar abre consentimiento con Sí preseleccionado; solo
+  Guardar cambia permisos. Ajustes de voz desde Home muestra «Escuchar siempre», «Preguntar siempre» y las
+  combinaciones individuales en «Otros permisos». El setter cambia solo liveVoice/lockedScreen desde el contacto
+  vigente, sin pisar bloqueo/Favoritos, y rechaza contactos borrados, pendientes o revocados. Error de escritura
+  conserva permisos y permite reintentar. Presencia se suspende al cubrir Home y se restaura al volver.
+- **Archivos modificados:** `lib/app/routes.dart`, `lib/features/home/ui/home_screen.dart`,
+  `lib/features/pairing/ui/{pairing_screen,pairing_view_model}.dart`,
+  `lib/features/settings/ui/listening_settings_screen.dart`, `lib/shared/widgets/listening_preference_dialog.dart`,
+  `lib/core/contacts/contacts.dart`, `lib/l10n/app_es.arb` y generados; tests de contactos, emparejamiento,
+  Ajustes, diálogo y navegación, `test/review_capture.dart`; `PROJECT_STATUS.md`, `ROADMAP.md`, `CHANGELOG.md`,
+  `architecture.md`, `design.md`, `docs/{requirements,testing}.md`, `docs/adr/0012-distribution-and-release-signing.md`.
+- **Decisiones tomadas:** DP-002 se pospone hasta el final del proyecto, sin retirar la guardia de publicación;
+  DP-018 implementada y AS-026 documenta clasificación de políticas individuales. No se cambia la spec.
+- **Problemas encontrados:** seis lints corregidos; título largo del consentimiento al 200 % movido al contenido
+  desplazable tras revisión visual. No hay dispositivos conectados para validar el flujo nuevo ni TD-028.
+- **Deuda técnica introducida:** ninguna; la validación física sigue abierta en F2.1, sin dar la fase por cerrada.
+- **Pruebas ejecutadas:** base `tool/check.sh` (721); `flutter test` focalizado de pairing (16), contactos/diálogo/
+  rutas/Ajustes (30), capturas con fuentes reales (9), y `tool/check.sh` final;
+  `flutter build apk --debug --target-platform android-arm64`; `git diff --check`.
+- **Estado de las pruebas:** 742 tests pasan, 1 omitido exclusivo de Linux; análisis 0 issues; APK arm64 compilado; capturas y guías a11y
+  claro/oscuro al 200 % verdes. Revisiones `code-reviewer`, `security-reviewer` y `design-system` sin pendientes.
+- **Siguiente tarea recomendada:** validación física F2.1 y TD-028; después F2.2. DP-002 al final del proyecto.
+- **Bloqueos:** sin dispositivos para pruebas físicas. Sin bloqueo de desarrollo por firma. Sin push ni publicación.
 
 ### 2026-10-20 — Refinamiento visual PTT sobre Material 3
 

@@ -82,6 +82,22 @@ class PairingViewModel extends ChangeNotifier {
   PairingStep get step => _step;
   String get displayName => settings.settings.value.displayName;
 
+  /// Consent belongs only to the contact just paired on this screen.
+  Future<bool> saveListeningPreference(
+    Contact contact,
+    bool alwaysListen,
+  ) async {
+    if (_disposed) return false;
+    final currentStep = step;
+    if (currentStep is! InProgress || currentStep.state is! Paired) {
+      return false;
+    }
+    final paired = currentStep.state as Paired;
+    if (!listEquals(paired.contact.publicKey, contact.publicKey)) return false;
+    return await contacts.setAlwaysListen(contact.publicKey, alwaysListen)
+        is Ok<void>;
+  }
+
   Future<void> showCode(String name) async {
     if (_step is! ChooseRole) return; // a second tap while preparing
     _hosting = true;

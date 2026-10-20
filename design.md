@@ -221,6 +221,13 @@ Un componente nuevo entra en el Design System si se usa en ≥ 2 pantallas o enc
 
 ## 6. Patrones de UI y estados de UI
 
+F2.1 / DP-018 añade `ListeningPreferenceDialog`: «Sí» preseleccionado, pregunta y explicación desplazables
+sobre quién podrá sonar con pantalla bloqueada y cómo cambiarlo en Ajustes; nada cambia hasta «Guardar».
+Mientras se escribe, se evitan confirmaciones/cierres repetidos; el error se anuncia y permite reintentar.
+`ListeningSettingsScreen` usa listas lazy de los dos pares exactos de permisos, independientes de Favoritos.
+Las combinaciones personalizadas se muestran en «Otros permisos» sin reinterpretarlas (AS-026); un contacto
+bloqueado mantiene icono y texto de bloqueo. Acceso mediante ajustes en la cabecera de Home.
+
 ### 6.1 Vista + ViewModel
 
 ```dart
