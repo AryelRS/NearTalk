@@ -173,6 +173,12 @@ flutter run --no-resident -t integration_test/identity_test.dart -d <serie> --da
 adb shell bmgr backupnow <package>      # con la app instalada: debe rechazarla (ADR-0016)
 ```
 
+Para ejecutar cualquier suite sin perder la identidad ni los contactos reales, usar `flutter run -d <serie> -t
+integration_test/<suite>.dart` en lugar de `flutter test`. El resultado (`All tests passed!`) sale en la consola de
+`flutter run`, también en MagicOS. Esto deja instalado el binario de prueba y sobrescribe
+`build/app/outputs/flutter-apk/app-debug.apk`, así que al terminar hay que recompilar la app
+(`flutter build apk --debug --target-platform android-arm64`) y reinstalarla con `adb install -r`.
+
 - `tool/two_device_pairing.sh <anfitrión> <invitado>` corre los escenarios de emparejamiento entre dos teléfonos
   reales (`integration_test/pairing_driver.dart`, instalado como la app; conserva los datos de la app real):
   feliz, «No coinciden», QR caducado, QR con otro secreto y QR cancelado por ocultar la app. Los dos teléfonos deben

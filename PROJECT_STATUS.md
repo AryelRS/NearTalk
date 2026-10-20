@@ -11,7 +11,7 @@
 | Fase activa | **F2.2 — rutas de salida y foco de audio**: F2.1 completada y validada en hardware real (Redmi/HONOR). Rediseño PTT integrado en `main` (`ac2d9ff`). DP-002 diferida hasta el final del proyecto por el propietario. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (744 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Barras y halo de voz reactivos validados en ambos dispositivos físicos; aros de tiempo estabilizados. Voz bloqueada y notificación validadas; consentimiento, listas de Ajustes de voz y flujo en pantalla bloqueada validados. |
-| Siguiente tarea recomendada | Merge de `feat/f2.1-listening-preferences` en `main` e iniciar F2.2 (rutas altavoz/auricular/BT y foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
+| Siguiente tarea recomendada | Iniciar F2.2 (rutas altavoz/auricular/BT y foco de audio, ADR-0009) en una rama desde `main`; F2.1 ya está fusionada y revalidada en ambos dispositivos. DP-002 se retoma al final del proyecto. |
 | Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. |
 
 ## Resumen por fase
@@ -93,6 +93,27 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Revalidación de F2.1 en dispositivos e integración en `main`
+
+- **Fase y objetivo:** F2.1 → F2.2; repetir las pruebas automáticas y de dispositivo antes de fusionar la rama.
+- **Trabajo completado:**
+  - `tool/check.sh` y APK debug arm64 verdes.
+  - Suites de `integration_test/` (`crypto`, `identity`, `audio_ptt`, `foreground_service`) en Redmi Note 9S
+    (`1ea64fa8`) y HONOR ELN-W09 (`AA3M9X4307G02359`), todas verdes. KK de ambos lados: 7,5–24,4 ms en el Redmi y
+    5,7 ms en el HONOR (debug). Se lanzaron con `flutter run -t` y no con `flutter test`, para no desinstalar la app.
+  - Tras reinstalar la app real: identidad del 2026-10-15 y contactos conservados, el HONOR ve al Redmi «En red
+    local» y ningún archivo de audio en el almacenamiento de la app (INV-001).
+  - `feat/f2.1-listening-preferences` fusionada en `main` por fast-forward.
+- **Archivos modificados:** `PROJECT_STATUS.md`, `docs/testing.md`.
+- **Decisiones:** ninguna nueva.
+- **Problemas:** `flutter run -t <test>` deja su binario en `build/app/outputs/flutter-apk/app-debug.apk`; al
+  instalar ese archivo, la app se queda en el splash. Hay que recompilar la app antes de reinstalarla (anotado en `docs/testing.md` §7.4).
+- **Deuda:** sin cambios.
+- **Pruebas:** `tool/check.sh` ✅ (744 tests, 1 omitido); 4 suites de integración × 2 dispositivos ✅. El flujo
+  manual de consentimiento y pantalla bloqueada no se repitió (validado por el propietario el mismo día).
+- **Siguiente tarea:** F2.2 — rutas altavoz/auricular/BT y foco de audio (ADR-0009), en rama `feat/f2.2-audio-routes`.
+- **Bloqueos:** ninguno.
 
 ### 2026-10-20 — Cierre y validación de F2.1 (Preferencias de escucha y consentimiento)
 
