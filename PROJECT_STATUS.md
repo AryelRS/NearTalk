@@ -10,8 +10,8 @@
 | Última actualización | 2026-10-19 |
 | Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (701 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
-| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0; probar en los dos teléfonos la rev. 4 del protocolo (`STATUS_ACK`, aprobada el 2026-10-19), con `docs/testing.md` §7.6. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
+| Salud | `tool/check.sh` ✅ (702 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
+| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -89,6 +89,31 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-19 — Prueba en dos teléfonos del protocolo v1 rev. 4
+
+- **Objetivo:** registrar la aprobación de la rev. 4 (`STATUS_ACK`) y validarla en dispositivo (`docs/testing.md` §7.6).
+- **Trabajo completado:**
+  - Aprobación del propietario registrada (`f627a9d`).
+  - APK debug arm64 instalado con `install -r` en el Redmi Note 9S (Android 12) y el HONOR ELN-W09 (Android 13), por USB y en la misma Wi-Fi, conservando identidad y emparejamiento.
+  - Pasos 1–9 de §7.6 superados:
+    - presencia;
+    - cambio de `STATUS` por el canal confirmado en ≤ 2 s;
+    - regla 4 con «Bloquear voz»;
+    - bloqueo;
+    - PTT en ambos sentidos;
+    - 4 pulsaciones seguidas;
+    - reapertura de la app;
+    - 0 archivos de audio en los dos.
+- **Problemas encontrados:** el paso 4 falló con el primer APK. Al confirmar un canal entrante, la sesión marcaba al otro como `available`, y como ahora cada sonda envía `STATUS_ACK`, la sonda del Redmi pisaba su propio «No disponible» en el HONOR. Se quitó esa línea: la presencia solo sale del `STATUS` (§10). Regresión que falla sin la corrección, APK reinstalado y paso 4 repetido con éxito.
+- **Archivos modificados:** `lib/core/session/session.dart`, `test/core/session/session_limits_test.dart`, `CHANGELOG.md`, `docs/testing.md`, `ROADMAP.md` y este archivo.
+- **Decisiones tomadas:** ninguna nueva.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:** `tool/check.sh` ✅ (702 aprobados, 1 omitido) y la prueba manual §7.6 en los dos teléfonos, con capturas por `adb`. Los pasos 2 y 4 a 8 se dan por buenos según lo que observó el propietario.
+- **Estado del laboratorio:** los dos teléfonos con el APK corregido, en «Disponible», con la voz permitida y sin bloqueo entre ellos; marcadores de prueba borrados.
+- **Siguiente tarea recomendada:** TD-025 y TD-026 antes de v0.1.0; DP-017/DP-018; resto de TD-019.
+- **Bloqueos:** DP-002 para publicación.
+
 
 ### 2026-10-19 — TD-023 y TD-024: endurecimiento de la sesión y revocación que falla cerrada
 

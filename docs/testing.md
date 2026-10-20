@@ -248,6 +248,10 @@ emparejados, en la misma Wi-Fi, desbloqueados y con la app abierta. Seguir la se
 Registrar en `PROJECT_STATUS.md` los dispositivos, la versión de Android, la red y el resultado de cada paso. Las
 llamadas (regla 4) no se prueban hasta TD-025. Un teléfono con 0.0.2 frente a uno nuevo no es necesario (AS-023).
 
+Resultado del 2026-10-19, Redmi Note 9S (Android 12) como B y HONOR ELN-W09 (Android 13) como A, por USB y en la
+misma Wi-Fi: pasos 1–9 superados. El paso 4 falló con el primer APK porque la sonda de B hacia A pisaba su propio
+`STATUS` en A; se corrigió y se repitió con éxito.
+
 ## 8. Pruebas de rendimiento
 
 Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado, recepción en segundo plano.
