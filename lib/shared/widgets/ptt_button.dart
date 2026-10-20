@@ -400,6 +400,7 @@ class _VoiceFeedback extends StatelessWidget {
             width: diameter + Spacing.xxxl * 2,
             height: diameter,
             child: Stack(
+              clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 Row(
@@ -415,7 +416,8 @@ class _VoiceFeedback extends StatelessWidget {
                 ),
                 if (level > 0.01)
                   VoiceHalo(
-                    diameter: buttonDiameter,
+                    diameter: diameter,
+                    buttonRadius: buttonDiameter / 2,
                     level: level,
                     color: color,
                   ),
@@ -436,11 +438,13 @@ class VoiceHalo extends StatelessWidget {
   const VoiceHalo({
     super.key,
     required this.diameter,
+    required this.buttonRadius,
     required this.level,
     required this.color,
   });
 
   final double diameter;
+  final double buttonRadius;
   final double level;
   final Color color;
 
@@ -448,14 +452,23 @@ class VoiceHalo extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size.square(diameter),
-      painter: _VoiceHaloPainter(level: level, color: color),
+      painter: _VoiceHaloPainter(
+        buttonRadius: buttonRadius,
+        level: level,
+        color: color,
+      ),
     );
   }
 }
 
 class _VoiceHaloPainter extends CustomPainter {
-  const _VoiceHaloPainter({required this.level, required this.color});
+  const _VoiceHaloPainter({
+    required this.buttonRadius,
+    required this.level,
+    required this.color,
+  });
 
+  final double buttonRadius;
   final double level;
   final Color color;
 
@@ -463,22 +476,35 @@ class _VoiceHaloPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (level <= 0.01) return;
     final center = size.center(Offset.zero);
-    final baseRadius = size.width / 2;
 
-    // Outer soft circular shadow/aura
+    // 1. Soft depth shadow behind the button
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: (0.06 * level).clamp(0.0, 1.0))
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, buttonRadius + 6.0 + 12.0 * level, shadowPaint);
+
+    // 2. Outer soft aura extending across and slightly beyond the rings
     final outerPaint = Paint()
-      ..color = color.withValues(alpha: 0.10 * level)
+      ..color = color.withValues(alpha: (0.10 + 0.14 * level).clamp(0.0, 1.0))
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, baseRadius + Spacing.md * level, outerPaint);
+    canvas.drawCircle(center, buttonRadius + 14.0 + 22.0 * level, outerPaint);
 
-    // Inner circular shadow/aura
-    final innerPaint = Paint()
-      ..color = color.withValues(alpha: 0.18 * level)
+    // 3. Mid circular glow
+    final midPaint = Paint()
+      ..color = color.withValues(alpha: (0.16 + 0.22 * level).clamp(0.0, 1.0))
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, baseRadius + Spacing.sm * level, innerPaint);
+    canvas.drawCircle(center, buttonRadius + 8.0 + 14.0 * level, midPaint);
+
+    // 4. Inner vivid halo directly around the button edge
+    final innerPaint = Paint()
+      ..color = color.withValues(alpha: (0.24 + 0.30 * level).clamp(0.0, 1.0))
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, buttonRadius + 4.0 + 6.0 * level, innerPaint);
   }
 
   @override
   bool shouldRepaint(_VoiceHaloPainter old) =>
-      old.level != level || old.color != color;
+      old.level != level ||
+      old.color != color ||
+      old.buttonRadius != buttonRadius;
 }
