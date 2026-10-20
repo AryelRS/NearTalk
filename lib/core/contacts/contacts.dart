@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -124,11 +125,22 @@ final class Contact {
 /// The contacts document (`architecture.md` §8). [load] once; afterwards
 /// [contacts] is the current list and every change is persisted.
 final class ContactsRepository {
-  ContactsRepository(this._store, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  ContactsRepository(
+    this._store, {
+    DateTime Function()? now,
+    this.revocationRetries = const [
+      Duration(seconds: 2),
+      Duration(seconds: 10),
+      Duration(minutes: 1),
+      Duration(minutes: 5),
+    ],
+  }) : _now = now ?? DateTime.now;
 
   final SecureStore _store;
   final DateTime Function() _now;
+
+  /// When to try again to save a revocation that failed to save (TD-026).
+  final List<Duration> revocationRetries;
   final _contacts = ValueNotifier<List<Contact>>(const []);
 
   static const _document = 'contacts';
@@ -144,7 +156,9 @@ final class ContactsRepository {
       _contacts.value.where((c) => c.status == PairingStatus.pending).length;
 
   /// Reads the document and drops `pending` pairings older than 7 days.
+  /// What is on disk replaces memory, so pending retries stop.
   Future<Result<void>> load() async {
+    _stopRetrying();
     switch (await _store.readJson(_document, schemaVersion: _schemaVersion)) {
       case Err(:final failure):
         return Err(failure);
@@ -184,24 +198,32 @@ final class ContactsRepository {
   }
 
   /// Adds [contact] or replaces the one with the same public key.
-  Future<Result<void>> save(Contact contact) => _mutate(
-    (list) => [
-      for (final c in list)
-        if (!listEquals(c.publicKey, contact.publicKey)) c,
-      contact,
-    ],
-  );
+  Future<Result<void>> save(Contact contact) =>
+      put(contact.publicKey, (_) => contact);
+
+  /// Replaces the contact with [publicKey], in place, by what [build] makes
+  /// of its current value (null if absent); a null result removes it or
+  /// adds nothing. Built from the current value, so a block or a revocation
+  /// applied meanwhile is never lost (TD-026, T-38).
+  Future<Result<void>> put(
+    Uint8List publicKey,
+    Contact? Function(Contact? current) build,
+  ) => _mutate((list) {
+    final i = list.indexWhere((c) => listEquals(c.publicKey, publicKey));
+    final next = build(i < 0 ? null : list[i]);
+    return [
+      for (final (j, c) in list.indexed)
+        if (j != i) c else ?next,
+      if (i < 0) ?next,
+    ];
+  });
 
   /// Changes the contact with [publicKey] from its current value, so a stale
   /// copy never overwrites a newer change. Ok if it does not exist.
   Future<Result<void>> update(
     Uint8List publicKey,
     Contact Function(Contact current) change,
-  ) => _mutate(
-    (list) => [
-      for (final c in list) listEquals(c.publicKey, publicKey) ? change(c) : c,
-    ],
-  );
+  ) => put(publicKey, (c) => c == null ? null : change(c));
 
   /// A local name for the contact; sanitized, and never sent to the peer.
   Future<Result<void>> rename(Uint8List publicKey, String alias) =>
@@ -264,12 +286,8 @@ final class ContactsRepository {
   Future<Result<void>> clearEndpoint(Uint8List publicKey) =>
       update(publicKey, (c) => c.copyWith(clearEndpoint: true));
 
-  Future<Result<void>> remove(Uint8List publicKey) => _mutate(
-    (list) => [
-      for (final c in list)
-        if (!listEquals(c.publicKey, publicKey)) c,
-    ],
-  );
+  Future<Result<void>> remove(Uint8List publicKey) =>
+      put(publicKey, (_) => null);
 
   var _queue = Future<void>.value();
 
@@ -284,10 +302,40 @@ final class ContactsRepository {
       final next = List<Contact>.unmodifiable(change(_contacts.value));
       final saved = await _persist(next);
       if (saved is Ok || failClosed) _contacts.value = next;
+      if (saved is Ok) _retry?.cancel(); // it carried any unsaved revocation
+      if (saved is Err && failClosed) _retryUnsaved(0);
       return saved;
     });
     _queue = result.then((_) {}, onError: (_) {});
     return result;
+  }
+
+  Timer? _retry;
+
+  /// Saves what is shown again until it works, so a revocation that only
+  /// lives in memory is not lost on restart if nothing else is written
+  /// (TD-026, R-022). Any successful write also carries it.
+  void _retryUnsaved(int attempt) {
+    _retry?.cancel();
+    // A newer failure or success meanwhile owns the retries from then on.
+    final generation = ++_retryGeneration;
+    if (attempt >= revocationRetries.length) return;
+    _retry = Timer(revocationRetries[attempt], () async {
+      final saved = await _mutate((list) => list);
+      if (saved is Err && generation == _retryGeneration) {
+        _retryUnsaved(attempt + 1);
+      }
+    });
+  }
+
+  var _retryGeneration = 0;
+
+  /// Stops retrying; the app is going away.
+  void dispose() => _stopRetrying();
+
+  void _stopRetrying() {
+    _retry?.cancel();
+    _retryGeneration++;
   }
 
   Future<Result<void>> _persist(List<Contact> contacts) => _store.writeJson(

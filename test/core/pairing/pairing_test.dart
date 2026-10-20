@@ -363,6 +363,58 @@ Future<void> main() async {
     expect((await alice.onDisk()).single.alias, 'Viejo');
   }, skip: noLan);
 
+  for (final revokedBy in ['block', 'early unpair', 'unpair']) {
+    test(
+      'an aborted re-pairing keeps a $revokedBy made meanwhile (TD-026)',
+      () async {
+        await alice.contacts.save(
+          Contact(
+            publicKey: bob.identity.publicKey,
+            deviceId: bob.identity.deviceId,
+            alias: 'Viejo',
+            pairingHash: Uint8List(32),
+            status: PairingStatus.paired,
+            since: DateTime.utc(2026),
+          ),
+        );
+        bob.keystore.wrapDelay = const Duration(milliseconds: 500);
+        final (host, guest, _) = await connect();
+        await _until<Verifying>(host);
+        await _until<Verifying>(guest);
+        // While Alice compares the code, she blocks Bob, or he unpairs her.
+        if (revokedBy == 'block') {
+          await alice.contacts.setBlocked(bob.identity.publicKey, true);
+        }
+        if (revokedBy == 'early unpair') {
+          await alice.contacts.markUnpaired(bob.identity.publicKey);
+        }
+        host.confirm();
+        guest.confirm();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (revokedBy == 'unpair') {
+          await alice.contacts.markUnpaired(bob.identity.publicKey);
+        }
+        guest.cancel(); // before his commit leaves
+        expect(
+          (await _until<Failed>(host)).reason,
+          PairingFailure.peerCancelled,
+        );
+        for (final c in [
+          alice.contacts.contacts.value.single,
+          (await alice.onDisk()).single,
+        ]) {
+          if (revokedBy == 'block') {
+            expect(c.policy.blocked, isTrue);
+            expect(c.alias, 'Viejo', reason: 'the old pairing is back');
+          } else {
+            expect(c.status, PairingStatus.unpaired);
+          }
+        }
+      },
+      skip: noLan,
+    );
+  }
+
   test('a failed save aborts and shows no contact (T-38)', () async {
     final (host, guest, _) = await connect();
     await _until<Verifying>(host);

@@ -515,12 +515,12 @@ final class _Conversation {
         _commitReceived = true;
         await _committing; // our own commit may still be persisting
         if (!_commitSent) return;
-        await _markPaired(ackReceived: _ackReceived);
+        if (!await _markPaired(ackReceived: _ackReceived)) return;
         _channel.send(PairCommitAck(_h));
         _maybeDone();
       case PairCommitAck() when _commitSent:
         _ackReceived = true;
-        await _markPaired(ackReceived: true);
+        if (!await _markPaired(ackReceived: true)) return;
         _maybeDone();
       case PairAbort():
         await _end(const Failed(PairingFailure.peerCancelled), forget: true);
@@ -575,47 +575,79 @@ final class _Conversation {
       return fail(PairingFailure.tooManyPending);
     }
     // Re-pairing an already mutual contact keeps it paired (and usable): the
-    // static keys, and so its sessions, do not change.
-    final contact = Contact(
-      publicKey: peerKey,
-      deviceId: _peerDeviceId!,
-      alias: _peerName,
-      pairingHash: _h,
-      status: existing?.status == PairingStatus.paired
-          ? PairingStatus.paired
-          : PairingStatus.pending,
-      since: DateTime.now(),
-      awaitingAck: true,
-      policy: existing?.policy ?? const ContactPolicy(),
-    );
+    // static keys, and so its sessions, do not change. Built from the
+    // current record, so a block made during the pairing stays, and an
+    // UNPAIR received meanwhile wins over it (TD-026).
+    var revoked = false;
+    Contact? build(Contact? current) {
+      if (current?.status == PairingStatus.unpaired &&
+          existing?.status != PairingStatus.unpaired) {
+        revoked = true;
+        return current;
+      }
+      return Contact(
+        publicKey: peerKey,
+        deviceId: _peerDeviceId!,
+        alias: _peerName,
+        pairingHash: _h,
+        status: current?.status == PairingStatus.paired
+            ? PairingStatus.paired
+            : PairingStatus.pending,
+        since: DateTime.now(),
+        awaitingAck: true,
+        policy: current?.policy ?? const ContactPolicy(),
+      );
+    }
+
     // Marked before the write: a cancel or an abort that arrives meanwhile
     // must still undo it (`_end` waits for this future).
     _persisted = true;
-    if (await _contacts.save(contact) is Err) {
+    if (await _contacts.put(peerKey, build) is Err) {
       return fail(PairingFailure.storage);
+    }
+    if (revoked) {
+      _persisted = false; // nothing of ours was written
+      return fail(PairingFailure.peerCancelled);
     }
     if (_done) return;
     _commitSent = true;
     _channel.send(PairCommit(_h));
     _arm(_context.timeouts.commit);
     if (_commitReceived) {
-      await _markPaired(ackReceived: _ackReceived);
+      if (!await _markPaired(ackReceived: _ackReceived)) return;
       _channel.send(PairCommitAck(_h));
       _maybeDone();
     }
   }
 
-  Future<void> _markPaired({required bool ackReceived}) async {
-    final saved = await _contacts.update(
-      peerKey,
-      (c) =>
-          c.copyWith(status: PairingStatus.paired, awaitingAck: !ackReceived),
-    );
+  /// Whether this pairing's record is now paired. Only our own record
+  /// changes: never a deletion, an UNPAIR or another pairing written
+  /// meanwhile (TD-026).
+  Future<bool> _markPaired({required bool ackReceived}) async {
+    var ours = true;
+    final saved = await _contacts.put(peerKey, (c) {
+      if (c == null ||
+          c.status == PairingStatus.unpaired ||
+          !listEquals(c.pairingHash, _h)) {
+        ours = false;
+        return c;
+      }
+      return c.copyWith(
+        status: PairingStatus.paired,
+        awaitingAck: !ackReceived,
+      );
+    });
     if (saved is Err) {
       // Our pending is on disk with its ack_h: the next contact completes it.
-      return _lostPairing(const Failed(PairingFailure.incomplete));
+      _lostPairing(const Failed(PairingFailure.incomplete));
+      return false;
+    }
+    if (!ours) {
+      fail(PairingFailure.peerCancelled);
+      return false;
     }
     _paired = true;
+    return true;
   }
 
   void _lostPairing(PairingState end) => unawaited(_end(end, forget: false));
@@ -656,10 +688,19 @@ final class _Conversation {
     await _committing;
     if (forget && _persisted && !_paired) {
       final before = _existing;
-      // A new contact is dropped; a re-paired one gets its old record back.
-      await (before == null
-          ? _contacts.remove(peerKey)
-          : _contacts.save(before));
+      // Only our own record is undone: a new contact is dropped, a re-paired
+      // one gets its old pairing back with today's policy. A deletion, an
+      // UNPAIR or another pairing written meanwhile stays (TD-026, T-38).
+      await _contacts.put(peerKey, (current) {
+        if (current == null) return null;
+        // Nothing of a new contact survives its aborted pairing.
+        if (before == null) return null;
+        if (current.status == PairingStatus.unpaired ||
+            !listEquals(current.pairingHash, _h)) {
+          return current;
+        }
+        return before.copyWith(policy: current.policy);
+      });
     }
     _owner._finish(end);
   }

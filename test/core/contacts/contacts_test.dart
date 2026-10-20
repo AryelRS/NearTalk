@@ -167,6 +167,35 @@ void main() {
     expect(reloaded.find(_contact(2).publicKey)!.alias, 'Beto');
   });
 
+  test('an unsaved revocation is saved again on its own (TD-026)', () async {
+    final keystore = FakeKeystore();
+    final retryStore = SecureStore(Directory('${dir.path}/retry'), keystore);
+    final r = ContactsRepository(
+      retryStore,
+      revocationRetries: List.filled(20, const Duration(milliseconds: 50)),
+    );
+    addTearDown(r.dispose);
+    await r.load();
+    await r.save(_contact(1));
+    keystore.broken = true;
+    expect(await r.markUnpaired(_contact(1).publicKey), isA<Err<void>>());
+    // Some retries fail while the Keystore is still broken...
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    keystore.broken = false;
+    // ...and a later one saves it, with nothing else written.
+    Future<PairingStatus?> onDisk() async {
+      final reloaded = ContactsRepository(retryStore);
+      await reloaded.load();
+      return reloaded.find(_contact(1).publicKey)?.status;
+    }
+
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (await onDisk() != PairingStatus.unpaired) {
+      if (DateTime.now().isAfter(deadline)) fail('never saved');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  });
+
   test('changes made together are applied in order, none lost', () async {
     final r = repository();
     await r.load();
