@@ -1066,11 +1066,17 @@ abstract class AppLocalizations {
   /// **'Ni sonido ni aviso.'**
   String get contactLockedScreenBlockHint;
 
-  /// Notificación de voz entrante en la pantalla bloqueada: nunca nombra al contacto (OQ-009, ADR-0014).
+  /// Versión pública anónima cuando Android oculta contenido sensible (DP-019, ADR-0014).
   ///
   /// In es, this message translates to:
   /// **'Un contacto quiere hablar'**
   String get voiceNoticePublic;
+
+  /// Versión pública de voz audible: indica recepción activa sin revelar identidad (DP-019).
+  ///
+  /// In es, this message translates to:
+  /// **'Un contacto está hablando'**
+  String get voiceNoticePlayingPublic;
 
   /// Transmisión en modo solo aviso de un contacto con voz en vivo permitida: lo dicho antes no se recupera (ADR-0014).
   ///

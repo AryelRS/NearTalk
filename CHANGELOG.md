@@ -8,6 +8,11 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ## [Unreleased]
 
+### Fixed
+
+- DP-019: la notificación identifica al contacto y distingue la solicitud de la voz que ya suena. En pantalla bloqueada respeta el ajuste de contenido sensible de Android, con versión pública anónima.
+
+
 ### Added
 
 - F2.1 / DP-018: consentimiento explícito de escucha al completar un emparejamiento y Ajustes de voz con

@@ -12,7 +12,7 @@
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (742 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · revisiones de código, seguridad y diseño sin hallazgos pendientes · capturas claro/oscuro y texto 200 % ✅. Validación física de F2.1 y perfilado PTT (TD-028) pendientes. |
 | Siguiente tarea recomendada | Validar F2.1 en dos dispositivos (consentimiento, listas y pantalla bloqueada) y TD-028. Después F2.2 (rutas/foco de audio, ADR-0009). DP-002 se retoma al final del proyecto. |
-| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Faltan dispositivos conectados para validar F2.1 y TD-028. |
+| Bloqueos | Sin bloqueo de desarrollo por DP-002: identidad/firma pospuestas hasta el final, obligatorias antes de publicar. Redmi y HONOR conectados: validación física en curso; TD-028 pendiente de perfilado. |
 
 ## Resumen por fase
 
@@ -93,6 +93,19 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Prueba física de escucha y corrección de notificaciones (en curso)
+
+- **Fase y objetivo:** F2.1; verificar consentimiento de escucha en Redmi → HONOR bloqueado.
+- **Trabajo completado:** el propietario confirma Preguntar siempre con autorización antes de oír y, en una transmisión nueva tras reiniciar HONOR, reproducción automática bloqueado con Escuchar siempre. La selección sobrevivió al reinicio. Corregida la versión pública que decía «quiere hablar» mientras ya sonaba; versión privada identifica al contacto también bloqueado, según ajuste Android.
+- **Archivos modificados:** `lib/app/voice_notices.dart`, localizaciones y tests; `VoiceNotification.kt`, `ForegroundService.kt`; `docs/requirements.md`, ADR-0014, modelo de amenazas y `CHANGELOG.md`.
+- **Decisiones:** DP-019 aprobada por el propietario: identidad local y estado real; Android conserva control del contenido sensible. DP-002 sigue diferida.
+- **Problemas:** primera prueba Always mezcló sesión/política anterior; repetición controlada confirmó audio automático. Texto incorrecto de notificación motivó DP-019. Descarga del motor profile muy lenta; no hay aún métricas TD-028.
+- **Deuda introducida:** ninguna; F2.1 y TD-028 permanecen abiertas.
+- **Pruebas:** APK debug arm64 compilado e instalado con datos preservados en HONOR; revisión estática de código y seguridad sin problemas de código. `tool/check.sh` final verde: 742 tests pasan, 1 omitido exclusivo de Linux; análisis sin incidencias. Confirmación física del texto pendiente.
+- **Siguiente tarea:** confirmar texto de notificación con HONOR bloqueado; completar consentimiento tras nuevo emparejamiento y perfilado TD-028. El harness local `integration_test/voice_feedback_profile_test.dart` aún no se ha ejecutado en dispositivos; no atribuirle resultados.
+- **Bloqueos:** sin bloqueo de firma para desarrollo. No se ha publicado ni enviado código a remotos.
+
 
 ### 2026-10-20 — Integración del rediseño e inicio de F2.1
 

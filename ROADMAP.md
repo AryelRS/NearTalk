@@ -408,6 +408,8 @@ Cada F2.x sigue la plantilla de F1 (alcance, criterios, pruebas, docs) y se deta
   - [x] Consentimiento al completar emparejamiento y guardado explícito con reintento.
   - [x] Ajustes de voz y listas; combinaciones personalizadas visibles como «Otros permisos» (AS-026).
   - [x] Escrituras serializadas sobre contacto vigente, preservando bloqueo/favoritos; error si revocado/borrado.
+  - [x] Redmi → HONOR: Preguntar siempre requiere Escuchar; Escuchar siempre reproduce bloqueado tras reiniciar (2026-10-20).
+  - [ ] Confirmar notificación corregida DP-019 y consentimiento tras nuevo emparejamiento.
   - [ ] Validar flujo completo en dos dispositivos, pantalla bloqueada y retirada de notificación al finalizar.
 - **Pruebas:** repositorio, view model de emparejamiento, widgets de consentimiento/Ajustes y navegación;
   guías a11y claro/oscuro y texto 200 %. Procedimiento físico: `docs/testing.md`.

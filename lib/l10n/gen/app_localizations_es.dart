@@ -572,6 +572,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get voiceNoticePublic => 'Un contacto quiere hablar';
 
   @override
+  String get voiceNoticePlayingPublic => 'Un contacto está hablando';
+
+  @override
   String get voiceNoticeLiveHint =>
       'Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.';
 

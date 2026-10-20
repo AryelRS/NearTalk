@@ -287,8 +287,12 @@
   "contactLockedScreenSpeakerHint": "Suena aunque el teléfono esté bloqueado.",
   "contactLockedScreenBlockHint": "Ni sonido ni aviso.",
   "voiceNoticePublic": "Un contacto quiere hablar",
+  "voiceNoticePlayingPublic": "Un contacto está hablando",
+  "@voiceNoticePlayingPublic": {
+    "description": "Versión pública de voz audible: indica recepción activa sin revelar identidad (DP-019)."
+  },
   "@voiceNoticePublic": {
-    "description": "Notificación de voz entrante en la pantalla bloqueada: nunca nombra al contacto (OQ-009, ADR-0014)."
+    "description": "Versión pública anónima cuando Android oculta contenido sensible (DP-019, ADR-0014)."
   },
   "voiceNoticeLiveHint": "Pulsa Escuchar o desbloquea para oírlo en vivo, desde ahora.",
   "@voiceNoticeLiveHint": {

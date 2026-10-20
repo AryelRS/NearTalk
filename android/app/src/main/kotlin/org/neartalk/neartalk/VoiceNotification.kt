@@ -18,11 +18,9 @@ import androidx.core.app.NotificationManagerCompat
  * with the screen locked, or "Escuchando a X…" while it plays in the
  * background. Texts and button labels come from Dart (l10n).
  *
- * The name never reaches the lock screen (OQ-009). Android only shows the
- * public version when the user hides sensitive content, which is not the
- * default, so the notice itself carries no name while the keyguard is up
- * and is redacted again as soon as the screen goes off. Buttons go through
- * immutable PendingIntents to the non-exported receiver.
+ * The private version identifies the contact (DP-019). Android selects the
+ * generic public version when the owner hides sensitive lockscreen content.
+ * Buttons use immutable PendingIntents to the non-exported receiver.
  */
 object VoiceNotification {
     private const val ID = 47122
@@ -48,9 +46,6 @@ object VoiceNotification {
         "block" to ACTION_BLOCK,
     )
 
-    /** The notice on screen, kept to redact and reveal it again. */
-    private var current: Map<*, *>? = null
-
     fun dartName(intentAction: String): String? =
         actions.entries.firstOrNull { it.value == intentAction }?.key
 
@@ -67,26 +62,14 @@ object VoiceNotification {
             ?.isKeyguardLocked ?: true
 
     fun show(context: Context, args: Map<*, *>) {
-        current = args
-        post(context, args, redacted = isLocked(context))
-    }
-
-    /** The screen went off: the name goes before the keyguard comes. */
-    fun redact(context: Context) {
-        current?.let { post(context, it, redacted = true) }
-    }
-
-    /** The screen was unlocked: the name is back. */
-    fun reveal(context: Context) {
-        current?.let { post(context, it, redacted = false) }
+        post(context, args)
     }
 
     fun clear(context: Context) {
-        current = null
         NotificationManagerCompat.from(context).cancel(ID)
     }
 
-    private fun post(context: Context, args: Map<*, *>, redacted: Boolean) {
+    private fun post(context: Context, args: Map<*, *>) {
         val manager = NotificationManagerCompat.from(context)
         // Without POST_NOTIFICATIONS the request stays in-app only (spec §12).
         if (!manager.areNotificationsEnabled()) return
@@ -94,8 +77,8 @@ object VoiceNotification {
 
         val sessionId = (args["sessionId"] as Number).toLong()
         val publicText = args["publicText"] as String
-        val title = if (redacted) "NearTalk" else args["title"] as String
-        val text = if (redacted) publicText else args["text"] as String
+        val title = args["title"] as String
+        val text = args["text"] as String
         val timeout = if (args["kind"] == "ask") ASK_TIMEOUT_MS else LIVE_TIMEOUT_MS
         val buttons = (args["actions"] as List<*>).mapNotNull { button ->
             val map = button as? Map<*, *> ?: return@mapNotNull null

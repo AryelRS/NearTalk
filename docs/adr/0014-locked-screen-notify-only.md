@@ -66,3 +66,7 @@ frames antes de decodificar, `docs/protocol/v1.md` §8.2; la prueba en dispositi
 
 F2.1: tests de política para las tres opciones; prueba en dispositivo bloqueado de que con `notify_only` no hay
 salida de audio y la notificación desaparece al terminar la transmisión.
+
+## Errata 2026-10-20 — DP-019
+
+El propietario solicita identificar al contacto tanto al pedir permiso como durante la recepción activa, incluida la pantalla bloqueada. Se elimina la redacción manual al apagarse la pantalla. La notificación conserva VISIBILITY_PRIVATE y una versión pública sin identidad: Android decide cuál mostrar según el ajuste de contenido sensible. Si ese contenido está permitido, personas cercanas pueden ver el nombre local; es la contrapartida aceptada por el propietario. La versión pública distingue una solicitud de la voz que ya suena. Escuchar sigue disponible cuando hace falta autorizar o activar audio; no se añade si ya está sonando. Bloquear continúa requiriendo autenticación. Sustituye únicamente la política anterior de ocultar siempre el nombre.

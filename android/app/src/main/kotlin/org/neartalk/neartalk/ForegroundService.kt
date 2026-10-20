@@ -43,16 +43,12 @@ class ForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /**
-     * Screen off hides the contact's name in the incoming-voice notice
-     * before the keyguard shows it (OQ-009); unlocking shows it again and
-     * may join a notify-only transmission live (ADR-0014).
+     * Unlocking may join a notify-only transmission live (ADR-0014).
      */
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> VoiceNotification.redact(context)
                 Intent.ACTION_USER_PRESENT -> {
-                    VoiceNotification.reveal(context)
                     ForegroundServiceChannel.onScreenUnlocked()
                 }
             }
@@ -64,14 +60,13 @@ class ForegroundService : Service() {
         ensureNotificationChannel()
         // A notice left behind by a killed process (ADR-0014: no trace).
         VoiceNotification.clear(this)
-        // Both are protected broadcasts that only the system can send. Not
+        // USER_PRESENT is a protected broadcast only the system can send. Not
         // exported would be emulated below API 33 with a permission that
         // SystemUI, the sender of USER_PRESENT, does not hold.
         ContextCompat.registerReceiver(
             this,
             screenReceiver,
             IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
             ContextCompat.RECEIVER_EXPORTED,

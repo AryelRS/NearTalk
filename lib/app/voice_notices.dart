@@ -98,7 +98,7 @@ final class VoiceNotices {
         sessionId: sessionId,
         title: l10n.pttReceiving(_name(contact)),
         text: l10n.voiceNoticePlayingHint,
-        publicText: l10n.voiceNoticePublic,
+        publicText: l10n.voiceNoticePlayingPublic,
         actions: {
           VoiceAction.doNotDisturb: l10n.receiveStateDoNotDisturb,
           VoiceAction.block: l10n.contactBlock,

@@ -208,6 +208,8 @@ void main() {
     deps.appVisible.value = false;
     final notice = fg.voiceNotice!;
     expect(notice.title, contains('Ana'));
+    expect(notice.publicText, 'Un contacto está hablando');
+    expect(notice.publicText, isNot(contains('Ana')));
     expect(notice.actions.keys, [VoiceAction.doNotDisturb, VoiceAction.block]);
 
     fg.emitVoiceAction(VoiceAction.block, 7);
@@ -227,6 +229,8 @@ void main() {
     await pumpEventQueue();
     final playing = fg.voiceNotice!;
     expect(playing.title, isNot(silent.title));
+    expect(silent.publicText, 'Un contacto quiere hablar');
+    expect(playing.publicText, 'Un contacto está hablando');
     expect(playing.actions.keys, isNot(contains(VoiceAction.listen)));
   });
 }
