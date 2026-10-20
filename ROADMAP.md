@@ -353,8 +353,9 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
         con pantalla bloqueada sin nombre, desbloqueo, «Bloquear» desde la notificación, 0 archivos de audio.
   - [x] PTT con TalkBack (TD-019, 2026-10-15): tras la corrección `f5fb754`, el propietario confirma en HONOR
         que la voz continúa al soltar y se detiene con otra activación. Dos regresiones automatizadas verdes.
-  - [ ] Resto de validación en dispositivo del cierre del MVP 1 (TD-019): launcher MagicOS, iconos temáticos
-        y splash en API 29–30 y 31+. Icono MIUI visto sin recortes.
+  - [x] Resto de validación en dispositivo del cierre del MVP 1 (TD-019, 2026-10-20): launcher de MagicOS y de
+        MIUI, iconos temáticos de Android 13 (emulador) y splash en API 31+ (teléfonos y emulador) y API 30
+        (emulador; el modo oscuro, solo en parte).
   - [x] TD-021: `UNPAIR` conserva bloqueo y política; sin autorización de voz hasta nuevo QR/SAS. Persistencia
         con Keystore real tras reinicio en Redmi (2026-10-15); errores de escritura preexistentes en TD-024.
   - [x] TD-023 (parcial): contactos pendientes no pueden solicitar voz ni aprender presencia/dirección con mensajes

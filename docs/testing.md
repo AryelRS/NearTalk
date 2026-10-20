@@ -225,6 +225,26 @@ una instrumentación propia tendría que pedir `FLAG_DONT_SUPPRESS_ACCESSIBILITY
 Ver también icono en MIUI/MagicOS (sin recortes, claro/oscuro), iconos temáticos donde se admitan, y arranque
 en frío (sin marca Flutter ni destellos) en API 29–30 y 31+. Una suite verde no sustituye estas pruebas.
 
+Cómo hacerlo, aprendido el 2026-10-20:
+- El splash se captura en frío con `adb shell am start -n org.neartalk.neartalk/.MainActivity` y varios
+  `adb exec-out screencap` seguidos; en debug dura varios segundos.
+- MIUI sustituye la ventana de arranque cuando la app se abre por `adb`: allí hay que abrirla tocando el icono.
+- Los iconos temáticos y la API 29–30 necesitan un emulador, porque ningún teléfono del laboratorio los ofrece:
+  - imágenes `google_apis` x86_64 (se instalan con `sdkmanager` y caben unos 8 GB por AVD);
+  - en el launcher de Pixel se activan con
+    `adb shell content update --uri content://com.google.android.apps.nexuslauncher.grid_control/icon_themed --bind boolean_value:b:true`;
+  - en el dock, el anillo de «app sugerida» es del launcher, no del icono.
+- El APK arm64 no arranca en esas imágenes x86_64: en API 30 se cierra al cargar `libflutter.so` y en API 33 no
+  traduce ARM. El splash del sistema sí se ve, porque aparece antes de cargar la app. Un APK `android-x64` no
+  compila sin `make` (R-018).
+- Al terminar, borrar el AVD, la imagen y el paquete del emulador.
+
+Resultado del 2026-10-20 (TD-019 cerrada):
+- Icono correcto en MagicOS 7.1 (HONOR), en MIUI (Redmi, claro y oscuro) y como icono temático en Android 13.
+- Splash en API 31+ correcto en claro y en oscuro.
+- Splash en API 30 correcto en claro. En oscuro solo se vio la variante nocturna de la marca: tras varios cierres de
+  la app, Android 11 dejó de mostrar la ventana de arranque y no se pudo medir el fondo.
+
 ### 7.6 Protocolo v1 rev. 4 y endurecimiento de la sesión (TD-023, TD-024)
 
 Valida en dos teléfonos lo que los tests del equipo no cubren: `STATUS_ACK` entre dos apps reales, el `STATUS`

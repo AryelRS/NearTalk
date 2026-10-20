@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-19 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: resto de TD-019, DP-002 y Fase 2 (F2.1) · rama `feat/f1.9-mvp-closure` fusionada en `main` el 2026-10-19 (local, sin push) |
+| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: DP-002 y Fase 2 (F2.1) · rama `feat/f1.9-mvp-closure` fusionada en `main` el 2026-10-19 (local, sin push) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (709 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
-| Siguiente tarea recomendada | 1) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 2) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
+| Siguiente tarea recomendada |  1) DP-002 (`applicationId` y clave de release). Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -39,9 +39,11 @@
 Ninguno conocido en el producto tras el cierre del MVP 1 (los corregidos están en `CHANGELOG.md` → Fixed).
 Herramientas: R-018 (build hook de `sodium`: `TMPDIR` automático en `tool/check.sh`; tras un build interrumpido,
 `rm -rf .dart_tool/hooks_runner/shared/sodium`). En esta máquina el hook parcheado del pub cache solo encuentra el
-`libsodium.so` precompilado de arm64 (`~/.cache/neartalk-libsodium/android/jni/arm64-v8a/`, restaurado el
-2026-10-13 desde `build/`) y de `x86`/`armeabi`: compilar con `--target-platform android-arm64`; un APK multi-ABI
-intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una variante de recurso (p. ej.
+`libsodium.so` precompilado de arm64 (`~/.cache/neartalk-libsodium/android/jni/arm64-v8a/`) y de `x86`/`armeabi`.
+El de arm64 desapareció dos veces; se restauró el 2026-10-13 y el 2026-10-20 desde
+`build/app/intermediates/merged_native_libs/debug/mergeDebugNativeLibs/out/lib/arm64-v8a/`. Compilar siempre con
+`--target-platform android-arm64`: ni `android-x64` ni un APK multi-ABI compilan, porque intentan compilar
+libsodium y fallan sin `make`, y además dejan a medias la caché del hook (borrarla). Tras borrar una variante de recurso (p. ej.
 `drawable-v21`), Gradle incremental puede no encontrar el recurso: borrar `build/app/intermediates/merged_res`.
 
 ## Deuda técnica
@@ -67,7 +69,7 @@ intenta compilar libsodium para armv7 y falla sin `make`. Tras borrar una varian
 | TD-017 | Desviaciones del protocolo v1 en la sesión (el `STATUS` al cambiar, §7.3, y los cierres por inactividad y vida, §7.4, se hicieron el 2026-10-15): sin comprobación del último `STATUS` antes de `TX_REQUEST`; ambos sentidos a la vez (§8.3) se rechazan como ocupado; sin reintento con canal nuevo si se cierra en `Connecting` (§8.1); sin límite de mensajes de control (§7.4); `TX_END` corta la cola en vez de reproducir hasta 250 ms; la salida de audio se abre **antes** de `TX_ACCEPT` (al revés que §8.2 y ADR-0002) porque el reproductor descarta frames hasta arrancar, y abrirla bloquea el isolate de UI 190–454 ms: hay que almacenar frames en el búfer nativo antes del arranque o abrir la salida fuera del isolate principal. Además (revisión de seguridad del 2026-10-15, T-25): abrir la salida antes de `TX_ACCEPT` solo en `AcceptVoice` hace que la latencia de la respuesta revele al emisor que la pantalla del receptor está bloqueada; enviar `TX_ACCEPT` antes en todos los modos lo resuelve. | F1.6 | F2 (antes de F2.6) |
 | TD-018 | ADR-0002: tras un reinicio del servicio por el sistema no se arranca en estado conservador (el evento `restarts` llega pero nadie lo usa). | F1.8 | F2 |
 | TD-020 | ~~Solicitudes y solo aviso solo dentro de la app~~ — **resuelta el 2026-10-15** (`23ef9c4`, `8a84781`, `e7f319c`): notificación de voz entrante con sus botones, sin nombre con la pantalla bloqueada; verificada en dos dispositivos. Texto original: Las solicitudes `ask` (OQ-001) y la recepción en solo aviso solo se ven **dentro de la app**: con la app en segundo plano y la pantalla desbloqueada, `AskReceiver` no notifica y se rechaza sola a los 10 s; con la pantalla bloqueada, `NotifyOnly` acepta sin la notificación en vivo de ADR-0014 («Escuchar»/desbloquear). Notificación nativa con acciones desde el servicio foreground. Con la política por defecto, recibir voz exige tener la app abierta. | F1.6 | Antes de F2.1 (P0) |
-| TD-019 | **PTT con TalkBack validado por el propietario el 2026-10-15 en HONOR ELN-W09 (Android 13)** tras `f5fb754`: la voz continúa al soltar y se detiene con otra activación. Dos regresiones automatizadas verdes. La combinación de eventos se reprodujo en Flutter; no hay traza que demuestre esa causa nativa exacta. Icono MIUI visto sin recortes. Pendientes: launcher MagicOS, iconos temáticos y splash API 29–30/31+. | MVP 1 | Antes de F2.1 (solo visual pendiente) |
+| TD-019 | **Resuelta el 2026-10-20.** PTT con TalkBack: validado por el propietario el 2026-10-15 en el HONOR ELN-W09 (Android 13), tras `f5fb754`. Icono: sin recortes en el launcher de MagicOS 7.1 (HONOR), en MIUI (Redmi, claro y oscuro) y como icono temático en Android 13 (launcher de Pixel en emulador), usando la capa monocroma. Pantalla de arranque en Android 12+: claro en el HONOR (API 33) y en el emulador de API 33; oscuro en el Redmi (API 31, observado por el propietario) y en el emulador de API 33. Android 11 (emulador de API 30): claro, la marca sobre el fondo de marca; en oscuro solo verificado en parte (se vio la variante nocturna de la marca, pero no se pudo medir el fondo, porque el APK arm64 no arranca en el emulador x86_64). Sin destellos en ningún caso. Emuladores borrados tras la prueba. | MVP 1 | ✅ |
 | TD-021 | **Resuelta el 2026-10-15:** `UNPAIR` conserva el registro `unpaired`, política y bloqueo; limpia dirección/ACK, cierra canales y exige QR/SAS para reactivar. Regresiones de ambos sentidos, TX activa, KK, sondeos y reemparejamiento; persistencia con Keystore real tras reinicio en Redmi y HONOR. Fallo de escritura preexistente registrado aparte en TD-024. | F1.6 | ✅ |
 | TD-022 | **Resuelta el 2026-10-15:** sin capacidad de notificación, solo aviso se rechaza. Consulta nativa de permiso global y canal de voz por solicitud, con fallo cerrado. Matriz de política de 2304 casos y regresión de sesión verdes. Prueba nativa en HONOR Android 13: create con capacidad true y verify tras reinicio con permiso revocado y capacidad false, ambas PASS; permiso y APK normal restaurados. | TD-020 | ✅ |
 | TD-023 | **Resuelta el 2026-10-19** (revisada por `security-reviewer`, sin hallazgos altos). Resuelto parcialmente el 2026-10-15: los mensajes no autorizados de contactos `pending` cierran con `ERROR(unexpected_message)`. El 2026-10-19: regla 4 de `STATUS`; cierre silencioso medido desde la trama; listener con filtro de origen, `HalfOpenLimits` y `HandshakeBudget` antes de cualquier DH (C2); 3 canales confirmados por contacto cada 10 s; máximo de 32 canales entrantes; barrido NSD desde 700 ms, 4 a la vez y en orden aleatorio; `STATUS_ACK` (protocolo v1 rev. 4, AS-023), así que solo los canales confirmados reciben cambios de `STATUS` (T-41). Lo que queda va a TD-006 (coste del bucle KK y calibración con 50 contactos), TD-025, TD-027 y R-020. | F1.6 | ✅ |
@@ -89,6 +91,38 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — TD-019: cierre de la validación visual (icono y splash)
+
+- **Objetivo:** terminar TD-019: launcher de MagicOS, iconos temáticos y splash en API 29–30 y 31+.
+- **Trabajo completado:**
+  - **En los teléfonos:**
+    - icono correcto en el dock de MagicOS 7.1 (HONOR) y en MIUI (Redmi);
+    - splash de Android 12+ en claro en el HONOR (API 33);
+    - splash en oscuro en el Redmi (API 31), observado por el propietario al abrir desde el icono. Por `adb`, MIUI muestra su propia ventana gris.
+  - **En emuladores** creados para la prueba y **borrados después**, a petición del propietario:
+    - icono temático de Android 13 en el launcher de Pixel;
+    - splash de API 33 en oscuro;
+    - splash de API 30 en claro.
+  - API 30 en oscuro: solo verificado en parte; véase «Problemas encontrados».
+- **Archivos modificados:** `PROJECT_STATUS.md`, `ROADMAP.md`, `docs/testing.md`. Sin cambios de código.
+- **Decisiones tomadas:** ninguna.
+- **Problemas encontrados:**
+  - El HONOR no llegó a cambiar a modo oscuro (`Night mode: no`); el modo oscuro de API 31+ se comprobó en el Redmi y en el emulador.
+  - El APK arm64 no arranca en los emuladores x86_64. El splash, que dibuja el sistema, sí se pudo ver.
+  - Tras varios cierres de la app en el emulador, Android 11 dejó de mostrar la ventana de arranque, así que de API 30 en oscuro solo se vio la variante nocturna de la marca, sin medir el fondo.
+  - El intento de compilar `android-x64` dejó a medias la caché del hook de `sodium`.
+  - Además, el `libsodium.so` precompilado de arm64 había desaparecido de `~/.cache/neartalk-libsodium`. Se restauró desde `build/app/intermediates/merged_native_libs/…` y la compilación arm64 volvió a funcionar (R-018).
+  - Faltaba espacio en disco para el segundo AVD: se borró antes el de API 33.
+- **Deuda técnica introducida:** ninguna.
+- **Pruebas ejecutadas:**
+  - `tool/check.sh` ✅ (709 aprobados, 1 omitido);
+  - APK debug arm64 ✅, instalado y arrancado sin fallos en el Redmi y el HONOR;
+  - capturas por `adb` en los teléfonos y en los emuladores.
+- **Estado del laboratorio:** los dos teléfonos con el APK actual. En el SDK no quedan AVD, imágenes del sistema ni emulador; quedan 20,8 GB libres en `C:`.
+- **Siguiente tarea recomendada:** DP-002 (`applicationId` y clave de release) para empaquetar la v0.1.0; después, F2.1.
+- **Bloqueos:** DP-002.
+
 
 ### 2026-10-19 — TD-025 (llamadas) y TD-026 (revocaciones no persistidas)
 
