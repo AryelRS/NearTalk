@@ -94,16 +94,16 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 
 ## Registro de sesiones
 
-### 2026-10-20 — Prueba física de escucha y corrección de notificaciones (en curso)
+### 2026-10-20 — Prueba física de escucha y corrección de notificaciones
 
 - **Fase y objetivo:** F2.1; verificar consentimiento de escucha en Redmi → HONOR bloqueado.
 - **Trabajo completado:** el propietario confirma Preguntar siempre con autorización antes de oír y, en una transmisión nueva tras reiniciar HONOR, reproducción automática bloqueado con Escuchar siempre. La selección sobrevivió al reinicio. Corregida la versión pública que decía «quiere hablar» mientras ya sonaba; versión privada identifica al contacto también bloqueado, según ajuste Android.
 - **Archivos modificados:** `lib/app/voice_notices.dart`, localizaciones y tests; `VoiceNotification.kt`, `ForegroundService.kt`; `docs/requirements.md`, ADR-0014, modelo de amenazas y `CHANGELOG.md`.
 - **Decisiones:** DP-019 aprobada por el propietario: identidad local y estado real; Android conserva control del contenido sensible. DP-002 sigue diferida.
-- **Problemas:** primera prueba Always mezcló sesión/política anterior; repetición controlada confirmó audio automático. Texto incorrecto de notificación motivó DP-019. Descarga del motor profile muy lenta; no hay aún métricas TD-028.
+- **Problemas:** primera prueba Always mezcló sesión/política anterior; repetición controlada confirmó audio automático. Texto incorrecto de notificación motivó DP-019. Descarga del motor profile muy lenta; APK profile finalmente compilado, sin ejecutar aún ni obtener métricas TD-028.
 - **Deuda introducida:** ninguna; F2.1 y TD-028 permanecen abiertas.
-- **Pruebas:** APK debug arm64 compilado e instalado con datos preservados en HONOR; revisión estática de código y seguridad sin problemas de código. `tool/check.sh` final verde: 742 tests pasan, 1 omitido exclusivo de Linux; análisis sin incidencias. Confirmación física del texto pendiente.
-- **Siguiente tarea:** confirmar texto de notificación con HONOR bloqueado; completar consentimiento tras nuevo emparejamiento y perfilado TD-028. El harness local `integration_test/voice_feedback_profile_test.dart` aún no se ha ejecutado en dispositivos; no atribuirle resultados.
+- **Pruebas:** APK debug arm64 compilado e instalado con datos preservados en HONOR; revisión estática de código y seguridad sin problemas de código. `tool/check.sh` final verde: 742 tests pasan, 1 omitido exclusivo de Linux; análisis sin incidencias. El propietario confirma audio automático y texto correcto con HONOR bloqueado tras instalar la corrección (Redmi → HONOR, 2026-10-20).
+- **Siguiente tarea:** completar consentimiento tras nuevo emparejamiento y perfilado TD-028. El harness local `integration_test/voice_feedback_profile_test.dart` aún no se ha ejecutado en dispositivos; no atribuirle resultados.
 - **Bloqueos:** sin bloqueo de firma para desarrollo. No se ha publicado ni enviado código a remotos.
 
 
