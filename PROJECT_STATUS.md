@@ -11,7 +11,7 @@
 | Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: decisiones DP-017/DP-018, resto de TD-019 y Fase 2 (F2.1) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (701 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ |
-| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0; aprobar la errata del protocolo v1 rev. 4 (`STATUS_ACK`) y probarla en los dos teléfonos. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
+| Siguiente tarea recomendada | 1) El propietario decide DP-017 (botones con pantalla bloqueada) y DP-018 (desbloquear con «Preguntar»); si se confirman, errata de ADR-0014. 2) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 3) TD-025 y TD-026 antes de v0.1.0; probar en los dos teléfonos la rev. 4 del protocolo (`STATUS_ACK`, aprobada el 2026-10-19), con `docs/testing.md` §7.6. 4) Fusionar la rama en `main` (con autorización). 5) DP-002. Después, F2.1. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -106,7 +106,7 @@ Ver `CHANGELOG.md` `[Unreleased]`.
   - Código: `lib/core/contacts/contacts.dart`, `lib/core/session/session.dart`, `lib/core/protocol/control.dart`, `lib/core/transport/{presence,frame_connection,handshake_budget}.dart`.
   - Tests: `test/core/{contacts,protocol,transport,session}/…`, `test/fixtures/protocol/v1/control.json`, `tool/protocol_vectors.py`.
   - Documentación: `docs/protocol/v1.md`, `docs/requirements.md` (AS-023, R-022), `docs/threat-model.md`, `CHANGELOG.md`, `ROADMAP.md` y este archivo.
-- **Decisiones tomadas:** errata compatible `STATUS_ACK`, sin cambiar `version` ni crear ADR. Queda pendiente de aprobación por el propietario, porque el protocolo v1 está «aprobado por el propietario».
+- **Decisiones tomadas:** errata compatible `STATUS_ACK`, sin cambiar `version` ni crear ADR; **aprobada por el propietario el 2026-10-19**.
 - **Problemas encontrados:**
   - `code-reviewer` encontró 1 hallazgo alto, ya corregido: un `UNPAIR` durante `updateEndpoint` podía dejar vivo un canal saliente. También 5 medios, corregidos, y 3 tests frágiles, estabilizados.
   - `security-reviewer` no encontró hallazgos altos. De sus medios se corrigieron la IP «conocida» antes del primer `CONTROL` y el barrido bloqueado por la última dirección. El resto va a TD-006, TD-025, TD-026 y TD-027.
@@ -117,8 +117,8 @@ Ver `CHANGELOG.md` `[Unreleased]`.
   - Los tests de sesión nuevos fallan con el código anterior.
   - `tool/check.sh`.
 - **Estado de las pruebas:** ✅ 701 aprobados, 1 omitido; guardrails, formato y análisis correctos. Sin prueba en dispositivo: los dos teléfonos tienen la versión anterior, sin `STATUS_ACK`.
-- **Siguiente tarea recomendada:** aprobar la rev. 4 y repetir sondas y PTT en el Redmi y el HONOR con el APK nuevo. Después, TD-025 y TD-026, DP-017/DP-018 y el resto de TD-019.
-- **Bloqueos:** DP-002 para publicación; aprobación de la rev. 4 del protocolo.
+- **Siguiente tarea recomendada:** repetir sondas y PTT en el Redmi y el HONOR con el APK nuevo. Después, TD-025 y TD-026, DP-017/DP-018 y el resto de TD-019.
+- **Bloqueos:** DP-002 para publicación; prueba de la rev. 4 en dispositivo (`docs/testing.md` §7.6, necesita los teléfonos conectados).
 
 
 ### 2026-10-15 — TD-019: interacción PTT con TalkBack confirmada en HONOR

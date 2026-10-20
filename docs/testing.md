@@ -225,6 +225,29 @@ una instrumentación propia tendría que pedir `FLAG_DONT_SUPPRESS_ACCESSIBILITY
 Ver también icono en MIUI/MagicOS (sin recortes, claro/oscuro), iconos temáticos donde se admitan, y arranque
 en frío (sin marca Flutter ni destellos) en API 29–30 y 31+. Una suite verde no sustituye estas pruebas.
 
+### 7.6 Protocolo v1 rev. 4 y endurecimiento de la sesión (TD-023, TD-024)
+
+Valida en dos teléfonos lo que los tests del equipo no cubren: `STATUS_ACK` entre dos apps reales, el `STATUS`
+que cambia sobre un canal abierto y el listener endurecido con NSD y Wi-Fi reales. Requisitos: los dos teléfonos
+con el APK de `e1b1b9b` o posterior (`flutter build apk --debug --target-platform android-arm64` e
+`adb -s <serie> install -r build/app/outputs/flutter-apk/app-debug.apk`, que conserva identidad y contactos), ya
+emparejados, en la misma Wi-Fi, desbloqueados y con la app abierta. Seguir la seguridad de audio de §7.3.
+
+| # | En A | En B | Esperado en A |
+|---|---|---|---|
+| 1 | Abrir la lista de contactos | Disponible | B aparece «En red local» en pocos segundos (sonda §10) |
+| 2 | Mantener la lista abierta | Pasar a «No molestar» | Desaparece «En red local» sin cerrar la lista (≤ 2 s): el canal de la sonda está confirmado (§7.3) |
+| 3 | Igual | Volver a «Disponible» | B vuelve a «En red local» |
+| 4 | Igual | Permisos de A → Voz en vivo → «Bloquear voz» | Desaparece «En red local», sin decir por qué (regla 4 de §9.1) |
+| 5 | Igual | Restaurar la política y bloquear a A | Desaparece «En red local» (DP-015); desbloquear lo restaura |
+| 6 | PTT hacia B | Disponible, voz permitida | La voz se oye; repetir de B a A |
+| 7 | Pulsar PTT 4 veces seguidas, rápido | Disponible | Ninguna queda en «Conectando»; reutilizan el canal (no topan con los 3 canales cada 10 s) |
+| 8 | Cerrar y abrir la app de A | — | A vuelve a ver a B «En red local»: la sonda nueva funciona con el canal anterior cerrado |
+| 9 | — | `adb shell run-as org.neartalk.neartalk find . -type f -newer <marca>` en ambos | Ningún archivo de audio (INV-001) |
+
+Registrar en `PROJECT_STATUS.md` los dispositivos, la versión de Android, la red y el resultado de cada paso. Las
+llamadas (regla 4) no se prueban hasta TD-025. Un teléfono con 0.0.2 frente a uno nuevo no es necesario (AS-023).
+
 ## 8. Pruebas de rendimiento
 
 Solo donde hay riesgo real: arranque, PTT, lista de contactos, cambio de estado, recepción en segundo plano.

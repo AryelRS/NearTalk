@@ -197,7 +197,7 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Protocol
 
-- Errata compatible v1 rev. 4: `STATUS_ACK` (`0x8A`, ignorable). El iniciador confirma el primer `STATUS` y el
+- Errata compatible v1 rev. 4, aprobada por el propietario el 2026-10-19: `STATUS_ACK` (`0x8A`, ignorable). El iniciador confirma el primer `STATUS` y el
   respondedor solo reenvía cambios de `STATUS` a canales confirmados (§7.3, T-41, AS-023). Un 0.0.2 lo ignora, y a un
   iniciador 0.0.2 le pueden llegar tarde los cambios de presencia.
 - Aclaración del emparejamiento (`docs/protocol/v1.md` §4.5): un `ERROR` del par o un mensaje inesperado cuentan como
