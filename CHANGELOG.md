@@ -101,6 +101,9 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Fixed
 
+- La presencia de un contacto ya no se marca «En red local» cuando es él quien sondea; ahora solo cuenta su `STATUS`
+  (protocolo v1 §10). Con `STATUS_ACK`, cada sonda suya pisaba el «No disponible» de una voz bloqueada o de un
+  bloqueo. Se vio en la prueba en dos teléfonos del 2026-10-19.
 - TD-019 (PTT accesible, seguimiento): durante navegación accesible, el botón usa únicamente su acción semántica;
   un toque pendiente ya no puede repetir la activación al soltar. Dos regresiones comprueban que soltar no detiene
   lo recién iniciado ni reinicia lo recién detenido. El propietario confirma en HONOR con TalkBack activo que

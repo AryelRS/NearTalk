@@ -744,7 +744,8 @@ final class LanSessionManager implements SessionManager {
                 contacts.find(contact.publicKey)?.lastPort ??
                 defaultControlPort,
           );
-          _setPresence(contact, StatusState.available);
+          // Presence is their STATUS on our own channel (§10): a call from
+          // them says nothing of whether they would take ours.
         }
 
         await _onIncomingMessage(managed, msg);

@@ -3,6 +3,7 @@
 // sweep (protocol v1 §7.1–§7.3, §11; TD-023).
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -76,6 +77,27 @@ void main() {
       const TxRequest(sessionId: 7, frameMs: 20, bitrateKbps: 24, fec: true),
     );
     expect((await channel.receive() as Status).state, StatusState.available);
+  });
+
+  test('their probe of us never overrides their STATUS to us (§10)', () async {
+    await start();
+    await bob.contacts.updatePolicy(
+      alice.identity.publicKey,
+      const ContactPolicy(liveVoice: LiveVoice.block),
+    );
+    expect(
+      await alice.manager.probe(alice.contactOf(bob)),
+      StatusState.unavailable,
+    );
+    // Bob probes Alice: his confirmed channel reaches her listener.
+    expect(
+      await bob.manager.probe(bob.contactOf(alice)),
+      StatusState.available,
+    );
+    await eventually(() => bob.contactOf(alice).lastAddress != null);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final key = base64.encode(bob.identity.publicKey);
+    expect(alice.manager.presence.value[key], StatusState.unavailable);
   });
 
   test('STATUS_ACK from a pending contact is allowed (§4.5)', () async {
