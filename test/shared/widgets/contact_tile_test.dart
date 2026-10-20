@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Favorito'), findsOneWidget);
     expect(find.byIcon(Icons.star), findsOneWidget);
     expect(find.text('En red local'), findsOneWidget);
-    expect(find.byIcon(Icons.sensors), findsOneWidget);
+    expect(find.byIcon(Icons.circle), findsOneWidget);
   });
 
   testWidgets('presence other than available is not shown (no last seen)', (

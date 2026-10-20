@@ -21,10 +21,10 @@ abstract final class Radii {
   /// Chips, small badges.
   static const double sm = 8;
 
-  /// Fields, menus, snack bars, receive-state tiles.
+  /// Fields, menus and snack bars.
   static const double md = 12;
 
-  /// Cards and list rows.
+  /// Cards, list rows and receive-state tiles.
   static const double lg = 16;
 
   /// Dialogs and the PTT dock.

@@ -233,7 +233,7 @@ void main() {
       await tester.tap(find.text('Escuchar'));
       await tester.pumpAndSettle();
       expect(session.sessionState.value, isA<SessionReceiving>());
-      expect(find.text('Escuchando a Bruno…'), findsOneWidget);
+      expect(find.text('Bruno está hablando'), findsOneWidget);
     });
 
     testWidgets('an asking contact can be refused', (tester) async {

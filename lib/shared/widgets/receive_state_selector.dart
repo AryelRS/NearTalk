@@ -19,10 +19,8 @@ class ReceiveStateSelector extends StatelessWidget {
     this.canReceive = true,
   });
 
-  /// Unscaled widths (dp ÷ text scale) from which tiles go 4 or 2 per row:
-  /// each tile then has room for icon + "Desconectado" on one line.
-  static const double _fourPerRow = 640;
-  static const double _twoPerRow = 300;
+  /// Below this unscaled width, one column preserves complete labels.
+  static const double _twoPerRow = 280;
 
   final ReceiveState current;
   final ValueChanged<ReceiveState> onChanged;
@@ -82,15 +80,12 @@ class ReceiveStateSelector extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            // As many per row as fit the longest label ("Desconectado")
-            // whole: 4, 2 or 1. Words never break, at 200 % text either
-            // (design.md §11).
+            // Retain the 2 × 2 grid, with one column for larger text or
+            // narrower constraints (design.md §11).
             final room =
                 constraints.maxWidth /
                 MediaQuery.textScalerOf(context).scale(1);
-            final perRow = room >= _fourPerRow
-                ? 4
-                : (room >= _twoPerRow ? 2 : 1);
+            final perRow = room >= _twoPerRow ? 2 : 1;
             return Column(
               children: [
                 for (
@@ -160,7 +155,7 @@ class _StateTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final background = selected
         ? option.colors.container
-        : scheme.surfaceContainerLow;
+        : scheme.surfaceContainer;
     final foreground = selected
         ? option.colors.onContainer
         : scheme.onSurfaceVariant;
@@ -175,7 +170,7 @@ class _StateTile extends StatelessWidget {
         color: background,
         animationDuration: motionDuration(context, Durations.short4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.lg),
           side: BorderSide(
             color: selected ? option.colors.onContainer : scheme.outlineVariant,
             width: selected ? 2 : 1,
@@ -183,7 +178,7 @@ class _StateTile extends StatelessWidget {
         ),
         child: InkWell(
           customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.md),
+            borderRadius: BorderRadius.circular(Radii.lg),
           ),
           onTap: onTap,
           child: ConstrainedBox(

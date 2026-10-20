@@ -31,8 +31,8 @@ Una radio de bolsillo moderna, no un equipo militar ni retro. Sobre la base M3, 
 
 1. **Color de señal.** Un teal-cian de marca (`BrandPalette.signalOnLight`) genera el esquema con la variante
    `vibrant`: cian luminoso sobre superficies teal casi negras en oscuro, teal sobrio en claro. El color de
-   señal marca lo que comunica (PTT en reposo, presencia, ondas); al transmitir, el PTT pasa al naranja
-   «al aire» (`StatusColors.onAir`), la luz roja-anaranjada de una emisora, nunca confundible con error.
+   señal marca lo que comunica (PTT en reposo, presencia, ondas); al transmitir, el PTT conserva un teal más profundo
+   «al aire» (`StatusColors.onAir`), acompañado por barras de voz real y texto, nunca confundible con error.
 2. **Ondas.** Anillos concéntricos estáticos (`SignalRings`) rodean lo que emite o informa: el PTT (el anillo
    exterior se vacía con el tiempo restante), los estados vacíos y de resultado (`Beacon`) y la marca en el
    onboarding. Trazos simples: ni capas, ni desenfoque, ni animación continua (§8).
@@ -75,7 +75,7 @@ Reglas:
 | `textTheme`: titulares 600–700 y tracking negativo en `headline*` | Jerarquía firme sin cambiar tamaños M3 (§4.4) |
 | `appBarTheme`: `scrolledUnderElevation: 0`, fondo `surface` | Barra plana; sin animación de color al hacer scroll |
 | `cardTheme`: elevación 0, `surfaceContainerLow`, radio `Radii.lg` | Superficies tonales sin sombra (§4.6) |
-| `listTileTheme`: radio `Radii.lg`, seleccionado en `secondaryContainer` | La fila seleccionada es el destinatario del PTT: debe leerse de un vistazo |
+| `listTileTheme`: radio `Radii.lg`, seleccionado en `primaryContainer` | La fila seleccionada es el destinatario del PTT: debe leerse de un vistazo |
 | `dialogTheme`: radio `Radii.xl`, `surfaceContainerHigh` | Forma y nivel tonal M3 explícitos |
 | Botones (`filled`/`outlined`/`text`): altura mínima 48 dp | Uso de campo, a veces con prisa: botones tan altos como el objetivo táctil |
 | `inputDecorationTheme`: contorno con radio `Radii.md` | Campos coherentes con tarjetas y menús |
@@ -86,14 +86,16 @@ Añadir un override exige un comentario con el motivo. Si M3 lo resuelve por def
 
 ### 4.2 `ColorScheme`
 
-- `ColorScheme.fromSeed(seedColor: AppTheme.seed, dynamicSchemeVariant: vibrant)`; semilla `#00838A`
-  (`BrandPalette.signalOnLight`, teal de señal). `vibrant` conserva el croma de la semilla: `primary` `#00696F`
-  en claro (6,5:1 con `onPrimary`) y `#00DBE7` en oscuro sobre superficies `#091516`. `tonalSpot` (la variante
-  anterior, con `#2E5E7E`) daba un gris azulado plano sin identidad.
+- `ColorScheme.fromSeed(seedColor: AppTheme.seed, dynamicSchemeVariant: vibrant)` conserva la semilla de marca
+  (`#00838A`) y genera la base oscura. Claro usa `primary #087C80`, `primaryContainer #BDECEF`,
+  `surface #F7FAFA` y contenedores neutros `#F1F6F6`, `#EAF1F1`, `#DFE8E8`;
+  `onSurface #172122`, `onSurfaceVariant #596667`, `outlineVariant #CAD5D5`.
+  Los roles `tertiary` / `onTertiary` son índigo para recepción (`#4354BC` / blanco en claro,
+  `#BCC3FF` / `#15216A` en oscuro). Los colores siguen centralizados en el tema.
 - Claro y oscuro generados de la misma semilla. Sin *dynamic color* (AS-009): la identidad no cambia con el fondo
   de pantalla.
 - Uso de roles: `primary` para la acción principal (PTT en reposo) y la señal (presencia, ondas);
-  `secondaryContainer` para la fila seleccionada y los avisos informativos; `tertiaryContainer` para la voz
+  `primaryContainer` para la fila seleccionada; `secondaryContainer` para los avisos informativos; `tertiaryContainer` índigo para la voz
   entrante (solicitud y recepción); `error`/`errorContainer` solo para errores, avisos de riesgo y acciones
   destructivas; superficies con la escala `surfaceContainer*`.
 
@@ -108,7 +110,7 @@ Pares fondo/primer plano definidos a mano y verificados por `test/app/theme/stat
 | `FAVORITES_ONLY` · Solo favoritos | `Icons.star` | `#EADDFF` / `#25005A` | 13,3 | `#4A2C7A` / `#EADDFF` | 8,4 |
 | `DO_NOT_DISTURB` · No molestar | `Icons.do_not_disturb_on` | `#FFDAD6` / `#410002` | 13,3 | `#7A1F1A` / `#FFDAD6` | 8,0 |
 | `OFFLINE` · Desconectado | `Icons.link_off` | `#E2E2E6` / `#2F3033` | 10,2 | `#3A3B3F` / `#E2E2E6` | 8,7 |
-| PTT «al aire» (`onAir`) · Hablando | `Icons.mic` | `#B93A0A` / `#FFFFFF` | 5,7 | `#FF8A4C` / `#3B0F00` | 7,2 |
+| PTT «al aire» (`onAir`) · Hablando | `Icons.mic` | `#00696D` / `#FFFFFF` | ≥ 4,5 | `#63D7D8` / `#003739` | ≥ 4,5 |
 | Canal público de emergencia | `Icons.cell_tower` | `#FFB300` / `#000000` | 11,7 | igual | 11,7 |
 
 El color **nunca** comunica solo: siempre icono + texto (spec §13 exige textos claros como `No molestar`).
@@ -132,8 +134,8 @@ no coincide con `primary`, `error` ni la banda de emergencia.
 
 - Escala 4 dp: `Spacing.xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32 · xxxl 48`.
 - Márgenes de pantalla: `lg` (compacto), `xl` (medio y superior). Separación entre elementos de lista: `sm`.
-- Radios: `Radii.sm 8` (chips) · `md 12` (campos, menús, snack bars, casillas del selector de recepción) ·
-  `lg 16` (tarjetas, filas de lista, avisos) · `xl 28` (diálogos y dock del PTT); botones en estadio y PTT
+- Radios: `Radii.sm 8` (chips) · `md 12` (campos, menús, snack bars) ·
+  `lg 16` (tarjetas, filas de lista, avisos, selector de recepción) · `xl 28` (diálogos y dock del PTT); botones en estadio y PTT
   circular (`CircleBorder`).
 - Iconos: `IconSizes.sm 16` (junto a etiquetas pequeñas) · `md 20` (menús, selector, avisos) · `lg 24` ·
   `xl 32` (glifo del PTT) · `hero 48`.
@@ -150,7 +152,7 @@ no coincide con `primary`, `error` ni la banda de emergencia.
 - Deshabilitado: opacidad de contenido 38 % / contenedor 12 % (valores M3) aplicada por los componentes;
   un control deshabilitado explica por qué cuando no es obvio (p. ej., Zumbido en espera: muestra el tiempo restante).
 - Foco visible siempre (teclado, switch access, TalkBack).
-- Feedback del PTT: cambio visual inmediato (el disco se hunde al 94 %) + háptico (`HapticFeedback`) en presionar y
+- Feedback del PTT: cambio visual inmediato (el disco se hunde al 97 %) + háptico (`HapticFeedback`) en presionar y
   soltar, independiente de la red. Mantener pulsado usa eventos de puntero crudos (`Listener`), no gestos de toque:
   empieza al apoyar el dedo sin el retraso del ruedo de gestos, sigue aunque el pulgar se desplace y solo termina
   cuando se levanta ese dedo; un segundo dedo no hace nada.
@@ -190,9 +192,9 @@ Viven en `lib/shared/widgets/` y se crean **en la fase que los necesita** (no an
 | Componente | Propósito | Fase | Reglas clave |
 |---|---|---|---|
 | `PttButton` | Mantener para hablar | F1.7 ✅ (rediseño MVP) | Disco ≥ 120 dp dentro de `SignalRings`; reposo (`primary`), conectando (progreso), hablando («al aire», el anillo exterior se vacía con el tiempo), no disponible (se puede volver a pulsar), bloqueado, ocupado; icono + texto debajo; punteros crudos (§4.7); háptico; cifras tabulares; semántica «Hablar con X» con pista; alternativa tocar-para-hablar (OQ-008) |
-| `ReceiveStateSelector` | Cambiar estado de recepción con un toque | F1.4 ✅ | Grande y tocable (spec §13); casillas con icono contorneado/relleno + texto + borde; 4, 2 o 1 por fila según el espacio real del texto (sin palabras partidas a 200 %) |
+| `ReceiveStateSelector` | Cambiar estado de recepción con un toque | F1.4 ✅ | Grande y tocable (spec §13); casillas con icono contorneado/relleno + texto + borde; 2 por fila, o 1 según el espacio real del texto (sin palabras partidas a 200 %) |
 | `ContactTile` | Contacto con disponibilidad privada | F1.4 ✅ | `ListTile` M3 redondeado; `ContactAvatar`; hechos con icono + texto (favorito, en red local, bloqueado, pendiente; bloqueado oculta el resto); tocar selecciona destinatario; resto en el menú; sin "último visto" |
-| `ContactAvatar` | Inicial del contacto en un círculo tonal | MVP | Tono derivado de la clave pública (estable al renombrar); decorativo; nunca `secondaryContainer` (color de la fila seleccionada) |
+| `ContactAvatar` | Inicial del contacto en un círculo tonal | MVP | Tono derivado de la clave pública (estable al renombrar); decorativo; nunca usa el color de selección para comunicar disponibilidad |
 | `NoticeBanner` | Aviso en línea (`info`/`warning`) | MVP | Icono + título + mensaje + acciones + cerrar; `liveRegion`; sustituye a las tarjetas de aviso hechas a mano |
 | `SectionLabel` | Rótulo de grupo en mayúsculas | MVP | `labelMedium` 700, tracking 1,2; cabecera semántica leída tal cual |
 | `SignalRings` | Motivo de ondas alrededor de un círculo | MVP | Trazos estáticos; arco de progreso opcional; sin capas ni animación |
@@ -272,14 +274,19 @@ detalle (OQ-003). Prohibidos textos de voz `reproducir`, `historial`, `mensaje p
 
 - Breves (100–300 ms), funcionales (comunican cambio de estado o jerarquía), preferentemente implícitas
   (`AnimatedContainer`, `AnimatedSwitcher`, `AnimatedOpacity`, `FadeTransition`).
-- Ninguna animación decorativa continua. Indicador de "Hablando": color/icono estáticos + cronómetro que se
-  actualiza 1 vez/s.
+- Ninguna animación decorativa continua. En reposo el PTT permanece quieto. Durante transmisión, las barras
+  laterales y el aro representan amplitud real; el cronómetro se actualiza 1 vez/s.
 - **Reducción de movimiento:** toda duración pasa por `motionDuration(context, d)` (`lib/app/theme/motion.dart`),
   que devuelve `Duration.zero` si `MediaQuery.disableAnimationsOf(context)` es `true`.
 - Transiciones de página: las de M3 por defecto; no se crean transiciones propias.
-- Candidatos a excepción documentada (§8): medidor de nivel de micrófono durante `Hablando` (feedback de que el
-  micrófono capta; ≤ 15 Hz, `RepaintBoundary`, desactivado con reducción de movimiento); animación de Zumbido en
-  el receptor (≤ 600 ms, una vez; la vibración es el canal principal).
+- `VoiceLevelVisualizer` recibe nivel normalizado 0–1: barras de trazos simples, proporciones fijas, altura
+  mínima visible y repintado local. El RMS TX se calcula desde el mismo frame PCM de la captura PTT existente,
+  suavizado y con puerta de ruido, a un máximo de 25 Hz; no hay otra captura de micrófono ni actualización de la
+  lista de contactos.
+  El aro puede variar como máximo un 4 % con ese mismo nivel. Con movimiento reducido las barras y el aro
+  reactivo se mantienen estáticos. Son feedback funcional sin efectos GPU costosos; no requieren allowlist.
+- Conectando muestra progreso localizado; recibiendo usa altavoz e índigo. Sin medición entrante, la vista
+  conserva una API de nivel y no simula barras de voz. Zumbido futuro: ≤ 600 ms, una vez.
 
 ## 8. Rendimiento gráfico: regla de efectos GPU
 
@@ -344,7 +351,7 @@ Clases de tamaño M3 (`Breakpoints` en `tokens.dart`), decididas con `MediaQuery
 - **Implementación actual (Home):** recepción, avisos y contactos forman un único panel desplazable; el `PttDock`
   queda fijo debajo en compacta (como mucho el 70 % del alto: con texto enorme desplaza por dentro en vez de tapar
   la lista) y al lado en anchura ≥ 600 (incluido el teléfono en horizontal). El diámetro del PTT es el 30 % del
-  lado corto, entre 120 y 136 dp.
+  lado corto, entre 120 y 124 dp.
 - Navegación: `NavigationBar` en compacta; `NavigationRail` en media o superior (si hay ≥ 3 destinos).
 - Sin dimensiones rígidas: `Flexible`/`Expanded`, `ConstrainedBox` con máximos, tamaños mínimos táctiles;
   el PTT se dimensiona con `clamp` entre un mínimo (120 dp) y una fracción del lado corto.

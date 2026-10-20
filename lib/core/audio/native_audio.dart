@@ -92,7 +92,7 @@ final class NativeAudio {
   final _LongsFn _txStop;
   final _LongsFn _rxStop;
 
-  Int64List txMeta() => _txMeta().asTypedList(3);
+  Int64List txMeta() => _txMeta().asTypedList(4);
   List<int> txStop() => List.of(_txStop().asTypedList(14));
   List<int> rxStop() => List.of(_rxStop().asTypedList(23));
 

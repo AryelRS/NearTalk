@@ -99,14 +99,16 @@ void main() {
     expect(find.text('Sin red local para recibir'), findsNothing);
   });
 
-  testWidgets('one row when wide, a 2×2 grid at 200 % text', (tester) async {
+  testWidgets('keeps a 2×2 grid when wide and at 200 % text', (tester) async {
     tester.view
       ..physicalSize = const Size(1280, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(selector(ReceiveState.available));
     double top(String label) => tester.getTopLeft(find.text(label)).dy;
-    expect(top('Desconectado'), top('Disponible'));
+    expect(top('Desconectado'), greaterThan(top('Disponible')));
+    expect(top('Solo favoritos'), top('Disponible'));
+    expect(top('Desconectado'), top('No molestar'));
 
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

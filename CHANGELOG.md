@@ -10,6 +10,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Added
 
+- Visualizador de voz PTT con barras laterales y aro reactivo al RMS de la captura existente, limitado a
+  25 Hz, suavizado y con puerta de ruido; sin animación en reposo ni captura adicional. Recepción audible
+  diferenciada con altavoz índigo; API de amplitud entrante preparada sin simular actividad.
+
 - Núcleo criptográfico (`lib/core/crypto`, F1.2): libsodium 1.0.21 mediante `sodium` 4.0.4, `Noise_KK` y
   `Noise_IKpsk1`, claves por canal, contadores del emisor y ventana anti-replay de 128; reproduce los vectores
   oficiales de Noise y los de handshake, claves, SAS y tramas del protocolo v1 (en un dispositivo ARM, el vector de
@@ -86,8 +90,10 @@ Los cambios incompatibles llevan el prefijo **BREAKING:**. Proceso completo en `
 
 ### Changed
 
+- Pantalla principal refinada: superficies M3 neutras, teal, selección tonal de contactos, recepción 2×2
+  adaptativa y PTT inferior de 120–124 dp; conserva gestos, TalkBack y solicitudes.
 - Lenguaje visual «Señal» sobre Material 3 (`design.md` §2.1): paleta de marca teal-cian (variante `vibrant`),
-  naranja «al aire» mientras se transmite, anillos de señal en el PTT y en los estados vacíos y de resultado,
+  teal «al aire» mientras se transmite e índigo al recibir, anillos de señal en el PTT y en los estados vacíos y de resultado,
   rótulos de panel, avatares con inicial, avisos unificados y tipografía con más jerarquía, en claro y oscuro.
 - Pantalla principal: tocar un contacto lo selecciona como destinatario (antes abría sus permisos); permisos,
   nombre, favorito, bloqueo y borrado están en su menú. El PTT queda abajo en vertical y al lado de la lista en
@@ -253,6 +259,7 @@ Fase 0 cerrada: base, decisiones de producto, spikes y protocolo v1 aprobado. No
   extremo verificados contra los vectores oficiales de Noise) en `test/fixtures/protocol/v1/`.
 
 ### Changed
+
 
 - Versión mínima de Android: API 29 (Android 10).
 

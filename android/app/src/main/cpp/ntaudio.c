@@ -57,6 +57,7 @@ typedef struct {
   int64_t capture_ns; // first sample at microphone; 0 if unknown
   int64_t ready_ns;   // packet encoded and ready
   int32_t len;
+  int64_t mean_square; // Local visual metering; never sent over the network.
   uint8_t data[MAX_PACKET];
 } TxPacket;
 
@@ -101,6 +102,12 @@ static aaudio_data_callback_result_t on_capture(AAudioStream *s, void *user,
     if (tx.acc_len < FRAME) break;
     tx.acc_len = 0;
 
+    int64_t frame_square = 0;
+    for (int j = 0; j < FRAME; j++) {
+      int64_t sample = tx.acc[j];
+      frame_square += sample * sample;
+    }
+
     if (tx.tone) {
       // 440 Hz triangle at -30 dBFS
       for (int j = 0; j < FRAME; j++, tx.tone_pos++) {
@@ -112,6 +119,7 @@ static aaudio_data_callback_result_t on_capture(AAudioStream *s, void *user,
     }
 
     TxPacket p;
+    p.mean_square = frame_square / FRAME;
     int64_t t0 = now_ns();
     p.len = opus_encode(tx.enc, tx.acc, FRAME, p.data, MAX_PACKET);
     p.ready_ns = now_ns();
@@ -229,11 +237,12 @@ int32_t nt_tx_pop(int32_t timeout_ms) {
 
 const uint8_t *nt_tx_data(void) { return tx.out.data; }
 
-static int64_t tx_meta[3];
+static int64_t tx_meta[4];
 const int64_t *nt_tx_meta(void) {
   tx_meta[0] = tx.out.seq;
   tx_meta[1] = tx.out.capture_ns;
   tx_meta[2] = tx.out.ready_ns;
+  tx_meta[3] = tx.out.mean_square;
   return tx_meta;
 }
 

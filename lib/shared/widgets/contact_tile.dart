@@ -85,6 +85,7 @@ class ContactTile extends StatelessWidget {
 
     return ListTile(
       selected: selected,
+      minVerticalPadding: Spacing.md,
       leading: ContactAvatar(
         name: title,
         publicKey: contact.publicKey,
@@ -178,7 +179,13 @@ class _FactLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(fact.icon, size: IconSizes.sm, color: fact.color),
+        ExcludeSemantics(
+          child: Icon(
+            fact.icon == Icons.sensors ? Icons.circle : fact.icon,
+            size: fact.icon == Icons.sensors ? Spacing.sm : IconSizes.sm,
+            color: fact.color,
+          ),
+        ),
         const SizedBox(width: Spacing.xs),
         Flexible(child: Text(fact.label, style: style)),
       ],

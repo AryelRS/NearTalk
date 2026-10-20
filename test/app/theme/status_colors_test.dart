@@ -41,7 +41,7 @@ void main() {
 
       test('status foregrounds read on the page too (list facts)', () {
         // ContactTile writes these on the surface and on the selected row.
-        for (final background in [scheme.surface, scheme.secondaryContainer]) {
+        for (final background in [scheme.surface, scheme.primaryContainer]) {
           for (final pair in [status.available, status.favoritesOnly]) {
             expect(
               contrast(pair.onContainer, background),
@@ -82,8 +82,35 @@ void main() {
         );
       });
 
+      test('incoming speech and selected contacts meet AA (4.5:1)', () {
+        for (final pair in [
+          (scheme.tertiary, scheme.onTertiary),
+          (scheme.tertiaryContainer, scheme.onTertiaryContainer),
+          (scheme.primaryContainer, scheme.onPrimaryContainer),
+          (scheme.surface, scheme.onSurfaceVariant),
+        ]) {
+          expect(contrast(pair.$1, pair.$2), greaterThanOrEqualTo(4.5));
+        }
+        expect(scheme.tertiary, isNot(scheme.primary));
+      });
+
       test('uses ripple, not the shader-based InkSparkle', () {
         expect(theme.splashFactory, same(InkRipple.splashFactory));
+      });
+
+      test('dialog action text meets AA on its tonal surface', () {
+        for (final style in [
+          theme.textButtonTheme.style!,
+          theme.outlinedButtonTheme.style!,
+        ]) {
+          expect(
+            contrast(
+              style.foregroundColor!.resolve({})!,
+              scheme.surfaceContainerHigh,
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
       });
     });
   }

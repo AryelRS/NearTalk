@@ -7,12 +7,12 @@
 
 | Campo | Valor |
 |---|---|
-| Última actualización | 2026-10-19 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: DP-002 y Fase 2 (F2.1) · rama `feat/f1.9-mvp-closure` fusionada en `main` el 2026-10-19 (local, sin push) |
+| Última actualización | 2026-10-20 |
+| Fase activa | **MVP 1 cerrado** · refinamiento visual PTT implementado en `feat/ui-voice-feedback`; validación física/perfilado pendiente (TD-028). Después: DP-002 y F2.1. |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
-| Salud | `tool/check.sh` ✅ (709 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
-| Siguiente tarea recomendada |  1) DP-002 (`applicationId` y clave de release). Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
-| Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
+| Salud | `tool/check.sh` ✅ (721 tests, 1 omitido exclusivo de Linux) · APK debug arm64 ✅ · capturas UI claro/oscuro y texto 200 % ✅ · revisión de código, visual y de seguridad del medidor sin hallazgos pendientes. Voz real/perfilado del rediseño pendientes (TD-028). |
+| Siguiente tarea recomendada | Validar voz real y perfilado del rediseño en Android (TD-028). Después DP-002 (`applicationId`/firma) y F2.1 (DP-018). |
+| Bloqueos | TD-028 requiere dispositivo conectado. DP-002 (`applicationId` definitivo) bloquea publicar v0.1.0. |
 
 ## Resumen por fase
 
@@ -77,6 +77,7 @@ libsodium y fallan sin `make`, y además dejan a medias la caché del hook (borr
 | TD-025 | **Resuelta el 2026-10-19.** Detección: `isInCall` (modo de `AudioManager` distinto de `NORMAL`, sin permisos; un error cuenta como llamada) rellena `inPhoneCall`; `decideVoice` rechaza y `STATUS` responde `unavailable`. Durante la recepción: cada `RX_REPORT` relee el dispositivo y la corta si empieza una llamada o el DND del sistema. Tras la llamada: mientras dura y hay canales confirmados, el dispositivo se relee cada 5 s para avisar del final. Verificada en el Redmi con una llamada VoIP real (`MODE_IN_COMMUNICATION`), sin falsos positivos con el audio propio. Residuales (T-17): hasta ~1 s de voz sobre una llamada que empieza a mitad; VoIP que no cambia el modo; ningún aviso en la UI si otra app deja el modo atascado. | MVP 1 | ✅ |
 | TD-026 | **Resuelta el 2026-10-19.** `ContactsRepository.put` construye cada contacto desde su valor actual, y `save`, `update` y `remove` se apoyan en él. El emparejamiento no pisa un bloqueo, un borrado ni un `UNPAIR` recibidos mientras tanto: `_commit` aborta ante un `unpaired` nuevo, y `_markPaired` y `_end` solo tocan el registro de esa conversación. Una revocación no guardada se reintenta a los 2 s, 10 s, 1 min y 5 min. Regresiones que fallan sin la corrección. Residual (R-022): agotados los reintentos, se pierde al reiniciar. | F1.3/F1.6 | ✅ |
 | TD-027 | Conexión saliente (§7.1): faltan los reintentos de despertar a 300 y 700 ms (R-020, pendiente de medir) y acotar cada intento al plazo restante de 3 s, así que un fallo puede tardar ~5 s en mostrarse. Con 32 canales, un handshake repetido expulsa el canal sin confirmar más antiguo, que puede ser una sonda de un 0.0.2 (T-41). | TD-023 | F2 |
+| TD-028 | Refinamiento visual PTT del 2026-10-20: verificar RMS con voz real/silencio y perfilar UI/CPU en Android. Sin dispositivo conectado en esta sesión. RX admite nivel opcional, pero aún no hay medidor entrante y no se simula amplitud. | UI posterior al MVP 1 | Antes de cerrar validación del rediseño |
 
 ## Riesgos activos principales
 
@@ -91,6 +92,37 @@ Ver `CHANGELOG.md` `[Unreleased]`.
 ---
 
 ## Registro de sesiones
+
+### 2026-10-20 — Refinamiento visual PTT sobre Material 3
+
+- **Objetivo:** adaptar la UI existente a la referencia del propietario, preservando red, codec, políticas y gestos.
+- **Trabajo completado:** superficies neutras y teal/índigo en `ColorScheme`, selección tonal, controles de recepción
+  2×2 adaptativos, PTT inferior de 120–124 dp, emisor entrante identificado sin duplicar anuncios y texto sin
+  recorte al 200 %. Barras y aro responden al RMS del frame PCM TX existente: puerta de ruido, suavizado 0,70/0,30,
+  máximo 25 Hz. Solo el subárbol visual escucha amplitudes; reposo sin ticker. RX admite una fuente opcional,
+  pero sin medidor real no se simula actividad. Conservados TalkBack, solicitud entrante y recepción silenciosa.
+- **Archivos modificados:** `lib/app/theme/{app_theme,status_colors,tokens}.dart`, `lib/app/routes.dart`,
+  `lib/features/home/ui/home_screen.dart`, `lib/features/home/ui/widgets/ptt_dock.dart`,
+  `lib/shared/widgets/{contact_tile,receive_state_selector,ptt_button,voice_level_visualizer}.dart`,
+  `lib/core/audio/{audio_service,native_audio}.dart`, `android/app/src/main/cpp/ntaudio.c`, `lib/l10n/app_es.arb` y sus dos archivos generados en `lib/l10n/gen/`,
+  `test/app/theme/status_colors_test.dart`, `test/core/audio/audio_service_test.dart`,
+  `test/shared/widgets/{contact_tile,receive_state_selector,ptt_button}_test.dart`,
+  `test/features/home/{home_screen,voice_feedback}_test.dart`, `architecture.md`, `design.md`,
+  `docs/{requirements,testing}.md`, `ROADMAP.md`, `CHANGELOG.md`, `PROJECT_STATUS.md`.
+- **Decisiones tomadas:** AS-025 registra la calibración visual inicial. Sin cambio arquitectónico ni de protocolo.
+- **Problemas encontrados:** contraste de acciones en diálogos claros corregido y cubierto por regresión;
+  snapshot TX heredado al pasar a RX corregido y probado. No hay dispositivos conectados (`adb devices -l`).
+  SDK local usado: Flutter 3.47.4 / Dart 3.13.3; no se cambiaron las versiones declaradas del proyecto.
+- **Deuda técnica introducida:** TD-028 (voz real y perfilado del rediseño en Android).
+- **Pruebas ejecutadas:** `tool/check.sh` (guardrails, formato, `flutter analyze`, suite completa);
+  `flutter test test/features/home/voice_feedback_test.dart` con capturas y fuentes reales del SDK;
+  `flutter build apk --debug --target-platform android-arm64`; `git diff --check`.
+- **Estado de las pruebas:** 721 tests pasan, 1 omitido exclusivo de Linux; análisis sin issues; APK arm64 compilado.
+  7 tests visuales con capturas y guías a11y verdes. Revisión `code-reviewer` (P2 corregido), `design-system` y
+  revisión de seguridad del medidor sin hallazgos pendientes. Capturas revisadas en `build/ui-review/` (ignoradas).
+  Sin medición de rendimiento ni ejecución de voz real en esta sesión.
+- **Siguiente tarea recomendada:** TD-028; después DP-002 y F2.1.
+- **Bloqueos:** dispositivo Android para TD-028; DP-002 para publicación. Rama local, sin remoto ni push.
 
 ### 2026-10-20 — TD-019: cierre de la validación visual (icono y splash)
 

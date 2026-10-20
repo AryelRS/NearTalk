@@ -308,6 +308,14 @@ para cada pantalla nueva; `PROJECT_STATUS.md` y `CHANGELOG.md` actualizados.
   - [x] Suite completa de pruebas unitarias y de widgets (`audio_service_test.dart`, `media_transport_test.dart`, `session_media_test.dart`, `ptt_button_test.dart`, `home_screen_ptt_test.dart`), 447 tests verdes al 100%, y verificación en dispositivos físicos (Redmi Note 9S y Honor ELN-W09).
 - **Completada cuando:** criterios cumplidos y pruebas verdes. ✅ 2026-10-12.
 
+### Refinamiento visual posterior al MVP 1 (solicitud del propietario, 2026-10-20)
+
+- [x] Tema M3 neutro/teal, contactos tonales y recepción 2×2 adaptativa.
+- [x] PTT inferior: reposo sin animación, conexión, transmisión con RMS real y recepción audible índigo;
+      preservar solicitudes, recepción silenciosa, límite de sesión y TalkBack.
+- [x] Medidor local 25 Hz sobre la captura existente, sin otro micrófono ni cambios en protocolo/codec.
+- [ ] Validar amplitud con voz real y perfilar UI/CPU en Android (TD-028; requiere dispositivo conectado).
+
 ### F1.8 — Servicio foreground y notificación persistente (FR-006, FR-004) ✅
 
 - **Alcance:** servicio según F0.4, notificación con `No molestar` y `Desconectar` (`PendingIntent` inmutables), visibilidad en pantalla bloqueada (OQ-009), DND del sistema (OQ-011), degradación segura comunicada (spec §12): detectar al abrir la app que el sistema la detuvo (`ApplicationExitInfo`, API 30+) y guiar a las exenciones de cada fabricante (ADR-0002).

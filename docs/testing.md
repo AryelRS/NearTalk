@@ -316,5 +316,16 @@ En PR verifica además la firma DCO de cada commit.
 
 ## 12. Regresión y validación previa a release
 
+El refinamiento PTT tiene regresiones en `test/features/home/voice_feedback_test.dart`: separación de rebuilds,
+cancelación del medidor, TX→RX sin amplitud heredada, recepción silenciosa, movimiento reducido y los cuatro
+estados a 320×640, claro/oscuro y texto 100/200 %. El medidor se prueba en `test/core/audio/audio_service_test.dart`.
+Capturas de revisión opcionales (no versionadas): ejecutar ese test con `--dart-define=CAPTURE_UI=true` y
+`--dart-define=FLUTTER_FONT_DIR=<SDK Flutter>/bin/cache/artifacts/material_fonts`; escribe `build/ui-review/`.
+Sin estas opciones los tests no dependen de fuentes ni rutas externas.
+
+Pendiente en Android (TD-028): hablar bajo/normal y guardar silencio, soltar/cancelar y volver a transmitir;
+verificar barras y aro sin latidos falsos, modo TalkBack y recepción silenciosa. En profile, comprobar que solo
+se repinta el área PTT, ausencia de actividad visual en reposo y presupuestos de `docs/performance-budget.md`.
+
 Checklist en `docs/release.md` §4. Incluye: `tool/check.sh` verde, integración en dispositivo, procedimiento de
 dos dispositivos completo, criterios de spec §17 aplicables a la fase, revisión de seguridad y rendimiento.

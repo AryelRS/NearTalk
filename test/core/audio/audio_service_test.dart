@@ -5,6 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neartalk/core/audio/audio_service.dart';
 
 void main() {
+  test('meter gates noise, smooths speech and decays back to silence', () {
+    final meter = VoiceLevelMeter();
+    expect(meter.updateMeanSquare(0), 0);
+    expect(meter.updateMeanSquare(100), 0);
+    final first = meter.updateMeanSquare(32768 * 32768);
+    expect(first, closeTo(0.3, 0.001));
+    final second = meter.updateMeanSquare(32768 * 32768);
+    expect(second, greaterThan(first));
+    expect(second, lessThanOrEqualTo(1));
+    for (var i = 0; i < 30; i++) {
+      meter.updateMeanSquare(0);
+    }
+    expect(meter.updateMeanSquare(0), 0);
+    expect(VoiceLevelMeter().updateMeanSquare(1000000), greaterThan(0));
+  });
+
   test(
     'MemoryAudioService manages capture lifecycle and produces synthetic frames',
     () async {

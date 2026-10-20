@@ -18,6 +18,9 @@ abstract interface class AudioService {
   /// Whether speaker playback is active.
   bool get isPlaying;
 
+  /// Local normalized microphone RMS, at most 25 Hz; no audio samples.
+  Stream<double> get captureLevels;
+
   /// Starts microphone capture and Opus encoding.
   /// [onFrame] is invoked for each Opus frame produced.
   Future<void> startCapture({
@@ -58,6 +61,9 @@ final class MemoryAudioService implements AudioService {
   MemoryAudioService({this.syntheticCapture = false});
 
   final bool syntheticCapture;
+
+  @override
+  Stream<double> get captureLevels => const Stream<double>.empty();
 
   var _capturing = false;
   var _playing = false;
@@ -142,6 +148,10 @@ final class PlatformAudioService implements AudioService {
     : _native = native ?? NativeAudio.open();
 
   final NativeAudio? _native;
+  final _levels = StreamController<double>.broadcast();
+
+  @override
+  Stream<double> get captureLevels => _levels.stream;
 
   var _capturing = false;
   var _playing = false;
@@ -187,11 +197,18 @@ final class PlatformAudioService implements AudioService {
 
     _capturePort = ReceivePort();
     _capturePort!.listen((message) {
-      if (message is List && message.length == 2) {
+      if (message is List && message.length == 3) {
         final frame = message[0] as Uint8List;
         final seq = message[1] as int;
         if (_capturing && generation == _generation) {
           onFrame(frame, seq);
+          final level = message[2] as double?;
+          if (level != null &&
+              _levels.hasListener &&
+              _capturing &&
+              generation == _generation) {
+            _levels.add(level);
+          }
         }
       }
     });
@@ -223,6 +240,7 @@ final class PlatformAudioService implements AudioService {
     _capturePort = null;
 
     _native?.txStop();
+    if (!_levels.isClosed) _levels.add(0);
   }
 
   @override
@@ -281,6 +299,7 @@ final class PlatformAudioService implements AudioService {
   Future<void> dispose() async {
     await stopCapture();
     await stopPlayback();
+    await _levels.close();
   }
 }
 
@@ -293,13 +312,36 @@ void _captureLoop(_CaptureConfig config) {
   final native = NativeAudio.open();
   if (native == null) return;
 
+  final meter = VoiceLevelMeter();
+  final clock = Stopwatch()..start();
+  var lastLevelMs = -40;
   while (true) {
     final len = native.txPop(100);
     if (len > 0) {
       final meta = native.txMeta();
       final seq = meta[0];
       final data = Uint8List.fromList(native.txData.sublist(0, len));
-      config.sendPort.send([data, seq]);
+      double? level;
+      if (clock.elapsedMilliseconds - lastLevelMs >= 40) {
+        lastLevelMs = clock.elapsedMilliseconds;
+        level = meter.updateMeanSquare(meta[3]);
+      }
+      config.sendPort.send([data, seq, level]);
     }
+  }
+}
+
+/// Converts signed 16-bit PCM energy to a gated, smoothed visual level.
+/// No samples or history are retained. -50..-6 dBFS maps to 0..1.
+final class VoiceLevelMeter {
+  double _previous = 0;
+
+  double updateMeanSquare(int meanSquare) {
+    final rms = sqrt(max(0, meanSquare)) / 32768;
+    final db = rms > 0 ? 20 * log(rms) / ln10 : -100.0;
+    final level = ((db + 50) / 44).clamp(0.0, 1.0);
+    _previous = _previous * 0.7 + level * 0.3;
+    if (_previous < 0.01) _previous = 0;
+    return _previous;
   }
 }

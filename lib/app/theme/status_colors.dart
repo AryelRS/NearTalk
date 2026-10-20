@@ -32,8 +32,8 @@ class StatusColors extends ThemeExtension<StatusColors> {
   final ColorPair doNotDisturb;
   final ColorPair offline;
 
-  /// The PTT while transmitting: the radio "on air" lamp, warm so it never
-  /// reads as the signal cyan of the idle button nor as an error.
+  /// Active teal PTT; rings, voice bars and the speaking label distinguish
+  /// transmission from idle without relying on color alone.
   final ColorPair onAir;
 
   /// Public emergency channel band. Same in both themes: maximum contrast.
@@ -44,7 +44,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     favoritesOnly: ColorPair(Color(0xFFEADDFF), Color(0xFF25005A)),
     doNotDisturb: ColorPair(Color(0xFFFFDAD6), Color(0xFF410002)),
     offline: ColorPair(Color(0xFFE2E2E6), Color(0xFF2F3033)),
-    onAir: ColorPair(Color(0xFFB93A0A), Color(0xFFFFFFFF)),
+    onAir: ColorPair(Color(0xFF00696D), Color(0xFFFFFFFF)),
     emergency: ColorPair(Color(0xFFFFB300), Color(0xFF000000)),
   );
 
@@ -53,7 +53,7 @@ class StatusColors extends ThemeExtension<StatusColors> {
     favoritesOnly: ColorPair(Color(0xFF4A2C7A), Color(0xFFEADDFF)),
     doNotDisturb: ColorPair(Color(0xFF7A1F1A), Color(0xFFFFDAD6)),
     offline: ColorPair(Color(0xFF3A3B3F), Color(0xFFE2E2E6)),
-    onAir: ColorPair(Color(0xFFFF8A4C), Color(0xFF3B0F00)),
+    onAir: ColorPair(Color(0xFF63D7D8), Color(0xFF003739)),
     emergency: ColorPair(Color(0xFFFFB300), Color(0xFF000000)),
   );
 

@@ -228,7 +228,7 @@ void main() {
         SessionReceiving(contact: _bob, sessionId: 1, notifyOnly: false),
         false,
         'Bob',
-        'Ocupado',
+        'Bob está hablando',
       ),
       (
         'while asked to listen',

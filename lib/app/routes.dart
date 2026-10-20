@@ -119,6 +119,7 @@ class _HomeState extends State<_Home> {
     clientIsolationSuspected: deps.discovery.clientIsolationSuspected,
     presence: deps.session.presence,
     session: deps.session,
+    captureLevels: deps.audioService.captureLevels,
     lastExitInfo: deps.lastExitInfo,
     onDismissExitInfo: deps.dismissLastExitInfo,
     onOpenBatterySettings: deps.foreground.openBatteryOptimizationSettings,

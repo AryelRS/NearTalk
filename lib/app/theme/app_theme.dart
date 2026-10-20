@@ -18,12 +18,38 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness brightness) {
     // `vibrant` keeps the seed's chroma: a luminous signal cyan and teal-black
     // surfaces in dark, instead of tonalSpot's grey teal (design.md §4.2).
-    final scheme = ColorScheme.fromSeed(
+    final generated = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: brightness,
       dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
     );
-    final base = ThemeData(colorScheme: scheme);
+    // Neutral surfaces keep the contact list calm; incoming speech has its
+    // own indigo roles, independent of the outgoing teal signal.
+    final scheme = brightness == Brightness.light
+        ? generated.copyWith(
+            primary: const Color(0xFF087C80),
+            onPrimary: const Color(0xFFFFFFFF),
+            primaryContainer: const Color(0xFFBDECEF),
+            onPrimaryContainer: const Color(0xFF103D40),
+            surface: const Color(0xFFF7FAFA),
+            surfaceContainerLow: const Color(0xFFF1F6F6),
+            surfaceContainer: const Color(0xFFEAF1F1),
+            surfaceContainerHigh: const Color(0xFFDFE8E8),
+            onSurface: const Color(0xFF172122),
+            onSurfaceVariant: const Color(0xFF596667),
+            outlineVariant: const Color(0xFFCAD5D5),
+            tertiary: const Color(0xFF4354BC),
+            onTertiary: const Color(0xFFFFFFFF),
+            tertiaryContainer: const Color(0xFFE0E3FF),
+            onTertiaryContainer: const Color(0xFF17246F),
+          )
+        : generated.copyWith(
+            tertiary: const Color(0xFFBCC3FF),
+            onTertiary: const Color(0xFF15216A),
+            tertiaryContainer: const Color(0xFF303F98),
+            onTertiaryContainer: const Color(0xFFE0E3FF),
+          );
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     final text = _textTheme(base.textTheme);
     RoundedRectangleBorder rounded(double radius) =>
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -58,8 +84,8 @@ abstract final class AppTheme {
       // target, so selection must read at a glance (design.md §5).
       listTileTheme: ListTileThemeData(
         shape: rounded(Radii.lg),
-        selectedTileColor: scheme.secondaryContainer,
-        selectedColor: scheme.onSecondaryContainer,
+        selectedTileColor: scheme.primaryContainer,
+        selectedColor: scheme.onPrimaryContainer,
         iconColor: scheme.onSurfaceVariant,
         contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.md),
       ),
@@ -77,12 +103,20 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: buttonSize,
           textStyle: text.labelLarge,
+          // Brand primary is tuned for filled controls; its deeper container
+          // foreground also reads on the darker dialog surface in light mode.
+          foregroundColor: brightness == Brightness.light
+              ? scheme.onPrimaryContainer
+              : scheme.primary,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: buttonSize,
           textStyle: text.labelLarge,
+          foregroundColor: brightness == Brightness.light
+              ? scheme.onPrimaryContainer
+              : scheme.primary,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

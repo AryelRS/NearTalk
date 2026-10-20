@@ -471,7 +471,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String pttReceiving(String name) {
-    return 'Escuchando a $name…';
+    return '$name está hablando';
   }
 
   @override

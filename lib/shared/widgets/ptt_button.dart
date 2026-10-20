@@ -11,6 +11,7 @@ import 'package:neartalk/core/logging/log.dart';
 import 'package:neartalk/core/session/session.dart';
 import 'package:neartalk/l10n/gen/app_localizations.dart';
 import 'package:neartalk/shared/widgets/signal_rings.dart';
+import 'package:neartalk/shared/widgets/voice_level_visualizer.dart';
 
 /// Push-to-talk (design.md §5, FR-003, ADR-0015, OQ-008).
 ///
@@ -35,11 +36,13 @@ class PttButton extends StatefulWidget {
     this.toggleMode = false,
     this.maxDuration = const Duration(seconds: 60),
     this.diameter = defaultDiameter,
+    this.captureLevels,
+    this.receivedLevels,
   });
 
   /// design.md §5: the disc is never smaller than this.
   static const double minDiameter = 120;
-  static const double defaultDiameter = 136;
+  static const double defaultDiameter = 124;
 
   final SessionState sessionState;
   final VoidCallback onStartTransmission;
@@ -54,13 +57,26 @@ class PttButton extends StatefulWidget {
   final bool toggleMode;
   final Duration maxDuration;
   final double diameter;
+  final Stream<double>? captureLevels;
+
+  /// Optional normalized incoming level. No synthetic animation without it.
+  final Stream<double>? receivedLevels;
 
   @override
   State<PttButton> createState() => _PttButtonState();
 }
 
 /// What the button shows.
-enum _Look { idle, connecting, talking, unavailable, blocked, busy, disabled }
+enum _Look {
+  idle,
+  connecting,
+  talking,
+  receiving,
+  unavailable,
+  blocked,
+  busy,
+  disabled,
+}
 
 class _PttButtonState extends State<PttButton> {
   Timer? _countdown;
@@ -112,6 +128,7 @@ class _PttButtonState extends State<PttButton> {
   _Look get _look => switch (widget.sessionState) {
     SessionTalking() => _Look.talking,
     SessionConnecting() => _Look.connecting,
+    SessionReceiving(notifyOnly: false) => _Look.receiving,
     SessionReceiving() || SessionAsking() => _Look.busy,
     _ when widget.contactName == null => _Look.disabled,
     _ when widget.blocked => _Look.blocked,
@@ -189,6 +206,7 @@ class _PttButtonState extends State<PttButton> {
         scheme.secondary,
       ),
       _Look.talking => (onAir.container, onAir.onContainer, onAir.container),
+      _Look.receiving => (scheme.tertiary, scheme.onTertiary, scheme.tertiary),
       _Look.unavailable => (
         scheme.errorContainer,
         scheme.onErrorContainer,
@@ -204,6 +222,7 @@ class _PttButtonState extends State<PttButton> {
       _Look.idle => Icons.mic_none,
       _Look.connecting => Icons.wifi_tethering,
       _Look.talking => Icons.mic,
+      _Look.receiving => Icons.volume_up,
       _Look.unavailable => Icons.error_outline,
       _Look.blocked => Icons.block,
       _Look.busy => Icons.hearing,
@@ -213,6 +232,11 @@ class _PttButtonState extends State<PttButton> {
       _Look.idle => idleText,
       _Look.connecting => l10n.pttConnecting,
       _Look.talking => l10n.pttTalking,
+      _Look.receiving => l10n.pttReceiving(
+        (widget.sessionState as SessionReceiving).contact.alias.isEmpty
+            ? l10n.contactUnnamed
+            : (widget.sessionState as SessionReceiving).contact.alias,
+      ),
       _Look.unavailable => l10n.pttUnavailable,
       _Look.blocked => l10n.pttBlocked,
       _Look.busy => l10n.pttBusy,
@@ -286,29 +310,37 @@ class _PttButtonState extends State<PttButton> {
             onPointerUp: widget.toggleMode ? null : _onPointerUp,
             onPointerCancel: widget.toggleMode ? null : _onPointerUp,
             child: AnimatedScale(
-              scale: _startedByPress ? 0.94 : 1,
+              scale: _startedByPress ? 0.97 : 1,
               duration: motionDuration(context, Durations.short2),
               curve: Easing.standard,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SignalRings(
-                    diameter: widget.diameter,
-                    color: rings,
-                    progress: look == _Look.talking && total > 0
-                        ? _secondsLeft / total
-                        : null,
-                    child: face,
-                  ),
-                  if (look == _Look.connecting)
-                    SizedBox.square(
-                      dimension: outer,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: rings,
-                      ),
+              child: _VoiceFeedback(
+                active: look == _Look.talking || look == _Look.receiving,
+                levels: look == _Look.talking
+                    ? widget.captureLevels
+                    : widget.receivedLevels,
+                diameter: outer,
+                color: rings,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SignalRings(
+                      diameter: widget.diameter,
+                      color: rings,
+                      progress: look == _Look.talking && total > 0
+                          ? _secondsLeft / total
+                          : null,
+                      child: face,
                     ),
-                ],
+                    if (look == _Look.connecting)
+                      SizedBox.square(
+                        dimension: outer,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: rings,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -316,13 +348,73 @@ class _PttButtonState extends State<PttButton> {
           Text(
             label,
             textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelLarge?.copyWith(
               color: look == _Look.talking ? onAir.container : scheme.onSurface,
             ),
           ),
+          if (look == _Look.talking)
+            Text(
+              endText,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Only this subtree observes amplitudes; the contact list and label stay still.
+class _VoiceFeedback extends StatelessWidget {
+  const _VoiceFeedback({
+    required this.active,
+    required this.levels,
+    required this.diameter,
+    required this.color,
+    required this.child,
+  });
+  final bool active;
+  final Stream<double>? levels;
+  final double diameter;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!active) return child;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(
+      child: StreamBuilder<double>(
+        key: ValueKey((levels, reducedMotion)),
+        stream: reducedMotion ? null : levels,
+        initialData: 0,
+        builder: (context, snapshot) {
+          final raw = reducedMotion || levels == null
+              ? 0.0
+              : snapshot.data ?? 0;
+          final level = raw.isFinite ? raw.clamp(0.0, 1.0) : 0.0;
+          return SizedBox(
+            width: diameter + Spacing.xxxl * 2,
+            height: diameter,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    VoiceLevelVisualizer(level: level, color: color),
+                    VoiceLevelVisualizer(
+                      level: level,
+                      color: color,
+                      mirrored: true,
+                    ),
+                  ],
+                ),
+                Transform.scale(scale: 1 + level * 0.04, child: child),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

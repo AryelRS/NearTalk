@@ -901,7 +901,7 @@ abstract class AppLocalizations {
   /// No description provided for @pttReceiving.
   ///
   /// In es, this message translates to:
-  /// **'Escuchando a {name}…'**
+  /// **'{name} está hablando'**
   String pttReceiving(String name);
 
   /// No description provided for @permissionActionContinue.

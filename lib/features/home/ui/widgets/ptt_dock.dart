@@ -19,6 +19,7 @@ class PttDock extends StatelessWidget {
     super.key,
     required this.target,
     required this.sessionState,
+    this.captureLevels,
     required this.presence,
     required this.side,
     required this.pttDiameter,
@@ -30,6 +31,7 @@ class PttDock extends StatelessWidget {
 
   final Contact target;
   final SessionState sessionState;
+  final Stream<double>? captureLevels;
   final StatusState? presence;
 
   /// Beside the list (wide windows) instead of below it.
@@ -54,6 +56,12 @@ class PttDock extends StatelessWidget {
         onAccept: () => onAccept(sessionId),
         onReject: () => onReject(sessionId),
       ),
+      SessionReceiving(:final contact, notifyOnly: false) => _Target(
+        contact: contact,
+        name: contact.alias.isEmpty ? l10n.contactUnnamed : contact.alias,
+        presence: null,
+        receiving: true,
+      ),
       SessionReceiving(:final contact, :final notifyOnly) => _Receiving(
         contact: contact,
         notifyOnly: notifyOnly,
@@ -62,7 +70,7 @@ class PttDock extends StatelessWidget {
     };
 
     return Material(
-      color: scheme.surfaceContainer,
+      color: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: side
             ? const BorderRadius.only(topLeft: corner, bottomLeft: corner)
@@ -95,6 +103,7 @@ class PttDock extends StatelessWidget {
                   Center(
                     child: PttButton(
                       sessionState: state,
+                      captureLevels: captureLevels,
                       contactName: name,
                       blocked: target.policy.blocked,
                       enabled: target.status == PairingStatus.paired,
@@ -120,11 +129,13 @@ class _Target extends StatelessWidget {
     required this.contact,
     required this.name,
     required this.presence,
+    this.receiving = false,
   });
 
   final Contact contact;
   final String name;
   final StatusState? presence;
+  final bool receiving;
 
   @override
   Widget build(BuildContext context) {
@@ -139,13 +150,8 @@ class _Target extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionLabel(l10n.pttTargetSection),
-                Text(
-                  name,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (!receiving) SectionLabel(l10n.pttTargetSection),
+                Text(name, style: theme.textTheme.titleMedium),
               ],
             ),
           ),

@@ -216,7 +216,7 @@
   "permissionMicrophoneRationaleTitle": "NearTalk necesita el micrófono",
   "permissionMicrophoneRationaleMessage": "Para transmitir tu voz en vivo al mantener pulsado el botón de hablar. El audio nunca se guarda ni se graba.",
   "permissionMicrophoneDenied": "Se necesita permiso de micrófono para transmitir voz.",
-  "pttReceiving": "Escuchando a {name}…",
+  "pttReceiving": "{name} está hablando",
   "@pttReceiving": {
     "placeholders": {
       "name": {
