@@ -8,10 +8,10 @@
 | Campo | Valor |
 |---|---|
 | Última actualización | 2026-10-19 |
-| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: resto de TD-019, fusionar en `main` y Fase 2 (F2.1) |
+| Fase activa | **MVP 1 cerrado** · TD-015, TD-020…TD-024 resueltas, revisión de seguridad hecha y demo P0 repetida en dos dispositivos · siguiente: resto de TD-019, DP-002 y Fase 2 (F2.1) · rama `feat/f1.9-mvp-closure` fusionada en `main` el 2026-10-19 (local, sin push) |
 | Versión | 0.0.2+2 (no distribuible; `applicationId` provisional, DP-002) |
 | Salud | `tool/check.sh` ✅ (709 tests, 1 omitido: escaneo de heap solo en Linux) · APK debug arm64 ✅ · demo P0 en Redmi Note 9S (Android 12) y HONOR ELN-W09 (Android 13) ✅ · protocolo v1 rev. 4 validado en los dos (2026-10-19) ✅ |
-| Siguiente tarea recomendada | 1) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 2) Fusionar la rama en `main` (con autorización). 3) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
+| Siguiente tarea recomendada | 1) Resto de TD-019: launcher MagicOS, iconos temáticos y splash; PTT con TalkBack confirmado en HONOR. 2) DP-002. Después, F2.1, que incluye la pregunta «¿Escuchar siempre?» al emparejar y las listas de DP-018. |
 | Bloqueos | DP-002 (`applicationId` definitivo) bloquea la publicación de la release v0.1.0. |
 
 ## Resumen por fase
@@ -121,7 +121,8 @@ Ver `CHANGELOG.md` `[Unreleased]`.
   - En los teléfonos, el 2026-10-19, con el Redmi como receptor:
     - 7 s de recepción sin cortes en `MODE_NORMAL`;
     - llamada VoIP de 23:48:18 a 23:48:35 (`MODE_IN_COMMUNICATION`, registrado por `dumpsys audio`): la voz se corta, el HONOR deja de ver «En red local» y lo recupera a los pocos segundos de colgar.
-- **Siguiente tarea recomendada:** resto de TD-019 (launcher de MagicOS, iconos temáticos y splash); fusionar la rama en `main` con autorización; DP-002; después, F2.1.
+- **Siguiente tarea recomendada:** resto de TD-019 (launcher de MagicOS, iconos temáticos y splash); DP-002; después, F2.1.
+- **Fusión:** con autorización del propietario, `feat/f1.9-mvp-closure` se fusionó en `main` por avance rápido (`d1de9cb`, local, sin push). `tool/check.sh` en `main`: ✅ 709 aprobados, 1 omitido. Rama local borrada.
 - **Bloqueos:** DP-002 para publicación.
 
 
