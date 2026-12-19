@@ -18,7 +18,7 @@ dependencies:
   ffi: 2.2.0
   sodium: 4.0.4
   # Native code (zxing-cpp): exact version, like sodium (T-16).
-  flutter_zxing: 3.1.0
+  flutter_zxing: 4.2.0
 
 dev_dependencies:
   flutter_test:
